@@ -3,5 +3,11 @@
   "name": "Journals Calendar",
   "version": "0.1.0",
   "main": "main.js",
-  "capabilities": ["editor-command", "editor-read", "graph-read", "db-query"]
+  "capabilities": [
+    "editor-command",
+    "editor-read",
+    "graph-read",
+    "db-query",
+    "graph-write"
+  ]
 }
