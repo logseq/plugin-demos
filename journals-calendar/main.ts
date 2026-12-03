@@ -10,6 +10,11 @@ import { logseq, ui } from '@logseq/libs'
 
 const ALL_WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 
+function simpleWeekNumber(d: Date): number {
+  const start = new Date(d.getFullYear(), 0, 1)
+  return Math.floor((d.getTime() - start.getTime()) / 86400000 / 7) + 1
+}
+
 function isoWeekNumber(d: Date): number {
   const copy = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
   const day = copy.getUTCDay() || 7
@@ -31,8 +36,15 @@ void logseq.ready(async () => {
     {
       key: 'showWeekNumbers',
       type: 'boolean',
-      title: 'Show week numbers',
-      description: 'ISO week numbers in a leading column',
+      title: '',
+      description: 'Show week numbers in calendar',
+      default: false,
+    },
+    {
+      key: 'showIsoWeeknumbers',
+      type: 'boolean',
+      title: '',
+      description: 'Show week number in ISO format',
       default: false,
     },
     {
@@ -120,7 +132,9 @@ void logseq.ready(async () => {
     // parity with the original v-calendar numbering: 1 = Sunday … 7 = Saturday,
     // mapped to 0-based indices with Sunday = 0
     const firstDay = (parseInt(String(settings.value.firstDayOfWeek ?? '1'), 10) - 1) % 7
-    const weekNumbers = settings.value.showWeekNumbers === true
+    const weekNumbers =
+      settings.value.showWeekNumbers === true || settings.value.showIsoWeeknumbers === true
+    const isoWeeks = settings.value.showIsoWeeknumbers === true
 
     const weekdays = []
     for (let i = 0; i < 7; i++) weekdays.push(ALL_WEEKDAYS[(firstDay + i) % 7])
@@ -161,7 +175,7 @@ void logseq.ready(async () => {
       const rowDate = new Date(year.value, month.value - 1, Math.max(anchor, 1))
       if (weekNumbers)
         cells.push(
-          ui.text({ content: String(isoWeekNumber(rowDate)), size: 10, color: '#9ca3af', align: 'center' })
+          ui.text({ content: String(isoWeeks ? isoWeekNumber(rowDate) : simpleWeekNumber(rowDate)), size: 10, color: '#9ca3af', align: 'center' })
         )
       for (const day of rowDays) {
         if (day === 0) {
