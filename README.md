@@ -61,3 +61,15 @@ serving both files.
 - `hello-panel` — exercises the full vertical slice: panel surface,
   declarative tree with live updates, editor command, settings schema
   with typed reads/writes.
+
+## Webview-island plugins
+
+`excalidraw/` and `tldraw/` are webview-island plugins (see
+`2026-12-04-webview-island-plugins.md` in logseq/logseq): self-contained
+single-file HTML apps running in a sandboxed iframe/native webview,
+talking to the host over the typed plugin protocol via
+`shared/logseq-webview-sdk.js`. Both store scene files in the graph
+`assets/whiteboards/` directory and can embed logseq page/block cards
+that navigate back into the host graph. Build with
+`./build-webview.sh`, then copy `*/dist/` into the app's
+`static/plugins/<id>/`.
