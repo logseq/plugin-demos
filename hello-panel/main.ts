@@ -18,9 +18,12 @@ void logseq.ready(async () => {
       ui.text({ content: `${String(settings.greeting)} from portable plugins`, weight: 600 }),
       ui.text({ content: `Current page: ${pageTitle}`, size: 12 }),
     ]
-    if (settings.showCount === true) {
-      children.push(ui.text({ content: `Pressed ${count.value} times`, size: 12 }))
-    }
+    children.push(
+      ui.text({
+        content: settings.showCount === true ? `Pressed ${count.value} times` : '',
+        size: 12,
+      })
+    )
     children.push(
       ui.row({ gap: 8 }, [
         ui.button({
@@ -41,9 +44,12 @@ void logseq.ready(async () => {
         },
       })
     )
-    if (name.value) {
-      children.push(ui.text({ content: `Nice to meet you, ${name.value}`, size: 12 }))
-    }
+    // Always render conditional nodes and toggle their content instead
+    // of adding/removing them: a shape change remounts the panel and any
+    // focused input loses focus. Stable shapes reconcile in place.
+    children.push(
+      ui.text({ content: name.value ? `Nice to meet you, ${name.value}` : '', size: 12 })
+    )
     return ui.column({ gap: 8, padding: 4 }, children)
   })
 
