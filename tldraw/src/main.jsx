@@ -12,6 +12,28 @@ import {
 import "tldraw/tldraw.css";
 import { createPlugin } from "../../shared/logseq-webview-sdk.js";
 import { getAssetUrlsByImport } from "@tldraw/assets/imports.vite";
+import iconSpriteRaw from "@tldraw/assets/icons/icon/0_merged.svg?raw";
+
+// Sandboxed islands have an opaque origin, so the merged svg sprite can
+// never resolve through the network layer; split it in-memory into one
+// data-url svg per icon id instead.
+const iconDataUrls = (() => {
+  const doc = new DOMParser().parseFromString(iconSpriteRaw, "image/svg+xml");
+  const out = {};
+  for (const el of doc.documentElement.children) {
+    if (!el.id) continue;
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="none">' +
+      el.outerHTML +
+      "</svg>";
+    out[el.id] = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
+  }
+  return out;
+})();
+const assetUrls = getAssetUrlsByImport();
+for (const name of Object.keys(assetUrls.icons)) {
+  if (iconDataUrls[name]) assetUrls.icons[name] = iconDataUrls[name];
+}
 
 const logseq = createPlugin("logseq-tldraw");
 const STORE_DIR = "whiteboards";
@@ -307,7 +329,7 @@ function App() {
   return (
     <div style={{ position: "relative", width: "100%", height: "100%" }}>
       <Tldraw
-        assetUrls={getAssetUrlsByImport()}
+        assetUrls={assetUrls}
         shapeUtils={[LogseqNodeShapeUtil]}
         onMount={(editor) => {
           editorRef.current = editor;
