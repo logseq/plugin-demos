@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Excalidraw, serializeAsJSON, restore } from "@excalidraw/excalidraw";
+import "@excalidraw/excalidraw/index.css";
 import { createPlugin } from "../../shared/logseq-webview-sdk.js";
 
 const logseq = createPlugin("logseq-excalidraw");
