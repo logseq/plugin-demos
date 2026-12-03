@@ -62,6 +62,13 @@ void logseq.ready(async () => {
       default: 'mod+shift+right',
     },
     {
+      key: 'keepOpenOnSelect',
+      type: 'boolean',
+      title: '',
+      description: 'Keep the calendar open after selecting a date',
+      default: false,
+    },
+    {
       key: 'showTodayBtn',
       type: 'boolean',
       title: 'Show today button',
@@ -125,6 +132,10 @@ void logseq.ready(async () => {
       kind: 'journal',
       date: `${year.value}-${mm}-${dd}`,
     })
+    /* parity with the original: selecting a date closes the popup
+       unless keepOpenOnSelect is set */
+    if (settings.value.keepOpenOnSelect !== true)
+      void logseq.UI.setPopupVisible('main', false)
   }
 
   /* theme-aware palette, mirroring the original's light/dark container
