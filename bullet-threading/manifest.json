@@ -1,0 +1,9 @@
+{
+  "id": "bullet-threading",
+  "name": "Bullet Threading",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": [
+    "editor-command"
+  ]
+}
