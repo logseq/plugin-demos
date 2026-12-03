@@ -109,10 +109,16 @@ void logseq.ready(async () => {
       : { today: '#0455bf', outOfMonth: '#9ca3af', weekday: '#6b7280' }
   }
 
+  const MONTH_NAMES = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ]
+  /* v-calendar orange dot, fixed across themes like the original */
+  const DOT_COLOR = '#ff7f2a'
+
   await logseq.UI.panel({ key: 'main', title: 'Calendar' }, () => {
     const firstDay = parseInt(String(settings.value.firstDayOfWeek ?? '1'), 10) % 7
     const weekNumbers = settings.value.showWeekNumbers === true
-    const colors = palette()
 
     const weekdays = []
     for (let i = 0; i < 7; i++) weekdays.push(ALL_WEEKDAYS[(firstDay + i) % 7])
@@ -127,15 +133,15 @@ void logseq.ready(async () => {
 
     const columns = weekNumbers ? 8 : 7
     const cells = []
-    if (weekNumbers) cells.push(ui.text({ content: 'W', size: 10, color: colors.weekday, mono: true }))
+    /* weekday header: single letters, small, grayed, centered — matching
+       the v-calendar header row. Week-number column header is blank. */
+    if (weekNumbers) cells.push(ui.text({ content: '', size: 10 }))
     for (const d of weekdays)
-      cells.push(ui.text({ content: d, size: 10, color: colors.weekday, mono: true }))
+      cells.push(ui.text({ content: d[0], size: 10, color: '#9ca3af', align: 'center' }))
 
-    const prevMonthDays = new Date(year.value, month.value - 1, 0).getDate()
-    // first row: week number + leading out-of-month days
     const rows: number[][] = []
     let currentRow: number[] = []
-    for (let i = 0; i < leadingBlanks; i++) currentRow.push(-(prevMonthDays - leadingBlanks + 1 + i))
+    for (let i = 0; i < leadingBlanks; i++) currentRow.push(0)
     for (let day = 1; day <= daysInMonth; day++) {
       currentRow.push(day)
       if (currentRow.length === 7) {
@@ -144,8 +150,7 @@ void logseq.ready(async () => {
       }
     }
     if (currentRow.length > 0) {
-      let next = 1
-      while (currentRow.length < 7) currentRow.push(-(next++))
+      while (currentRow.length < 7) currentRow.push(0)
       rows.push(currentRow)
     }
 
@@ -154,52 +159,56 @@ void logseq.ready(async () => {
       const rowDate = new Date(year.value, month.value - 1, Math.max(anchor, 1))
       if (weekNumbers)
         cells.push(
-          ui.text({ content: String(isoWeekNumber(rowDate)), size: 10, color: colors.weekday, mono: true })
+          ui.text({ content: String(isoWeekNumber(rowDate)), size: 10, color: '#9ca3af', align: 'center' })
         )
       for (const day of rowDays) {
-        if (day < 0) {
-          // out-of-month cell: grayed, not clickable (parity: v-calendar renders them dimmed)
-          cells.push(
-            ui.text({
-              content: String(-day),
-              size: 12,
-              color: colors.outOfMonth,
-            })
-          )
+        if (day === 0) {
+          /* out-of-month: the original renders these positions blank */
+          cells.push(ui.spacer(28))
           continue
         }
         const key = `${year.value}${month.value < 10 ? '0' : ''}${month.value}${day < 10 ? '0' : ''}${day}`
         const hasJournal = marked.value[key] === true
         const isToday = isCurrentMonth && today.getDate() === day
-        const label = `${day}${hasJournal ? ' •' : ''}`
         const currentDay = day
+        /* cell composition mirrors v-calendar: the number centered above a
+           small dot (or a blank holder keeping every row the same height),
+           inside a quiet ghost button; today carries the accent fill */
         cells.push(
           ui.button({
-            label,
-            /* calendar cells are quiet ghost buttons so the grid reads as
-               a calendar rather than a wall of raised controls; today is
-               the single primary-accented cell */
+            label: `day ${day}`,
             variant: isToday ? 'primary' : 'ghost',
             onPress: () => openJournal(currentDay),
+            children: [
+              ui.column({ cross: 'center', gap: 0 }, [
+                ui.text({ content: String(day), size: 13, align: 'center' }),
+                hasJournal
+                  ? ui.text({ content: '\u2022', size: 12, color: DOT_COLOR, align: 'center' })
+                  : ui.text({ content: '', size: 12 }),
+              ]),
+            ],
           })
         )
       }
     }
 
-    return ui.column({ gap: 6 }, [
-      ui.row({ gap: 8 }, [
+    return ui.column({ gap: 4, padding: 4 }, [
+      ui.row({ cross: 'center', gap: 4 }, [
         ui.button({
-          label: '‹',
+          label: 'previous month',
+          icon: 'chevron-left',
           variant: 'ghost',
           onPress: () => shift(-1),
         }),
-        ui.text({ content: `${year.value}-${month.value < 10 ? '0' : ''}${month.value}`, weight: 600 }),
+        ui.spacer({ fraction: 1 }),
+        ui.text({ content: `${MONTH_NAMES[month.value - 1]} ${year.value}`, weight: 600, align: 'center' }),
+        ui.spacer({ fraction: 1 }),
         ui.button({
-          label: '›',
+          label: 'next month',
+          icon: 'chevron-right',
           variant: 'ghost',
           onPress: () => shift(1),
         }),
-        ...(loading.value ? [ui.text({ content: '…', size: 10 })] : []),
       ]),
       ui.grid({ columns, gap: 2 }, cells),
     ])
