@@ -273,16 +273,42 @@ void logseq.ready(async () => {
     { key: 'open-today', label: 'Jump to today', icon: 'calendar' },
     jumpToToday
   )
+  async function navigateJournalOffset(offsetDays: number): Promise<void> {
+    /* parity with the original: relative to the open journal page, not
+       today — pressing prev/next walks the journal you are reading */
+    let base = new Date()
+    try {
+      const page = (await logseq.Editor.getCurrentPage()) as { journalDay?: number } | null
+      if (page && typeof page.journalDay === 'number') {
+        const s = String(page.journalDay)
+        base = new Date(
+          parseInt(s.slice(0, 4), 10),
+          parseInt(s.slice(4, 6), 10) - 1,
+          parseInt(s.slice(6, 8), 10)
+        )
+      }
+    } catch {
+      /* not on a journal page: fall back to today-relative */
+    }
+    const mm = base.getMonth() + 1 < 10 ? `0${base.getMonth() + 1}` : `${base.getMonth() + 1}`
+    const dd0 = base.getDate() < 10 ? `0${base.getDate()}` : `${base.getDate()}`
+    const d = new Date(`${base.getFullYear()}-${mm}-${dd0}T00:00:00`)
+    d.setDate(d.getDate() + offsetDays)
+    const m2 = d.getMonth() + 1 < 10 ? `0${d.getMonth() + 1}` : `${d.getMonth() + 1}`
+    const d2 = d.getDate() < 10 ? `0${d.getDate()}` : `${d.getDate()}`
+    void logseq.App.navigate({ kind: 'journal', date: `${d.getFullYear()}-${m2}-${d2}` })
+  }
+
   await logseq.App.registerShortcut(
-    { key: 'prev-journal', label: 'Calendar: previous day journal', binding: 'mod+shift+left' },
+    { key: 'prev-journal', label: 'Go to previous day journal', binding: 'mod+shift+left' },
     () => {
-      void logseq.App.navigate({ kind: 'journal', date: journalDateFor(-1) })
+      void navigateJournalOffset(-1)
     }
   )
   await logseq.App.registerShortcut(
-    { key: 'next-journal', label: 'Calendar: next day journal', binding: 'mod+shift+right' },
+    { key: 'next-journal', label: 'Go to next day journal', binding: 'mod+shift+right' },
     () => {
-      void logseq.App.navigate({ kind: 'journal', date: journalDateFor(1) })
+      void navigateJournalOffset(1)
     }
   )
 
