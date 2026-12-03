@@ -23,8 +23,8 @@ void logseq.ready(async () => {
     {
       key: 'firstDayOfWeek',
       type: 'enum',
-      title: 'First day of week',
-      description: 'Which weekday starts each calendar row (1 = Monday, 7 = Sunday)',
+      title: 'The first day of week',
+      description: 'Day number for the first day of the week (1 = Sunday, 7 = Saturday)',
       default: '1',
       choices: ['1', '2', '3', '4', '5', '6', '7'],
     },
@@ -117,7 +117,9 @@ void logseq.ready(async () => {
   const DOT_COLOR = '#ff7f2a'
 
   await logseq.UI.panel({ key: 'main', title: 'Calendar' }, () => {
-    const firstDay = parseInt(String(settings.value.firstDayOfWeek ?? '1'), 10) % 7
+    // parity with the original v-calendar numbering: 1 = Sunday … 7 = Saturday,
+    // mapped to 0-based indices with Sunday = 0
+    const firstDay = (parseInt(String(settings.value.firstDayOfWeek ?? '1'), 10) - 1) % 7
     const weekNumbers = settings.value.showWeekNumbers === true
 
     const weekdays = []
