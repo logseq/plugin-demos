@@ -142,7 +142,7 @@ void logseq.ready(async () => {
   /* v-calendar orange dot, fixed across themes like the original */
   const DOT_COLOR = '#ff7f2a'
 
-  await logseq.UI.panel({ key: 'main', title: 'Calendar' }, () => {
+  await logseq.UI.popup({ key: 'main', title: 'Calendar' }, () => {
     // parity with the original v-calendar numbering: 1 = Sunday … 7 = Saturday,
     // mapped to 0-based indices with Sunday = 0
     const firstDay = (parseInt(String(settings.value.firstDayOfWeek ?? '1'), 10) - 1) % 7
