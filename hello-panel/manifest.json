@@ -1,0 +1,7 @@
+{
+  "id": "hello-panel",
+  "name": "Hello panel",
+  "version": "0.0.1",
+  "main": "main.mjs",
+  "capabilities": ["editor-command", "editor-read", "graph-read"]
+}
