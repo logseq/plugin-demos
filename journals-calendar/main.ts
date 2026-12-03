@@ -104,6 +104,41 @@ void logseq.ready(async () => {
 
   await refresh()
 
+  /* chrome parity with the original: a toolbar today button plus
+     previous/next-day journal hotkeys */
+  function journalDateFor(offsetDays: number): string {
+    const d = new Date()
+    d.setDate(d.getDate() + offsetDays)
+    const mm = d.getMonth() + 1 < 10 ? `0${d.getMonth() + 1}` : `${d.getMonth() + 1}`
+    const dd = d.getDate() < 10 ? `0${d.getDate()}` : `${d.getDate()}`
+    return `${d.getFullYear()}-${mm}-${dd}`
+  }
+
+  function jumpToToday(): void {
+    const now = new Date()
+    year.value = now.getFullYear()
+    month.value = now.getMonth() + 1
+    void refresh()
+    void logseq.App.navigate({ kind: 'journal', date: journalDateFor(0) })
+  }
+
+  await logseq.App.registerToolbarItem(
+    { key: 'open-today', label: 'Jump to today', icon: 'calendar' },
+    jumpToToday
+  )
+  await logseq.App.registerShortcut(
+    { key: 'prev-journal', label: 'Calendar: previous day journal', binding: 'mod+shift+left' },
+    () => {
+      void logseq.App.navigate({ kind: 'journal', date: journalDateFor(-1) })
+    }
+  )
+  await logseq.App.registerShortcut(
+    { key: 'next-journal', label: 'Calendar: next day journal', binding: 'mod+shift+right' },
+    () => {
+      void logseq.App.navigate({ kind: 'journal', date: journalDateFor(1) })
+    }
+  )
+
   await logseq.Commands.registerEditorCommand(
     { key: 'calendar-refresh', label: 'Calendar: refresh' },
     () => {
