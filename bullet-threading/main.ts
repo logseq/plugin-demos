@@ -13,31 +13,32 @@ const apply = async () => {
   await logseq.Editor.setBulletThreading({ enabled: true, width, color })
 }
 
-logseq.useSettingsSchema([
-  {
-    key: 'width',
-    type: 'number',
-    title: 'Threading line width',
-    description: 'Width of the bullet threading lines in px',
-    default: 2,
-  },
-  {
-    key: 'customColor',
-    type: 'boolean',
-    title: 'Custom active color',
-    description: 'Override the active thread color',
-    default: false,
-  },
-  {
-    key: 'color',
-    type: 'string',
-    title: 'Active thread color',
-    description: 'Color of the thread leading to the focused block',
-    default: '#3b82f6',
-  },
-])
+
 
 void logseq.ready(async () => {
+  await logseq.useSettingsSchema([
+    {
+      key: 'width',
+      type: 'number',
+      title: 'Threading line width',
+      description: 'Width of the bullet threading lines in px',
+      default: 2,
+    },
+    {
+      key: 'customColor',
+      type: 'boolean',
+      title: 'Custom active color',
+      description: 'Override the active thread color',
+      default: false,
+    },
+    {
+      key: 'color',
+      type: 'string',
+      title: 'Active thread color',
+      description: 'Color of the thread leading to the focused block',
+      default: '#3b82f6',
+    },
+  ])
   await apply()
   logseq.App.onSettingsChanged(() => {
     void apply()
