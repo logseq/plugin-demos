@@ -48,6 +48,20 @@ void logseq.ready(async () => {
       default: false,
     },
     {
+      key: 'hotkeyPrevDay',
+      type: 'string',
+      title: 'Hotkey to go to previous day journal',
+      description: 'Navigate to the previous journal day (e.g. mod+shift+left); reload needed',
+      default: 'mod+shift+left',
+    },
+    {
+      key: 'hotkeyNextDay',
+      type: 'string',
+      title: 'Hotkey to go to next day journal',
+      description: 'Navigate to the next journal day (e.g. mod+shift+right); reload needed',
+      default: 'mod+shift+right',
+    },
+    {
       key: 'showTodayBtn',
       type: 'boolean',
       title: 'Show today button',
@@ -299,14 +313,19 @@ void logseq.ready(async () => {
     void logseq.App.navigate({ kind: 'journal', date: `${d.getFullYear()}-${m2}-${d2}` })
   }
 
-  await logseq.App.registerShortcut(
-    { key: 'prev-journal', label: 'Go to previous day journal', binding: 'mod+shift+left' },
+  const initialSettings = (await logseq.Settings.all()) as Record<string, unknown>
+  const prevBinding = String(initialSettings.hotkeyPrevDay ?? 'mod+shift+left')
+  const nextBinding = String(initialSettings.hotkeyNextDay ?? 'mod+shift+right')
+  if (prevBinding)
+    await logseq.App.registerShortcut(
+    { key: 'prev-journal', label: 'Go to previous day journal', binding: prevBinding },
     () => {
       void navigateJournalOffset(-1)
     }
   )
-  await logseq.App.registerShortcut(
-    { key: 'next-journal', label: 'Go to next day journal', binding: 'mod+shift+right' },
+  if (nextBinding)
+    await logseq.App.registerShortcut(
+    { key: 'next-journal', label: 'Go to next day journal', binding: nextBinding },
     () => {
       void navigateJournalOffset(1)
     }
