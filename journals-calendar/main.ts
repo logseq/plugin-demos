@@ -283,9 +283,17 @@ void logseq.ready(async () => {
     void logseq.App.navigate({ kind: 'journal', date: journalDateFor(0) })
   }
 
+  /* the toolbar button toggles the popup (host-driven) and re-centers
+     the calendar on the current month — it does not navigate the
+     journal, mirroring the original's open-calendar button */
   await logseq.App.registerToolbarItem(
-    { key: 'open-today', label: 'Jump to today', icon: 'calendar' },
-    jumpToToday
+    { key: 'open-calendar', label: 'Open calendar', icon: 'calendar' },
+    () => {
+      const now = new Date()
+      year.value = now.getFullYear()
+      month.value = now.getMonth() + 1
+      void refresh()
+    }
   )
   async function navigateJournalOffset(offsetDays: number): Promise<void> {
     /* parity with the original: relative to the open journal page, not
