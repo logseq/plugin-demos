@@ -20,6 +20,27 @@ Plugins use only the portable `logseq` SDK surface (`logseq.Editor`,
 `logseq.DB`, `logseq.UI`, `logseq.Commands`, `logseq.Settings`). No DOM,
 no CSS injection, no iframe APIs.
 
+## Authoring model
+
+Panels are reactive: create state with `logseq.state(initial)`, bind a
+panel once with `logseq.UI.panel({ key, title }, view)`, and build trees
+with the element constructors in `ui` (`ui.column`, `ui.text`,
+`ui.button`, ...). Any state write re-runs the view and pushes the
+update — there is no manual diffing, re-render call, or callback
+management:
+
+```ts
+const count = logseq.state(0)
+await logseq.UI.panel({ key: 'main', title: 'Demo' }, () =>
+  ui.column({ gap: 8 }, [
+    ui.text(`Pressed ${count.value}`),
+    ui.button({ label: 'inc', onPress: () => { count.value += 1 } }),
+  ])
+)
+```
+
+Props accept state refs directly (`ui.input({ value: name, ... })`).
+
 ## Building
 
 The portable SDK lives in logseq/logseq `libs/` (`build:quickjs` webpack
