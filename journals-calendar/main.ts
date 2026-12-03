@@ -176,7 +176,10 @@ void logseq.ready(async () => {
         cells.push(
           ui.button({
             label,
-            primary: isToday,
+            /* calendar cells are quiet ghost buttons so the grid reads as
+               a calendar rather than a wall of raised controls; today is
+               the single primary-accented cell */
+            variant: isToday ? 'primary' : 'ghost',
             onPress: () => openJournal(currentDay),
           })
         )
@@ -187,11 +190,13 @@ void logseq.ready(async () => {
       ui.row({ gap: 8 }, [
         ui.button({
           label: '‹',
+          variant: 'ghost',
           onPress: () => shift(-1),
         }),
         ui.text({ content: `${year.value}-${month.value < 10 ? '0' : ''}${month.value}`, weight: 600 }),
         ui.button({
           label: '›',
+          variant: 'ghost',
           onPress: () => shift(1),
         }),
         ...(loading.value ? [ui.text({ content: '…', size: 10 })] : []),
