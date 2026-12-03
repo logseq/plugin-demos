@@ -220,10 +220,9 @@ function App() {
       }
       setDocName(name);
       setStatus("");
+      loadedRef.current = true;
     } catch (e) {
       setStatus("open failed: " + e.message);
-    } finally {
-      loadedRef.current = true;
     }
   }, []);
 
