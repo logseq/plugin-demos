@@ -217,6 +217,7 @@ async function listScenes() {
 function App() {
   const editorRef = useRef(null);
   const [docName, setDocName] = useState("untitled");
+  const docNameRef = useRef("untitled");
   const [scenes, setScenes] = useState([]);
   const [status, setStatus] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -265,7 +266,8 @@ function App() {
             loadSnapshot(editor.store, JSON.parse(file.data));
           }
         });
-        setDocName(name);
+        docNameRef.current = name;
+      setDocName(name);
         setStatus("");
       } catch (e) {
         setStatus("open failed: " + e.message);
@@ -424,6 +426,18 @@ function App() {
       )}
     </div>
   );
+
+  useEffect(() => {
+    // sandboxed islands vanish without warning when the host navigates —
+    // flush the debounced save on any hide signal
+    const flush = () => { saveNow(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", flush);
+    };
+  }, [saveNow]);
 
   async function saveNowIfNeeded() {
     if (saveTimer.current) {

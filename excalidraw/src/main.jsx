@@ -3,6 +3,27 @@ import { createRoot } from "react-dom/client";
 import { Excalidraw, serializeAsJSON, restore } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { createPlugin } from "../../shared/logseq-webview-sdk.js";
+// excalidraw registers its fonts through the FontFace API with CDN
+// urls; FontFace loads bypass fetch/service hooks, so the constructor
+// itself is wrapped and every font file is inlined as a data url —
+// the island is offline-self-contained either way.
+const fontFiles = import.meta.glob("./fonts/*.woff2", { eager: true, query: "?url", import: "default" });
+const fontByName = {};
+for (const [path, url] of Object.entries(fontFiles)) {
+  fontByName[path.slice(path.lastIndexOf("/") + 1)] = url;
+}
+const NativeFontFace = window.FontFace;
+window.FontFace = class extends NativeFontFace {
+  constructor(family, source, descriptors) {
+    if (typeof source === "string") {
+      const file = source.slice(source.lastIndexOf("/") + 1);
+      if (fontByName[file]) source = `url(${fontByName[file]})`;
+    }
+    super(family, source, descriptors);
+  }
+};
+
+
 
 const logseq = createPlugin("logseq-excalidraw");
 const STORE_DIR = "whiteboards";
@@ -190,6 +211,10 @@ function App() {
           elements: restored.elements || [],
           appState: {},
         });
+        if (restored.files && api.addFiles) {
+          const files = Object.values(restored.files);
+          if (files.length) api.addFiles(files);
+        }
       } else {
         api.updateScene({ elements: [], appState: {} });
       }
@@ -289,6 +314,16 @@ function App() {
     return () => off && off();
   }, []);
 
+  useEffect(() => {
+    const flush = () => { saveNow(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", flush);
+    };
+  }, [saveNow]);
+
   async function saveNowIfNeeded() {
     if (saveTimer.current) {
       clearTimeout(saveTimer.current);
@@ -336,12 +371,14 @@ function App() {
         </button>
         <button
           onClick={async () => {
-            const name = prompt("New whiteboard name", "untitled-" + (scenes.length + 1));
-            if (name && /^[\w.-]+$/.test(name)) {
-              await saveNowIfNeeded();
-              openScene(name);
-              refreshScenes();
-            }
+            // window.prompt is blocked inside the sandboxed island —
+            // auto-name instead; rename arrives with the document picker
+            let n = scenes.length + 1;
+            while (scenes.includes("board-" + n)) n += 1;
+            const name = "board-" + n;
+            await saveNowIfNeeded();
+            openScene(name);
+            refreshScenes();
           }}
           style={btnStyle}
         >
