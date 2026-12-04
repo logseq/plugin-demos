@@ -30,28 +30,89 @@ const BRANCH_COLORS = [
   '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf',
 ]
 
-/* strip Logseq markup the way parseBlockContent does in the original:
-   page refs keep their inner text, block refs collapse to the ref text,
-   task markers / priorities / properties / dead-line cookies drop out */
+/* Port of the original plugin's parseBlockContent + blockFilter
+   (vipzhicheng/logseq-plugin-mark-map src/funcs.ts), adapted to plain
+   text: the original emits HTML with colored task chips and clickable
+   anchors; portable nodes are host-rendered text, so interactive spans
+   collapse to their visible text and task markers stay as text. Where
+   the original navigates via span clicks, the whole-node click already
+   navigates. The emoji admonition prefixes and content stripping are
+   one-to-one with the original. */
 function stripContent(raw: string): string {
-  let text = raw.split('\n')[0]
-  text = text.replace(/^(TODO|DOING|DONE|NOW|LATER|WAITING|CANCELED|CANCELLED|IN-PROGRESS)\s+/i, '')
-  text = text.replace(/\[#[ABC]\]\s*/, '')
+  /* property lines (`key:: value`) drop out entirely, as in the original */
+  let text = raw
+    .split('\n')
+    .filter((line) => line.indexOf(':: ') === -1)
+    .join('\n')
+
+  /* logbook drawers */
+  text = text.replace(/:LOGBOOK:[\s\S]*?:END:/m, '')
+
+  /* admonition blocks collapse to their emoji-prefixed body */
+  const admonitions: Array<[RegExp, string]> = [
+    [/#\+BEGIN_WARNING([\s\S]*?)#\+END_WARNING/im, '\u26a0\ufe0f '],
+    [/#\+BEGIN_NOTE([\s\S]*?)#\+END_NOTE/im, '\u2139\ufe0f '],
+    [/#\+BEGIN_TIP([\s\S]*?)#\+END_TIP/im, '\ud83d\udca1 '],
+    [/#\+BEGIN_CAUTION([\s\S]*?)#\+END_CAUTION/im, '\u2622\ufe0f '],
+    [/#\+BEGIN_PINNED([\s\S]*?)#\+END_PINNED/im, '\ud83d\udccc '],
+    [/#\+BEGIN_IMPORTANT([\s\S]*?)#\+END_IMPORTANT/im, '\ud83d\udd25 '],
+    [/#\+BEGIN_QUOTE([\s\S]*?)#\+END_QUOTE/im, '\ud83d\udcac '],
+    [/#\+BEGIN_CENTER([\s\S]*?)#\+END_CENTER/im, ''],
+    [/#\+BEGIN_QUERY([\s\S]*?)#\+END_QUERY/im, '\ud83d\udd0d LOGSEQ QUERY'],
+  ]
+  for (const [regex, prefix] of admonitions) {
+    text = text.replace(regex, (_match, body) => prefix + String(body).trim())
+  }
+
+  /* markdown quote lines — upstream markmap cannot render them */
+  if (text.startsWith('> ')) text = text.replace(/^> /, '\ud83d\udcac ')
+
+  /* renderer macros and clozes */
+  text = text.replace(/(?<!`)\{\{renderer.*?\}\}(?!`)/g, '\u2728 Renderer')
+  text = text.replace(/(?<!`)\{\{cloze\s+(.*?)\s*\}\}(?!`)/g, '$1')
+
+  /* latex delimiters (the original gates this on a setting) */
+  text = text.replace(/\\begin\{equation\}/gm, '$$$$')
+  text = text.replace(/\\end\{equation\}/gm, '$$$$')
+
+  /* priorities and leading list bullets */
+  text = text.replace(/\[#[ABC]\]\s*/g, '')
+  text = text.replace(/^\s*[-*+]\s+/gm, '')
+
+  /* references collapse to their visible text */
   text = text.replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, '$2')
   text = text.replace(/\[\[([^\]]*)\]\]/g, '$1')
   text = text.replace(/\(\(([^)]*)\)\)/g, '$1')
+  text = text.replace(/\[([^\]]*)\]\(\(\([^)]*\)\)\)/g, '$1')
+  text = text.replace(/\[([^\]]*)\]\(\[\[[^]]*\]\]\)/g, '$1')
   text = text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+
+  /* inline markdown emphasis — the original renders real formatting;
+     portable nodes carry plain text so the markers drop out */
   text = text.replace(/(\*\*|__)(.*?)\1/g, '$2')
   text = text.replace(/(\*|_)(.*?)\1/g, '$2')
   text = text.replace(/~~(.*?)~~/g, '$1')
   text = text.replace(/==(.*?)==/g, '$1')
   text = text.replace(/`([^`]*)`/g, '$1')
-  text = text.replace(/^\s*[-*+]\s+/, '')
   return text.trim()
 }
 
+/* original blockFilter: hidden blocks, front-matter, hr dividers and
+   empty leaf blocks are excluded from the map */
+function blockVisible(block: BlockNode): boolean {
+  const content = block.content ?? ''
+  const props = (block as { properties?: Record<string, unknown> }).properties
+  if (props && props['markMapDisplay'] === 'hidden') return false
+  if (content.startsWith('---\n')) return false
+  if (/---+/.test(content.trim())) return false
+  const stripped = stripContent(content).replace(/^[#\s]+/, '').trim()
+  const hasChildren = Array.isArray(block.children) && block.children.length > 0
+  return stripped.length > 0 || hasChildren
+}
+
 function toMapNode(block: BlockNode): MapNode | null {
-  const title = stripContent(block.content ?? '')
+  if (!blockVisible(block)) return null
+  const title = stripContent(block.content ?? '').replace(/^[#\s]+/, '').trim()
   const collapsed = block.collapsed === true
   const children: MapNode[] = []
   if (!collapsed && Array.isArray(block.children)) {
