@@ -43,13 +43,18 @@ Props accept state refs directly (`ui.input({ value: name, ... })`).
 
 ## Building
 
-The portable SDK lives in logseq/logseq `libs/` (`build:quickjs` webpack
-target). To build a plugin:
+All plugins bundle with vite. The portable SDK lives in the logseq repo
+(`libs/src/LSPlugin.quickjs.ts`); set `LOGSEQ_LIBS` to that directory
+(default: a sibling `logseq` checkout). Once per clone:
 
 ```
-pnpm --dir <logseq>/libs run build:quickjs \
-  --env plugin=<this-repo>/<plugin>/main.ts \
-  --env output=<plugin>/main.mjs
+npm install   # root — provides vite to all plugins
+```
+
+Per plugin:
+
+```
+cd <plugin> && npx vite build   # writes main.mjs in place
 ```
 
 Installation in the native app: place `manifest.json` + the built
