@@ -1398,7 +1398,6 @@ void logseq.ready(async () => {
     const controlMenu = ui.column({ gap: 2, padding: 6, background: theme.bg }, [
       ui.button({ label: 'Prev Page', variant: 'ghost', onPress: menuAction(() => void logseq.App.navigateBack()) }),
       ui.button({ label: 'Next Page', variant: 'ghost', onPress: menuAction(() => void logseq.App.navigateForward()) }),
-      ui.button({ label: 'Page View', variant: 'ghost', onPress: menuAction(focusReset) }),
       ui.button({ label: 'Pen', variant: 'ghost', onPress: menuAction(() => { penActive.value = !penActive.value }) }),
       ui.button({ label: 'Help', variant: 'ghost', onPress: menuAction(() => { helpVisible.value = !helpVisible.value }) }),
       ui.button({ label: 'Quit', variant: 'ghost', onPress: menuAction(() => void logseq.UI.setPopupVisible('main', false)) }),
