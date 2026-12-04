@@ -21,6 +21,7 @@ interface BlockNode {
 interface MapNode {
   title: string
   uuid: string | null
+  key: string
   children: MapNode[]
 }
 
@@ -163,25 +164,33 @@ function blockVisible(block: BlockNode): boolean {
   return stripped.length > 0 || hasChildren
 }
 
-async function toMapNode(block: BlockNode): Promise<MapNode | null> {
+async function toMapNode(block: BlockNode, path = 'r'): Promise<MapNode | null> {
   if (!blockVisible(block)) return null
   const resolved = await resolveBlockRefs(block.content ?? '')
   const title = stripContent(resolved).replace(/^[#\s]+/, '').trim()
   const collapsed = block.collapsed === true
   const children: MapNode[] = []
   if (!collapsed && Array.isArray(block.children)) {
-    for (const child of block.children) {
-      const mapped = await toMapNode(child)
+    for (let index = 0; index < block.children.length; index++) {
+      const mapped = await toMapNode(block.children[index], `${path}.${index}`)
       if (mapped) children.push(mapped)
     }
   }
   if (!title && children.length === 0) return null
-  return { title: title || ' ', uuid: block.uuid ?? null, children }
+  return {
+    title: title || ' ',
+    uuid: block.uuid ?? null,
+    /* uuid keys are stable across relayout; anonymous nodes fall back to
+       their tree path, stable as long as the structure is */
+    key: block.uuid ?? `anon-${path}`,
+    children,
+  }
 }
 
 interface SizedNode {
   title: string
   uuid: string | null
+  key: string
   width: number
   height: number
   depth: number
@@ -197,17 +206,27 @@ function measure(title: string): { width: number; height: number } {
   return { width, height: 28 }
 }
 
-function sizeTree(node: MapNode, depth: number, branch: number): SizedNode {
-  const { width, height } = measure(node.title)
+/* measurement feedback: real sizes keyed by the positioned child's key
+   arrive asynchronously; until then estimates seed the first layout */
+type Measurements = Record<string, { width: number; height: number }>
+function measureNode(key: string, title: string, sizes: Measurements): { width: number; height: number } {
+  const real = sizes[key]
+  if (real) return { width: real.width, height: real.height }
+  return measure(title)
+}
+
+function sizeTree(node: MapNode, depth: number, branch: number, sizes: Measurements): SizedNode {
+  const { width, height } = measureNode(node.key, node.title, sizes)
   return {
     title: node.title,
     uuid: node.uuid,
+    key: node.key,
     width,
     height,
     depth,
     branch,
     children: node.children.map((child, index) =>
-      sizeTree(child, depth + 1, depth === 0 ? index : branch)
+      sizeTree(child, depth + 1, depth === 0 ? index : branch, sizes)
     ),
   }
 }
@@ -284,6 +303,13 @@ void logseq.ready(async () => {
      object current (plain — NOT reactive state, or 60fps pan events
      would re-render the tree every frame); bumping viewVersion forces a
      re-render when the plugin itself drives the viewport (zoom keys) */
+  /* real rendered node sizes, delivered by the host measurement
+     feedback loop (measure:true children → onMeasure batch). The
+     layout reads them through measure(); each arrival bumps
+     measureVersion so the tree re-lays out once with real sizes and
+     converges — the host only fires when values change */
+  const measurements: Record<string, { width: number; height: number }> = {}
+  const measureVersion = logseq.state(0)
   const viewport = { offsetX: 0, offsetY: 0, scale: 1 }
   const viewVersion = logseq.state(0)
   /* focus navigation state: uuid of the focused node; null = no focus.
@@ -362,6 +388,7 @@ void logseq.ready(async () => {
         tree.value = {
           title: (page as { name?: string } | null)?.name ?? 'page',
           uuid: null,
+          key: 'virtual-root',
           children: roots,
         }
       }
@@ -660,7 +687,8 @@ void logseq.ready(async () => {
           ? []
           : node.children.map(prune),
     })
-    const sized = sizeTree(prune(data), 0, 0)
+    void measureVersion.value /* reactive dependency: real sizes arrive async */
+    const sized = sizeTree(prune(data), 0, 0, measurements)
     const { nodes, width: layoutWidth, height } = layout(sized)
     treeBounds = { width: Math.max(80, layoutWidth), height: Math.max(60, height) }
     const byData = new Map<SizedNode, PlacedNode>()
@@ -742,9 +770,10 @@ void logseq.ready(async () => {
 
       children.push(
         ui.positioned({
-          key: `node-${placed.node.uuid ?? `${placed.cx}-${placed.cy}`}`,
+          key: `node-${placed.node.key}`,
           x: placed.cx + xOffset,
           y: placed.cy + yOffset - placed.node.height / 2,
+          measure: true,
           child: ui.button({
             label: placed.node.title,
             variant: 'ghost',
@@ -880,6 +909,25 @@ void logseq.ready(async () => {
       offsetY: viewport.offsetY,
       scale: viewport.scale,
       onPointer: penPointer,
+      onMeasure: (args) => {
+        const batch = args as { measurements?: Record<string, { width: number; height: number }> } | null
+        if (!batch || typeof batch !== 'object' || !batch.measurements) return
+        let changed = false
+        for (const key of Object.keys(batch.measurements)) {
+          /* measurement keys are the positioned child keys — node-*
+             entries feed the layout; toggle/pen elements are ignored
+             by the key prefix filter in measureNode lookups */
+          const value = batch.measurements[key]
+          if (!value || typeof value.width !== 'number') continue
+          const layoutKey = key.startsWith('node-') ? key.slice(5) : key
+          const existing = measurements[layoutKey]
+          if (!existing || Math.abs(existing.width - value.width) > 0.5 || Math.abs(existing.height - value.height) > 0.5) {
+            measurements[layoutKey] = { width: value.width, height: value.height }
+            changed = true
+          }
+        }
+        if (changed) measureVersion.value += 1
+      },
       onViewport: (args) => {
             const next = args as { offsetX?: number; offsetY?: number; scale?: number } | null
             if (next && typeof next.offsetX === 'number') {
