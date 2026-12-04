@@ -16,8 +16,8 @@ const NativeFontFace = window.FontFace;
 window.FontFace = class extends NativeFontFace {
   constructor(family, source, descriptors) {
     if (typeof source === "string") {
-      const file = source.slice(source.lastIndexOf("/") + 1);
-      if (fontByName[file]) source = `url(${fontByName[file]})`;
+      const match = source.match(/([^/()\s]+\.woff2)/);
+      if (match && fontByName[match[1]]) source = `url(${fontByName[match[1]]})`;
     }
     super(family, source, descriptors);
   }
@@ -344,10 +344,15 @@ function App() {
           sceneRef.current = { elements, appState, files };
           if (loadedRef.current) scheduleSave();
         }}
-        onLinkOpen={(element) => {
+        onLinkOpen={(element, event) => {
           const link = element.link || "";
           const match = link.match(/^logseq:\/\/(block|page)\/(.+)$/);
           if (match) {
+            /* only intercept the logseq scheme: excalidraw's own
+               link-to-element navigation needs the default path, and
+               the window.open fallback must not run for links the
+               bridge handles (the sandbox blocks it noisily) */
+            event.preventDefault();
             if (match[1] === "block") logseq.navigateBlock(match[2]);
             else logseq.navigatePage(match[2]);
           }
