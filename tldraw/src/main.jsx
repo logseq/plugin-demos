@@ -81,6 +81,8 @@ async function fetchNodeText(uuid) {
    access to component state, so the debounced-save flush reaches it
    through here */
 let flushBeforeNavigate = null;
+let editSeq = 0;
+let savedSeq = -1;
 
 /* ---------- logseq-node shape ---------- */
 
@@ -134,10 +136,17 @@ class LogseqNodeShapeUtil extends ShapeUtil {
       return;
     }
     // flush before leaving: only navigate once the scene write landed —
-    // navigating away on a failed save would silently drop the last edits
-    flushBeforeNavigate().then((ok) => {
-      if (ok) navigate();
-    });
+    // navigating away on a failed save would silently drop the last edits.
+    // an edit landing after the flushed snapshot was captured bumps
+    // editSeq past savedSeq, so flush again until the write is current
+    const flushUntilCurrent = () => {
+      flushBeforeNavigate().then((ok) => {
+        if (!ok) return;
+        if (savedSeq === editSeq) navigate();
+        else flushUntilCurrent();
+      });
+    };
+    flushUntilCurrent();
   }
 }
 
@@ -253,9 +262,11 @@ function App() {
   const saveNow = useCallback(async () => {
     const editor = editorRef.current;
     if (!editor || !loadedRef.current) return;
+    const seq = editSeq;
     try {
       const snapshot = getSnapshot(editor.store);
       await logseq.writeAsset(scenePath(docNameRef.current), JSON.stringify(snapshot));
+      savedSeq = seq;
       setStatus("saved " + new Date().toLocaleTimeString());
       return true;
     } catch (e) {
@@ -364,6 +375,7 @@ function App() {
           editor.store.listen(
             (entry) => {
               if (entry.source !== "user") return;
+              editSeq += 1;
               scheduleSave();
             },
             { scope: "document", source: "user" }
