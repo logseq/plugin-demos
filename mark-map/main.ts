@@ -8,9 +8,9 @@ import { linkHorizontal } from 'd3-shape'
    bezier connectors, per-branch colors, click-to-navigate nodes,
    collapse controls, live re-render on graph changes, viewport pan/zoom,
    themes, page/namespace/reference view modes, a pen overlay and the
-   reference keyboard interaction layer. Rich inline markdown, PNG/SVG
-   surface export and opening the host settings dialog are tracked in the
-   parity inventory. */
+   reference keyboard interaction layer and host-rasterized PNG export of
+   the live canvas. Rich inline markdown, SVG vector export and opening
+   the host settings dialog are tracked in the parity inventory. */
 
 interface BlockNode {
   uuid?: string
@@ -1455,17 +1455,31 @@ void logseq.ready(async () => {
       controlMenuOpen.value = false
       run()
     }
-    const menuButton = (label: string, run: () => void) =>
+    const shortcutChip = (shortcut: string) =>
+      ui.row({
+        gap: 0,
+        padding: 2,
+        background: theme.dot,
+        borderColor: theme.dot,
+        borderWidth: 1,
+        cornerRadius: 4,
+      }, [ui.text({ content: shortcut, color: theme.fg, size: 10, weight: 700, lineHeight: 12 })])
+    const menuButton = (label: string, run: () => void, shortcut?: string) =>
       ui.button({
         label: '',
         variant: 'ghost',
-        children: [ui.text({ content: label, color: theme.fg, size: 13, lineHeight: 18 })],
+        children: [ui.row({ gap: 8, padding: 0, cross: 'center' }, [
+          ui.text({ content: label, color: theme.fg, size: 13, lineHeight: 18 }),
+          ...(shortcut ? [shortcutChip(shortcut)] : []),
+        ])],
         onPress: menuAction(run),
       })
     /* Reference panel: opaque surface, compact rows, full navigation/view
-       inventory. PNG/SVG export and opening the host settings dialog still
-       have no portable host operation; those omissions are intentional
-       rather than dead menu buttons. */
+       inventory. PNG export goes through the portable host surface-export
+       capability. SVG vector export and opening the host settings dialog
+       still have no portable host operation; those omissions are
+       intentional rather than dead menu buttons. The original's "Free"
+       badge is upstream marketing chrome and is deliberately not ported. */
     const controlMenu = ui.column({
       gap: 1,
       padding: 8,
@@ -1476,14 +1490,24 @@ void logseq.ready(async () => {
       shadow: true,
     }, [
       ui.text({ content: 'Control Panel', color: theme.fg, size: 13, weight: 600, lineHeight: 18 }),
-      menuButton('Prev Page', () => void logseq.App.navigateBack()),
-      menuButton('Next Page', () => void logseq.App.navigateForward()),
-      menuButton('Page View', () => setViewMode('page')),
-      menuButton('Namespace View', () => setViewMode('namespace')),
-      menuButton('Reference View', () => setViewMode('reference')),
-      menuButton('Pen', () => { penActive.value = !penActive.value }),
-      menuButton('Help', () => { helpVisible.value = !helpVisible.value }),
-      menuButton('Quit', () => void logseq.UI.setPopupVisible('main', false)),
+      ui.divider(),
+      menuButton('Prev Page', () => void logseq.App.navigateBack(), 'mod+['),
+      menuButton('Next Page', () => void logseq.App.navigateForward(), 'mod+]'),
+      ui.divider(),
+      menuButton('Page View', () => setViewMode('page'), '!'),
+      menuButton('Namespace View', () => setViewMode('namespace'), '@'),
+      menuButton('Reference View', () => setViewMode('reference'), '#'),
+      ui.divider(),
+      menuButton('Pen', () => { penActive.value = !penActive.value }, 'mod+p'),
+      ui.divider(),
+      menuButton('Save as PNG', () => {
+        const page = (tree.value?.title || 'markmap').replace(/[\\/]/g, '-').substring(0, 80) || 'markmap'
+        void logseq.UI.exportSurfacePng('main', `${page}.png`)
+      }),
+      ui.divider(),
+      menuButton('Help', () => { helpVisible.value = !helpVisible.value }, '?'),
+      ui.divider(),
+      menuButton('Quit', () => void logseq.UI.setPopupVisible('main', false), 'q'),
     ])
     const controlDock = ui.column({ gap: 4, padding: 8 }, [
       ...(controlMenuOpen.value ? [controlMenu] : []),
@@ -1495,14 +1519,14 @@ void logseq.ready(async () => {
     const penToolButton = (label: string, mode: PenStroke['mode']) =>
       controlButton(label, () => {
         penMode.value = mode
-      }, penMode.value === mode ? '#ed153d' : theme.fg, 14)
+      }, penMode.value === mode ? '#ed153d' : theme.fg, 18)
 
     /* full-width translucent bottom toolbar, matching the reference's
        control order even though the portable row cannot yet wrap. */
     const penToolbar = ui.row({ gap: 3, padding: 8, background: '#1f293755' }, [
-      controlButton('\u21a9', undoPen, penUndoStack.length > 0 ? theme.fg : '#777777', 14),
-      controlButton('\u21aa', redoPen, penRedoStack.length > 0 ? theme.fg : '#777777', 14),
-      controlButton('\u232b', clearPen, theme.fg, 14),
+      controlButton('\u21a9', undoPen, penUndoStack.length > 0 ? theme.fg : '#777777', 18),
+      controlButton('\u21aa', redoPen, penRedoStack.length > 0 ? theme.fg : '#777777', 18),
+      controlButton('\u232b', clearPen, theme.fg, 18),
       penToolButton('\u2197', 'arrow'),
       penToolButton('\u270d', 'stylus'),
       penToolButton('\u270f', 'draw'),
@@ -1531,6 +1555,9 @@ void logseq.ready(async () => {
       controlButton('B', () => {
         penBackground.value = 'black'
       }, penBackground.value === 'black' ? '#ed153d' : theme.fg, 12),
+      controlButton('\u2212', () => {
+        penSize.value = Math.max(1, penSize.value - 0.5)
+      }, '#2656bf', 18),
       ui.slider({
         value: (penSize.value - 1) / 9,
         label: 'width',
@@ -1539,6 +1566,9 @@ void logseq.ready(async () => {
           if (typeof event.value === 'number') penSize.value = Math.max(1, Math.min(10, Math.round((1 + event.value * 9) * 2) / 2))
         },
       }),
+      controlButton('+', () => {
+        penSize.value = Math.min(10, penSize.value + 0.5)
+      }, '#2656bf', 18),
       controlButton('\u2014', () => {
         penLineStyle.value = 'solid'
       }, penLineStyle.value === 'solid' ? '#ed153d' : theme.fg, 14),
