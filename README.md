@@ -2,9 +2,10 @@
 
 Reference plugins for the portable cross-platform plugin runtime
 (see the plugin system ADR in logseq/logseq, `refactor/lui` branch).
-Every plugin here is a single-artifact QuickJS plugin: it runs in the
+Executable plugins here are single-artifact QuickJS plugins: they run in the
 native desktop app today, and the same artifact is designed to run in
-the web app (WASM runtime) and mobile without repackaging.
+the web app (WASM runtime) and mobile without repackaging. Theme packages
+are data-only token documents and never create a QuickJS runtime.
 
 ## Layout
 
@@ -12,8 +13,9 @@ One directory per plugin, each self-contained:
 
 ```
 <plugin>/
-  manifest.json   — id, name, version, main, capabilities
-  main.ts         — plugin source against the portable SDK surface
+  manifest.json   — id, name, version, kind, entry points, capabilities
+  main.ts         — executable plugin source against the portable SDK surface
+  theme.json      — data-only token document for kind:"theme" packages
 ```
 
 Plugins use only the portable `logseq` SDK surface (`logseq.Editor`,
@@ -66,6 +68,8 @@ serving both files.
 - `hello-panel` — exercises the full vertical slice: panel surface,
   declarative tree with live updates, editor command, settings schema
   with typed reads/writes.
+- `night-owl` — data-only adaptive light/dark port of the reference Night
+  Owl theme, expressed in the portable semantic token grammar.
 
 ## Webview-island plugins
 

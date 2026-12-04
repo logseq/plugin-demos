@@ -1,0 +1,8 @@
+{
+  "id": "night-owl",
+  "name": "Night Owl",
+  "version": "1.0.0",
+  "kind": "theme",
+  "entry": "theme.json",
+  "description": "Portable semantic-token port of the Logseq Night Owl theme."
+}
