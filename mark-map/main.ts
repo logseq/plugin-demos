@@ -184,7 +184,7 @@ void logseq.ready(async () => {
   }
 
   await logseq.App.registerToolbarItem(
-    { key: 'mark-map', title: 'Open mindmap mode', icon: 'ti-tournament' },
+    { key: 'mark-map', label: 'Open mindmap mode', icon: 'tournament' },
     () => {
       void refresh()
     }
@@ -210,7 +210,7 @@ void logseq.ready(async () => {
       byData.set(placed.node, placed)
       for (const child of placed.node.children) {
         const childPlaced = nodes.find((n) => n.node === child)
-        if (childPlaced) parentOf.set(child, childPlaced)
+        if (childPlaced) parentOf.set(child, placed)
       }
     }
 

@@ -1905,7 +1905,7 @@ I.ready(async () => {
     e.value = !1;
   }
   await I.App.registerToolbarItem(
-    { key: "mark-map", title: "Open mindmap mode", icon: "ti-tournament" },
+    { key: "mark-map", label: "Open mindmap mode", icon: "tournament" },
     () => {
       i();
     }
@@ -1920,10 +1920,8 @@ I.ready(async () => {
     const r = Ht(n, 0, 0), { nodes: s } = Ke(r), o = /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Map();
     for (const _ of s) {
       o.set(_.node, _);
-      for (const y of _.node.children) {
-        const b = s.find((m) => m.node === y);
-        b && a.set(y, b);
-      }
+      for (const y of _.node.children)
+        s.find((m) => m.node === y) && a.set(y, _);
     }
     let l = 1 / 0;
     for (const _ of s) l = Math.min(l, _.cy - _.node.height / 2);
