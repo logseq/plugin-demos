@@ -244,9 +244,11 @@ void logseq.ready(async () => {
      keeps this inside the map view (circle click at the node edge),
      independent of Logseq's own collapsed flags */
   const collapsed = logseq.state<Record<string, boolean>>({})
-  const themeKey = logseq.state<string>(
-    (logseq.settings as { markmapTheme?: string } | null)?.markmapTheme ?? 'light-gray'
-  )
+  const themeKey = logseq.state<string>('light-gray')
+  void logseq.Settings.get('markmapTheme').then((value) => {
+    if (typeof value === 'string' && THEMES.some((entry) => entry.key === value))
+      themeKey.value = value
+  })
   /* viewport props mirror the host transform: onViewport keeps this
      object current (plain — NOT reactive state, or 60fps pan events
      would re-render the tree every frame); bumping viewVersion forces a
@@ -587,7 +589,7 @@ void logseq.ready(async () => {
         children: [ui.text({ content: '\u25cf', color: entry.bg, size: 14 })],
         onPress: () => {
           themeKey.value = entry.key
-          void logseq.updateSettings({ markmapTheme: entry.key })
+          void logseq.Settings.set('markmapTheme', entry.key)
         },
       })
     )
@@ -600,7 +602,7 @@ void logseq.ready(async () => {
         onPress: () => {
           const pick = THEMES[Math.floor(Math.random() * THEMES.length)]
           themeKey.value = pick.key
-          void logseq.updateSettings({ markmapTheme: pick.key })
+          void logseq.Settings.set('markmapTheme', pick.key)
         },
       }),
       ui.button({
