@@ -217,6 +217,10 @@ function connector(sx: number, sy: number, tx: number, ty: number) {
 void logseq.ready(async () => {
   const tree = logseq.state<MapNode | null>(null)
   const loading = logseq.state(false)
+  /* mindmap-side collapse toggles, keyed by block uuid — the original
+     keeps this inside the map view (circle click at the node edge),
+     independent of Logseq's own collapsed flags */
+  const collapsed = logseq.state<Record<string, boolean>>({})
 
   async function refresh(): Promise<void> {
     loading.value = true
@@ -266,7 +270,24 @@ void logseq.ready(async () => {
       ])
     }
 
-    const sized = sizeTree(data, 0, 0)
+    const collapsedNow = collapsed.value
+    /* child counts come from the un-pruned tree: pruning empties
+       children, which would make the toggle circle vanish exactly when
+       the node is collapsed */
+    const childCounts = new Map<string, number>()
+    const countChildren = (node: MapNode): void => {
+      if (node.uuid) childCounts.set(node.uuid, node.children.length)
+      for (const child of node.children) countChildren(child)
+    }
+    countChildren(data)
+    const prune = (node: MapNode): MapNode => ({
+      ...node,
+      children:
+        node.uuid && collapsedNow[node.uuid]
+          ? []
+          : node.children.map(prune),
+    })
+    const sized = sizeTree(prune(data), 0, 0)
     const { nodes, height } = layout(sized)
     const byData = new Map<SizedNode, PlacedNode>()
     const parentOf = new Map<SizedNode, PlacedNode>()
@@ -328,6 +349,29 @@ void logseq.ready(async () => {
           }),
         })
       )
+
+      /* collapse toggle at the node's right edge — the original is a
+         circle that fills when collapsed; a filled/open circle label is
+         the closest portable rendering */
+      const childCount = (placed.node.uuid && childCounts.get(placed.node.uuid)) || 0
+      if (childCount > 0 && placed.node.uuid) {
+        const uuid = placed.node.uuid
+        const isCollapsed = collapsedNow[uuid] === true
+        children.push(
+          ui.positioned({
+            key: `toggle-${uuid}`,
+            x: placed.cx + xOffset + placed.node.width + 2,
+            y: placed.cy + yOffset - 9,
+            child: ui.button({
+              label: isCollapsed ? '\u25cf' : '\u25cb',
+              variant: 'ghost',
+              onPress: () => {
+                collapsed.value = { ...collapsed.value, [uuid]: !isCollapsed }
+              },
+            }),
+          })
+        )
+      }
       void color
     }
 
