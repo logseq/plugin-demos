@@ -1,0 +1,9 @@
+{
+  "id": "transparent",
+  "name": "Logseq Transparent",
+  "version": "0.4.2",
+  "kind": "theme",
+  "entry": "theme.json",
+  "description": "Portable semantic-token port of the translucent glass Logseq Transparent theme.",
+  "author": "vivanotica"
+}
