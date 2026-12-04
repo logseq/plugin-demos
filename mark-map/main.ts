@@ -22,13 +22,15 @@ interface MapNode {
   title: string
   imageUrl: string | null
   mathTex: string | null
+  mathDisplay: boolean
   uuid: string | null
   key: string
   children: MapNode[]
 }
 
 const IMAGE_LINK = /!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/
-const LATEX_INLINE = /\$\$([^$]+?)\$\$/
+const LATEX_DISPLAY = /\$\$([^$]+?)\$\$/
+const LATEX_INLINE = /(?<![$\\])\$([^$\n]+?)\$(?!\$)/
 const LATEX_ENV = /\\begin\{equation\}([\s\S]*?)\\end\{equation\}/m
 
 function imageUrlOf(raw: string): { url: string | null; stripped: string } {
@@ -43,14 +45,24 @@ function imageUrlOf(raw: string): { url: string | null; stripped: string } {
   return { url, stripped: raw.replace(match[0], '') }
 }
 
-function mathOf(raw: string): { tex: string | null; stripped: string } {
+function mathOf(raw: string): { tex: string | null; stripped: string; display: boolean } {
   const environment = LATEX_ENV.exec(raw)
   if (environment) {
-    return { tex: environment[1].trim(), stripped: raw.replace(environment[0], '') }
+    return { tex: environment[1].trim(), stripped: raw.replace(environment[0], ''), display: true }
   }
-  const match = LATEX_INLINE.exec(raw)
-  if (!match) return { tex: null, stripped: raw }
-  return { tex: match[1].trim(), stripped: raw.replace(match[0], '') }
+  const display = LATEX_DISPLAY.exec(raw)
+  if (display) {
+    return { tex: display[1].trim(), stripped: raw.replace(display[0], ''), display: true }
+  }
+  const inline = LATEX_INLINE.exec(raw)
+  if (!inline) return { tex: null, stripped: raw, display: false }
+  return { tex: inline[1].trim(), stripped: raw.replace(inline[0], ''), display: false }
+}
+
+function displayTypeOf(block: BlockNode): string | null {
+  const record = block as Record<string, unknown>
+  const value = record[':logseq.property.node/display-type'] ?? record.displayType
+  return typeof value === 'string' ? value : null
 }
 
 /* category10 — the palette markmap branches cycle through */
@@ -222,14 +234,20 @@ function blockVisible(block: BlockNode): boolean {
   if (/---+/.test(content.trim())) return false
   const stripped = stripContent(content).replace(/^[#\s]+/, '').trim()
   const hasChildren = Array.isArray(block.children) && block.children.length > 0
-  return stripped.length > 0 || hasChildren || IMAGE_LINK.test(content) || LATEX_INLINE.test(content) || LATEX_ENV.test(content)
+  return stripped.length > 0 || hasChildren || IMAGE_LINK.test(content) || LATEX_DISPLAY.test(content) || LATEX_INLINE.test(content) || LATEX_ENV.test(content)
 }
 
 async function toMapNode(block: BlockNode, path = 'r'): Promise<MapNode | null> {
   if (!blockVisible(block)) return null
   const resolved = await resolveBlockRefs(block.content ?? '')
   const image = imageUrlOf(resolved)
-  const math = mathOf(image.stripped)
+  const inlineMath = mathOf(image.stripped)
+  /* display-type=math blocks carry bare TeX in content rather than $$...
+     delimiters; the DB property arrives through the SDK under its exact
+     namespaced keyword key. */
+  const math = displayTypeOf(block) === 'math' && image.stripped.trim()
+    ? { tex: image.stripped.trim(), stripped: '', display: true }
+    : inlineMath
   const title = stripContent(math.stripped).replace(/^[#\s]+/, '').trim()
   const collapsed = block.collapsed === true
   const children: MapNode[] = []
@@ -244,6 +262,7 @@ async function toMapNode(block: BlockNode, path = 'r'): Promise<MapNode | null> 
     title: title || ' ',
     imageUrl: image.url,
     mathTex: math.tex,
+    mathDisplay: math.display,
     uuid: block.uuid ?? null,
     /* uuid keys are stable across relayout; anonymous nodes fall back to
        their tree path, stable as long as the structure is */
@@ -256,6 +275,7 @@ interface SizedNode {
   title: string
   imageUrl: string | null
   mathTex: string | null
+  mathDisplay: boolean
   uuid: string | null
   key: string
   width: number
@@ -288,6 +308,7 @@ function sizeTree(node: MapNode, depth: number, branch: number, sizes: Measureme
     title: node.title,
     imageUrl: node.imageUrl,
     mathTex: node.mathTex,
+    mathDisplay: node.mathDisplay,
     uuid: node.uuid,
     key: node.key,
     width,
@@ -1096,7 +1117,7 @@ void logseq.ready(async () => {
                     })]
                   : []),
                 ...(placed.node.mathTex
-                  ? [ui.math({ tex: placed.node.mathTex, display: false })]
+                  ? [ui.math({ tex: placed.node.mathTex, display: placed.node.mathDisplay })]
                   : []),
               ],
             })],
