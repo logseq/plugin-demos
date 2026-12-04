@@ -9,6 +9,8 @@ void logseq.ready(async () => {
   const count = logseq.state(0)
   const name = logseq.state('')
 
+  const embedUuid = logseq.state('')
+
   await logseq.UI.panel({ key: 'main', title: 'Hello panel' }, async () => {
     const settings = await logseq.Settings.all()
     const page = await logseq.Editor.getCurrentPage()
@@ -50,6 +52,17 @@ void logseq.ready(async () => {
     children.push(
       ui.text({ content: name.value ? `Nice to meet you, ${name.value}` : '', size: 12 })
     )
+    children.push(
+      ui.button({
+        label: 'Embed current block below',
+        onPress: async () => {
+          const block = await logseq.Editor.getCurrentBlock()
+          if (block && 'uuid' in block) embedUuid.value = String(block.uuid)
+        },
+      })
+    )
+    if (embedUuid.value)
+      children.push(ui.block({ uuid: embedUuid.value }))
     return ui.column({ gap: 8, padding: 4 }, children)
   })
 
