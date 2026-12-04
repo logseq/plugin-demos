@@ -125,7 +125,14 @@ function stripContent(raw: string): string {
 function blockVisible(block: BlockNode): boolean {
   const content = block.content ?? ''
   const props = (block as { properties?: Record<string, unknown> }).properties
-  if (props && props['markMapDisplay'] === 'hidden') return false
+  /* DB graphs expose structured properties under namespaced keys whose
+     exact shape varies — match any key carrying the markMapDisplay name */
+  if (props) {
+    for (const key of Object.keys(props)) {
+      if (key.toLowerCase().indexOf('markmapdisplay') !== -1 && props[key] === 'hidden')
+        return false
+    }
+  }
   if (content.startsWith('---\n')) return false
   if (/---+/.test(content.trim())) return false
   const stripped = stripContent(content).replace(/^[#\s]+/, '').trim()
@@ -301,6 +308,16 @@ void logseq.ready(async () => {
 
   await logseq.App.registerToolbarItem(
     { key: 'mark-map', label: 'Open mindmap mode', icon: 'tournament' },
+    () => {
+      void refresh()
+    }
+  )
+
+  /* the original's primary entry is a keybinding (ctrl+m ctrl+m) —
+     keyboard invocation never blurs the block editor, so block mode
+     works reliably through it; toolbar clicks can race the blur */
+  await logseq.App.registerShortcut(
+    { key: 'mark-map-open', label: 'Open Markmap', binding: 'mod+m' },
     () => {
       void refresh()
     }
