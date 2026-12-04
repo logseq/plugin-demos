@@ -30,7 +30,7 @@ void logseq.ready(async () => {
       ui.row({ gap: 8 }, [
         ui.button({
           label: 'Press me',
-          primary: true,
+          variant: "primary",
           onPress: () => {
             count.value += 1
           },
