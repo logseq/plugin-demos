@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Excalidraw, serializeAsJSON, restore } from "@excalidraw/excalidraw";
+import { Excalidraw, serializeAsJSON, restore, exportToBlob } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { createPlugin } from "../../shared/logseq-webview-sdk.js";
 // excalidraw registers its fonts through the FontFace API with CDN
@@ -51,7 +51,18 @@ function scenePath(name) {
   return name.includes("/") || name.endsWith(EXT) ? name : `${STORE_DIR}/${name}${EXT}`;
 }
 
-const boundScene = new URLSearchParams(window.location.search).get("scene");
+const params = new URLSearchParams(window.location.search);
+const boundScene = params.get("scene");
+const boundCover = params.get("cover");
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1]);
+    r.onerror = reject;
+    r.readAsDataURL(blob);
+  });
+}
 
 async function listScenes() {
   try {
@@ -192,6 +203,19 @@ function App() {
       const { elements, appState, files } = sceneRef.current;
       const json = serializeAsJSON(elements, appState, files, "local");
       await logseq.writeAsset(scenePath(docName), json);
+      if (boundCover && elements.length) {
+        try {
+          const blob = await exportToBlob({
+            elements,
+            appState: { ...appState, exportBackground: true },
+            files,
+            mimeType: "image/png",
+          });
+          await logseq.writeAsset(boundCover, await blobToBase64(blob), "base64");
+        } catch (e) {
+          /* cover export is best-effort — the scene itself is already saved */
+        }
+      }
       setStatus("saved " + new Date().toLocaleTimeString());
     } catch (e) {
       setStatus("save failed: " + e.message);

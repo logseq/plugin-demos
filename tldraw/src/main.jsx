@@ -8,6 +8,7 @@ import {
   getSnapshot,
   loadSnapshot,
   createShapeId,
+  exportToBlob,
 } from "tldraw";
 import "tldraw/tldraw.css";
 import { createPlugin } from "../../shared/logseq-webview-sdk.js";
@@ -231,7 +232,18 @@ function scenePath(name) {
   return name.includes("/") || name.endsWith(EXT) ? name : `${STORE_DIR}/${name}${EXT}`;
 }
 
-const boundScene = new URLSearchParams(window.location.search).get("scene");
+const params = new URLSearchParams(window.location.search);
+const boundScene = params.get("scene");
+const boundCover = params.get("cover");
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1]);
+    r.onerror = reject;
+    r.readAsDataURL(blob);
+  });
+}
 
 async function listScenes() {
   try {
@@ -272,6 +284,20 @@ function App() {
     try {
       const snapshot = getSnapshot(editor.store);
       await logseq.writeAsset(scenePath(docNameRef.current), JSON.stringify(snapshot));
+      if (boundCover) {
+        try {
+          const ids = [...editor.getCurrentPageShapeIds()];
+          const blob = await exportToBlob({
+            editor,
+            ids: ids.length ? ids : [...editor.getCurrentPageShapeIds()],
+            format: "png",
+            opts: { background: true, scale: 0.5, padding: 16 },
+          });
+          await logseq.writeAsset(boundCover, await blobToBase64(blob), "base64");
+        } catch (e) {
+          /* cover export is best-effort — the scene itself is already saved */
+        }
+      }
       savedSeq = seq;
       setStatus("saved " + new Date().toLocaleTimeString());
       return true;
