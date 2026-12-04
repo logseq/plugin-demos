@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Excalidraw, serializeAsJSON, restore } from "@excalidraw/excalidraw";
+import { Excalidraw, serializeAsJSON, restore, exportToBlob } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import { createPlugin } from "../../shared/logseq-webview-sdk.js";
 // excalidraw registers its fonts through the FontFace API with CDN
@@ -44,8 +44,24 @@ function nodeTextOf(entity) {
   return null;
 }
 
+/* block-bound scenes arrive as a full asset-relative path in the
+   scene query param (assets/<block-uuid>.<ext>); picker boards are bare
+   names that live under whiteboards/ */
 function scenePath(name) {
-  return `${STORE_DIR}/${name}${EXT}`;
+  return name.includes("/") || name.endsWith(EXT) ? name : `${STORE_DIR}/${name}${EXT}`;
+}
+
+const params = new URLSearchParams(window.location.search);
+const boundScene = params.get("scene");
+const boundCover = params.get("cover");
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1]);
+    r.onerror = reject;
+    r.readAsDataURL(blob);
+  });
 }
 
 async function listScenes() {
@@ -163,7 +179,7 @@ const panelStyle = {
 
 function App() {
   const apiRef = useRef(null);
-  const [docName, setDocName] = useState("untitled");
+  const [docName, setDocName] = useState(boundScene || "untitled");
   const [scenes, setScenes] = useState([]);
   const [status, setStatus] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -187,6 +203,27 @@ function App() {
       const { elements, appState, files } = sceneRef.current;
       const json = serializeAsJSON(elements, appState, files, "local");
       await logseq.writeAsset(scenePath(docName), json);
+      if (boundCover && docName === boundScene) {
+        try {
+          /* onChange keeps soft-deleted elements — exportToBlob draws them
+             unless filtered, while a cleared board must empty the cover
+             rather than leave the previous png in place */
+          const visible = elements.filter((el) => !el.isDeleted);
+          if (!visible.length) {
+            await logseq.writeAsset(boundCover, "", "base64");
+          } else {
+            const blob = await exportToBlob({
+              elements: visible,
+              appState: { ...appState, exportBackground: true },
+              files,
+              mimeType: "image/png",
+            });
+            await logseq.writeAsset(boundCover, await blobToBase64(blob), "base64");
+          }
+        } catch (e) {
+          /* cover export is best-effort — the scene itself is already saved */
+        }
+      }
       setStatus("saved " + new Date().toLocaleTimeString());
     } catch (e) {
       setStatus("save failed: " + e.message);
@@ -337,7 +374,7 @@ function App() {
         excalidrawAPI={(api) => {
           if (!apiRef.current) {
             apiRef.current = api;
-            openScene("untitled");
+            openScene(boundScene || "untitled");
           }
         }}
         onChange={(elements, appState, files) => {

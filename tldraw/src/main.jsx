@@ -8,6 +8,7 @@ import {
   getSnapshot,
   loadSnapshot,
   createShapeId,
+  exportToBlob,
 } from "tldraw";
 import "tldraw/tldraw.css";
 import { createPlugin } from "../../shared/logseq-webview-sdk.js";
@@ -224,8 +225,24 @@ function LogseqNodeCard({ shape }) {
 
 /* ---------- document persistence ---------- */
 
+/* block-bound scenes arrive as a full asset-relative path in the
+   scene query param (assets/<block-uuid>.<ext>); picker boards are bare
+   names that live under whiteboards/ */
 function scenePath(name) {
-  return `${STORE_DIR}/${name}${EXT}`;
+  return name.includes("/") || name.endsWith(EXT) ? name : `${STORE_DIR}/${name}${EXT}`;
+}
+
+const params = new URLSearchParams(window.location.search);
+const boundScene = params.get("scene");
+const boundCover = params.get("cover");
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1]);
+    r.onerror = reject;
+    r.readAsDataURL(blob);
+  });
 }
 
 async function listScenes() {
@@ -241,8 +258,9 @@ async function listScenes() {
 
 function App() {
   const editorRef = useRef(null);
-  const [docName, setDocName] = useState("untitled");
-  const docNameRef = useRef("untitled");
+  const initialDoc = boundScene || "untitled";
+  const [docName, setDocName] = useState(initialDoc);
+  const docNameRef = useRef(initialDoc);
   const [scenes, setScenes] = useState([]);
   const [status, setStatus] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -266,6 +284,26 @@ function App() {
     try {
       const snapshot = getSnapshot(editor.store);
       await logseq.writeAsset(scenePath(docNameRef.current), JSON.stringify(snapshot));
+      if (boundCover && docNameRef.current === boundScene) {
+        try {
+          const ids = [...editor.getCurrentPageShapeIds()];
+          if (!ids.length) {
+            /* an emptied board must not keep the previous cover — write an
+               empty file so the preview clears instead of going stale */
+            await logseq.writeAsset(boundCover, "", "base64");
+          } else {
+            const blob = await exportToBlob({
+              editor,
+              ids,
+              format: "png",
+              opts: { background: true, scale: 0.5, padding: 16 },
+            });
+            await logseq.writeAsset(boundCover, await blobToBase64(blob), "base64");
+          }
+        } catch (e) {
+          /* cover export is best-effort — the scene itself is already saved */
+        }
+      }
       savedSeq = seq;
       setStatus("saved " + new Date().toLocaleTimeString());
       return true;
