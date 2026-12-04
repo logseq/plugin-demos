@@ -7,9 +7,10 @@ import { linkHorizontal } from 'd3-shape'
    rendering on the host canvas surface — flextree layout, horizontal
    bezier connectors, per-branch colors, click-to-navigate nodes,
    collapse controls, live re-render on graph changes, viewport pan/zoom,
-   themes, a pen overlay and the reference keyboard interaction layer.
-   Rich inline markdown and the remaining view-mode controls are tracked
-   in the parity inventory. */
+   themes, page/namespace/reference view modes, a pen overlay and the
+   reference keyboard interaction layer. Rich inline markdown, PNG/SVG
+   surface export and opening the host settings dialog are tracked in the
+   parity inventory. */
 
 interface BlockNode {
   uuid?: string
@@ -468,6 +469,7 @@ void logseq.ready(async () => {
   const helpVisible = logseq.state(false)
   const themeHovered = logseq.state(false)
   const controlMenuOpen = logseq.state(false)
+  const viewMode = logseq.state<'auto' | 'page' | 'namespace' | 'reference'>('auto')
 
   /* ---- pen overlay (drauu port) ----
      strokes live in canvas world space; rendering reuses the same typed
@@ -542,45 +544,103 @@ void logseq.ready(async () => {
     resetTreeViewState()
   }
 
+  const plainNode = (title: string, key: string, children: MapNode[] = []): MapNode => ({
+    title,
+    imageUrl: null,
+    mathTex: null,
+    mathDisplay: false,
+    uuid: null,
+    key,
+    children,
+  })
+
+  const currentPageEntity = async (): Promise<Record<string, unknown> | null> => {
+    let page = (await logseq.Editor.getCurrentPage()) as Record<string, unknown> | null
+    const container = page?.page as { id?: number } | undefined
+    if (page && container?.id != null)
+      page = (await logseq.Editor.getPage(container.id)) as Record<string, unknown> | null
+    return page
+  }
+
+  const pageDisplayName = (page: Record<string, unknown> | null): string =>
+    String(page?.originalName ?? page?.name ?? 'page')
+
   /* original trigger logic: invoked while a block is being edited the
      map roots at that block's subtree (block mode); otherwise the whole
-     page renders (page mode) */
+     page renders. The control menu can force page, namespace or reference
+     mode, matching the original's three view buttons. */
   async function refresh(): Promise<void> {
     loading.value = true
     try {
-      const editing = (await logseq.Editor.getCurrentBlock()) as BlockNode | null
-      if (editing?.uuid) {
-        const subtree = (await logseq.Editor.getBlockTree(editing.uuid)) as BlockNode | null
-        const mapped = subtree ? await toMapNode(subtree) : null
-        setTree(mapped)
-        loading.value = false
-        return
+      if (viewMode.value === 'auto') {
+        const editing = (await logseq.Editor.getCurrentBlock()) as BlockNode | null
+        if (editing?.uuid) {
+          const subtree = (await logseq.Editor.getBlockTree(editing.uuid)) as BlockNode | null
+          setTree(subtree ? await toMapNode(subtree) : null)
+          loading.value = false
+          return
+        }
       }
-      const blocks = (await logseq.Editor.getCurrentPageBlocksTree()) as BlockNode[]
-      const roots: MapNode[] = []
-      for (const block of blocks ?? []) {
-        const mapped = await toMapNode(block)
-        if (mapped) roots.push(mapped)
-      }
-      if (roots.length === 0) {
-        setTree(null)
-      } else if (roots.length === 1) {
-        setTree(roots[0])
+
+      const page = await currentPageEntity()
+      const pageName = pageDisplayName(page)
+
+      if (viewMode.value === 'namespace') {
+        const rootName = pageName.split('/')[0]
+        const allPages = (await logseq.Editor.getAllPages()) as Array<Record<string, unknown>> | null
+        const children: MapNode[] = []
+        const insert = (parts: string[], fullName: string): void => {
+          let level = children
+          let prefix = rootName
+          for (const part of parts) {
+            prefix = `${prefix}/${part}`
+            let node = level.find((candidate) => candidate.title === part)
+            if (!node) {
+              node = plainNode(part, `ns-${prefix}`)
+              level.push(node)
+            }
+            if (prefix === fullName) {
+              const owner = (allPages ?? []).find((candidate) => String(candidate.originalName ?? candidate.name ?? '') === fullName)
+              if (owner?.uuid) node.uuid = String(owner.uuid)
+            }
+            level = node.children
+          }
+          void fullName
+        }
+        for (const item of allPages ?? []) {
+          const originalName = String(item.originalName ?? item.name ?? '')
+          if (originalName.indexOf(`${rootName}/`) !== 0) continue
+          insert(originalName.substring(rootName.length + 1).split('/'), originalName)
+        }
+        setTree(plainNode(rootName, `ns-${rootName}`, children))
+      } else if (viewMode.value === 'reference') {
+        const identity = String(page?.uuid ?? page?.name ?? pageName)
+        const references = (await logseq.Editor.getPageLinkedReferences(identity)) as Array<[Record<string, unknown>, unknown[]]> | null
+        const children = (references ?? []).map(([refPage], index) =>
+          ({ ...plainNode(String(refPage.originalName ?? refPage.name ?? 'reference'), `ref-${String(refPage.uuid ?? index)}`), uuid: refPage.uuid ? String(refPage.uuid) : null }))
+        setTree(plainNode(pageName, `ref-root-${pageName}`, children))
       } else {
-        /* multiple top-level blocks: the original maps the page as a
-           virtual root — same here so sibling spacing stays meaningful */
-        const page = await logseq.Editor.getCurrentPage()
-        setTree({
-          title: (page as { name?: string } | null)?.name ?? 'page',
-          uuid: null,
-          key: 'virtual-root',
-          children: roots,
-        })
+        const blocks = viewMode.value === 'page' && page?.name
+          ? ((await logseq.Editor.getPageBlocksTree(String(page.name))) as BlockNode[])
+          : ((await logseq.Editor.getCurrentPageBlocksTree()) as BlockNode[])
+        const roots: MapNode[] = []
+        for (const block of blocks ?? []) {
+          const mapped = await toMapNode(block)
+          if (mapped) roots.push(mapped)
+        }
+        if (roots.length === 0) setTree(null)
+        else if (roots.length === 1) setTree(roots[0])
+        else setTree({ ...plainNode(pageName, 'virtual-root'), children: roots })
       }
     } catch {
       setTree(null)
     }
     loading.value = false
+  }
+
+  const setViewMode = (mode: 'page' | 'namespace' | 'reference'): void => {
+    viewMode.value = mode
+    void refresh().then(() => fit())
   }
 
   const openMap = async (): Promise<void> => {
@@ -1286,7 +1346,7 @@ void logseq.ready(async () => {
                     })]
                   : []),
                 ...(placed.node.mathTex
-                  ? [ui.math({ tex: placed.node.mathTex, display: placed.node.mathDisplay })]
+                  ? [ui.math({ tex: placed.node.mathTex, display: placed.node.mathDisplay, color: theme.fg, fontSize: 16 })]
                   : []),
               ],
             })],
@@ -1395,12 +1455,35 @@ void logseq.ready(async () => {
       controlMenuOpen.value = false
       run()
     }
-    const controlMenu = ui.column({ gap: 2, padding: 6, background: theme.bg }, [
-      ui.button({ label: 'Prev Page', variant: 'ghost', onPress: menuAction(() => void logseq.App.navigateBack()) }),
-      ui.button({ label: 'Next Page', variant: 'ghost', onPress: menuAction(() => void logseq.App.navigateForward()) }),
-      ui.button({ label: 'Pen', variant: 'ghost', onPress: menuAction(() => { penActive.value = !penActive.value }) }),
-      ui.button({ label: 'Help', variant: 'ghost', onPress: menuAction(() => { helpVisible.value = !helpVisible.value }) }),
-      ui.button({ label: 'Quit', variant: 'ghost', onPress: menuAction(() => void logseq.UI.setPopupVisible('main', false)) }),
+    const menuButton = (label: string, run: () => void) =>
+      ui.button({
+        label: '',
+        variant: 'ghost',
+        children: [ui.text({ content: label, color: theme.fg, size: 13, lineHeight: 18 })],
+        onPress: menuAction(run),
+      })
+    /* Reference panel: opaque surface, compact rows, full navigation/view
+       inventory. PNG/SVG export and opening the host settings dialog still
+       have no portable host operation; those omissions are intentional
+       rather than dead menu buttons. */
+    const controlMenu = ui.column({
+      gap: 1,
+      padding: 8,
+      background: theme.bg,
+      borderColor: theme.fg,
+      borderWidth: 1,
+      cornerRadius: 6,
+      shadow: true,
+    }, [
+      ui.text({ content: 'Control Panel', color: theme.fg, size: 13, weight: 600, lineHeight: 18 }),
+      menuButton('Prev Page', () => void logseq.App.navigateBack()),
+      menuButton('Next Page', () => void logseq.App.navigateForward()),
+      menuButton('Page View', () => setViewMode('page')),
+      menuButton('Namespace View', () => setViewMode('namespace')),
+      menuButton('Reference View', () => setViewMode('reference')),
+      menuButton('Pen', () => { penActive.value = !penActive.value }),
+      menuButton('Help', () => { helpVisible.value = !helpVisible.value }),
+      menuButton('Quit', () => void logseq.UI.setPopupVisible('main', false)),
     ])
     const controlDock = ui.column({ gap: 4, padding: 8 }, [
       ...(controlMenuOpen.value ? [controlMenu] : []),
@@ -1416,13 +1499,13 @@ void logseq.ready(async () => {
 
     /* full-width translucent bottom toolbar, matching the reference's
        control order even though the portable row cannot yet wrap. */
-    const penToolbar = ui.row({ gap: 2, padding: 6, background: '#00000033' }, [
-      controlButton('\u21ba', undoPen, penUndoStack.length > 0 ? theme.fg : '#777777', 14),
-      controlButton('\u21bb', redoPen, penRedoStack.length > 0 ? theme.fg : '#777777', 14),
+    const penToolbar = ui.row({ gap: 3, padding: 8, background: '#1f293755' }, [
+      controlButton('\u21a9', undoPen, penUndoStack.length > 0 ? theme.fg : '#777777', 14),
+      controlButton('\u21aa', redoPen, penRedoStack.length > 0 ? theme.fg : '#777777', 14),
       controlButton('\u232b', clearPen, theme.fg, 14),
       penToolButton('\u2197', 'arrow'),
-      penToolButton('\u270e', 'stylus'),
-      penToolButton('\u2710', 'draw'),
+      penToolButton('\u270d', 'stylus'),
+      penToolButton('\u270f', 'draw'),
       penToolButton('\u2571', 'line'),
       penToolButton('\u25ad', 'rectangle'),
       penToolButton('\u25ef', 'ellipse'),
