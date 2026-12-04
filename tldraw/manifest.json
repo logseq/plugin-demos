@@ -1,0 +1,15 @@
+{
+  "id": "logseq-tldraw",
+  "name": "tldraw",
+  "version": "0.1.0",
+  "kind": "webview",
+  "entry": "index.html",
+  "capabilities": ["editor-read", "graph-read", "db-query", "assets"],
+  "description": "tldraw whiteboard canvas",
+  "assetTypes": [
+    {
+      "ext": "tldr",
+      "create": { "slash": "tldraw whiteboard", "description": "Create a tldraw whiteboard asset block" }
+    }
+  ]
+}
