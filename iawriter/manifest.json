@@ -1,0 +1,9 @@
+{
+  "id": "iawriter",
+  "name": "iA Writer",
+  "version": "0.1.0",
+  "kind": "theme",
+  "entry": "theme.json",
+  "description": "Portable semantic-token port of the typography-centered iA Writer theme.",
+  "author": "Rahul Somani"
+}

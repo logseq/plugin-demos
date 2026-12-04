@@ -70,6 +70,10 @@ serving both files.
   with typed reads/writes.
 - `night-owl` — data-only adaptive light/dark port of the reference Night
   Owl theme, expressed in the portable semantic token grammar.
+- `transparent` — data-only glassmorphism port with scene, alpha-color and
+  backdrop-material tokens.
+- `iawriter` — data-only typography-centered port with bundled iA Writer
+  font assets and license files.
 
 ## Webview-island plugins
 
