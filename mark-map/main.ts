@@ -20,9 +20,37 @@ interface BlockNode {
 
 interface MapNode {
   title: string
+  imageUrl: string | null
+  mathTex: string | null
   uuid: string | null
   key: string
   children: MapNode[]
+}
+
+const IMAGE_LINK = /!\[([^\]]*)\]\(([^)\s]+)[^)]*\)/
+const LATEX_INLINE = /\$\$([^$]+?)\$\$/
+const LATEX_ENV = /\\begin\{equation\}([\s\S]*?)\\end\{equation\}/m
+
+function imageUrlOf(raw: string): { url: string | null; stripped: string } {
+  const match = IMAGE_LINK.exec(raw)
+  if (!match) return { url: null, stripped: raw }
+  let url = match[2]
+  const lower = url.toLowerCase()
+  if (!/\.(png|jpe?g|webp)(\?.*)?$/.test(lower)) return { url: null, stripped: raw }
+  if (url.indexOf('../assets/') === 0) url = 'asset:' + url.substring('../assets/'.length)
+  else if (url.indexOf('assets/') === 0) url = 'asset:' + url.substring('assets/'.length)
+  else if (url.indexOf('https://') !== 0 && url.indexOf('http://') !== 0) return { url: null, stripped: raw }
+  return { url, stripped: raw.replace(match[0], '') }
+}
+
+function mathOf(raw: string): { tex: string | null; stripped: string } {
+  const environment = LATEX_ENV.exec(raw)
+  if (environment) {
+    return { tex: environment[1].trim(), stripped: raw.replace(environment[0], '') }
+  }
+  const match = LATEX_INLINE.exec(raw)
+  if (!match) return { tex: null, stripped: raw }
+  return { tex: match[1].trim(), stripped: raw.replace(match[0], '') }
 }
 
 /* category10 — the palette markmap branches cycle through */
@@ -194,13 +222,15 @@ function blockVisible(block: BlockNode): boolean {
   if (/---+/.test(content.trim())) return false
   const stripped = stripContent(content).replace(/^[#\s]+/, '').trim()
   const hasChildren = Array.isArray(block.children) && block.children.length > 0
-  return stripped.length > 0 || hasChildren
+  return stripped.length > 0 || hasChildren || IMAGE_LINK.test(content) || LATEX_INLINE.test(content) || LATEX_ENV.test(content)
 }
 
 async function toMapNode(block: BlockNode, path = 'r'): Promise<MapNode | null> {
   if (!blockVisible(block)) return null
   const resolved = await resolveBlockRefs(block.content ?? '')
-  const title = stripContent(resolved).replace(/^[#\s]+/, '').trim()
+  const image = imageUrlOf(resolved)
+  const math = mathOf(image.stripped)
+  const title = stripContent(math.stripped).replace(/^[#\s]+/, '').trim()
   const collapsed = block.collapsed === true
   const children: MapNode[] = []
   if (!collapsed && Array.isArray(block.children)) {
@@ -209,9 +239,11 @@ async function toMapNode(block: BlockNode, path = 'r'): Promise<MapNode | null> 
       if (mapped) children.push(mapped)
     }
   }
-  if (!title && children.length === 0) return null
+  if (!title && !image.url && !math.tex && children.length === 0) return null
   return {
     title: title || ' ',
+    imageUrl: image.url,
+    mathTex: math.tex,
     uuid: block.uuid ?? null,
     /* uuid keys are stable across relayout; anonymous nodes fall back to
        their tree path, stable as long as the structure is */
@@ -222,6 +254,8 @@ async function toMapNode(block: BlockNode, path = 'r'): Promise<MapNode | null> 
 
 interface SizedNode {
   title: string
+  imageUrl: string | null
+  mathTex: string | null
   uuid: string | null
   key: string
   width: number
@@ -234,24 +268,26 @@ interface SizedNode {
 /* v1 node sizing: host measurement feedback (frame events) replaces these
    estimates with real laid-out sizes when that capability lands — the
    layout pipeline already treats sizes as data so nothing else changes */
-function measure(title: string): { width: number; height: number } {
-  const width = Math.min(320, Math.max(40, title.length * 7.5 + 16))
-  return { width, height: 28 }
+function measure(title: string, imageUrl: string | null, mathTex: string | null): { width: number; height: number } {
+  const width = Math.min(320, Math.max(40, title.length * 7.5 + 16, imageUrl ? 116 : 0, mathTex ? 90 : 0))
+  return { width, height: 28 + (imageUrl ? 108 : 0) + (mathTex ? 34 : 0) }
 }
 
 /* measurement feedback: real sizes keyed by the positioned child's key
    arrive asynchronously; until then estimates seed the first layout */
 type Measurements = Record<string, { width: number; height: number }>
-function measureNode(key: string, title: string, sizes: Measurements): { width: number; height: number } {
-  const real = sizes[key]
+function measureNode(node: MapNode, sizes: Measurements): { width: number; height: number } {
+  const real = sizes[node.key]
   if (real) return { width: real.width, height: real.height }
-  return measure(title)
+  return measure(node.title, node.imageUrl, node.mathTex)
 }
 
 function sizeTree(node: MapNode, depth: number, branch: number, sizes: Measurements): SizedNode {
-  const { width, height } = measureNode(node.key, node.title, sizes)
+  const { width, height } = measureNode(node, sizes)
   return {
     title: node.title,
+    imageUrl: node.imageUrl,
+    mathTex: node.mathTex,
     uuid: node.uuid,
     key: node.key,
     width,
@@ -533,6 +569,21 @@ void logseq.ready(async () => {
   await logseq.App.registerShortcut(
     { key: 'mark-map-open', label: 'Open Markmap', binding: 'ctrl+alt+m' },
     openMap
+  )
+
+  await logseq.App.registerCommandPalette(
+    { key: 'mark-map-palette', label: 'Markmap: open mindmap mode' },
+    openMap
+  )
+
+  /* slash autocomplete entry — returns no editor mutation because the
+     command opens a surface rather than editing the current block */
+  await logseq.Commands.registerEditorCommand(
+    { key: 'markmap', label: 'Markmap: open mindmap mode' },
+    () => {
+      void openMap()
+      return []
+    }
   )
 
   logseq.App.onGraphChanged(() => refresh())
@@ -1025,10 +1076,29 @@ void logseq.ready(async () => {
           child: ui.button({
             label: placed.node.title,
             variant: 'ghost',
-            children: [ui.text({
-              content: placed.node.title,
-              color: theme.fg,
-              size: 13,
+            children: [ui.column({
+              gap: 4,
+              padding: 0,
+              children: [
+                ui.text({
+                  content: placed.node.title,
+                  color: theme.fg,
+                  size: 13,
+                }),
+                ...(placed.node.imageUrl
+                  ? [ui.image({
+                      url: placed.node.imageUrl,
+                      alt: placed.node.title,
+                      maxWidth: 100,
+                      maxHeight: 100,
+                      minWidth: 50,
+                      minHeight: 50,
+                    })]
+                  : []),
+                ...(placed.node.mathTex
+                  ? [ui.math({ tex: placed.node.mathTex, display: false })]
+                  : []),
+              ],
             })],
             onPress: () => {
               if (placed.node.uuid)
@@ -1160,6 +1230,22 @@ void logseq.ready(async () => {
       offsetY: viewport.offsetY,
       scale: viewport.scale,
       onPointer: penPointer,
+      onWheel: (args) => {
+        const wheel = args as { x?: number; y?: number; deltaY?: number } | null
+        if (!wheel || typeof wheel.deltaY !== 'number') return
+        const oldScale = viewport.scale
+        const nextScale = Math.min(4, Math.max(0.2, oldScale * Math.exp(-wheel.deltaY * 0.0015)))
+        if (Math.abs(nextScale - oldScale) < 0.0001) return
+        const wx = typeof wheel.x === 'number' ? wheel.x : 0
+        const wy = typeof wheel.y === 'number' ? wheel.y : 0
+        /* keep the pointer's canvas-world point fixed on screen */
+        const sx = viewport.offsetX + wx * oldScale
+        const sy = viewport.offsetY + wy * oldScale
+        viewport.scale = nextScale
+        viewport.offsetX = sx - wx * nextScale
+        viewport.offsetY = sy - wy * nextScale
+        viewVersion.value += 1
+      },
       onMeasure: (args) => {
         const batch = args as { measurements?: Record<string, { width: number; height: number }> } | null
         if (!batch || typeof batch !== 'object' || !batch.measurements) return
