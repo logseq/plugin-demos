@@ -294,6 +294,15 @@ void logseq.ready(async () => {
      keeps this inside the map view (circle click at the node edge),
      independent of Logseq's own collapsed flags */
   const collapsed = logseq.state<Record<string, boolean>>({})
+  await logseq.useSettingsSchema([
+    {
+      key: 'markmapTheme',
+      type: 'string',
+      default: 'light-gray',
+      title: 'Mindmap background theme',
+      description: 'One of the 16 markmap background themes',
+    },
+  ] as never)
   const themeKey = logseq.state<string>('light-gray')
   void logseq.Settings.get('markmapTheme').then((value) => {
     if (typeof value === 'string' && THEMES.some((entry) => entry.key === value))
@@ -751,10 +760,11 @@ void logseq.ready(async () => {
         const ty = placed.cy + yOffset
         const commands = connector(sx, sy, tx, ty)
         if (commands.length > 0) {
+          /* bright when the CHILD end belongs to the focused subtree —
+             the connector into the subtree root stays bright, matching
+             the original's focus-in visual */
           const edgeBright =
-            !focusNow ||
-            ((placed.node.uuid ? bright.has(placed.node.uuid) : false) &&
-              (parent.node.uuid ? bright.has(parent.node.uuid) : true))
+            !focusNow || (placed.node.uuid ? bright.has(placed.node.uuid) : true)
           children.push(
             ui.path({
               key: `edge-${placed.cx}-${placed.cy}`,
