@@ -1475,11 +1475,11 @@ void logseq.ready(async () => {
         onPress: menuAction(run),
       })
     /* Reference panel: opaque surface, compact rows, full navigation/view
-       inventory. PNG export goes through the portable host surface-export
-       capability. SVG vector export and opening the host settings dialog
-       still have no portable host operation; those omissions are
-       intentional rather than dead menu buttons. The original's "Free"
-       badge is upstream marketing chrome and is deliberately not ported. */
+       inventory. PNG and SVG export go through the portable host
+       surface-export capabilities. Opening the host settings dialog still
+       has no portable operation; that omission is intentional rather than a
+       dead menu button. The original's "Free" badge is upstream marketing
+       chrome and is deliberately not ported. */
     const controlMenu = ui.column({
       gap: 1,
       padding: 8,
@@ -1504,6 +1504,12 @@ void logseq.ready(async () => {
         const page = (tree.value?.title || 'markmap').replace(/[\\/]/g, '-').substring(0, 80) || 'markmap'
         void logseq.UI.exportSurfacePng('main', `${page}.png`).catch((error) => {
           console.error('PNG export failed', error)
+        })
+      }),
+      menuButton('Save as SVG', () => {
+        const page = (tree.value?.title || 'markmap').replace(/[\\/]/g, '-').substring(0, 80) || 'markmap'
+        void logseq.UI.exportSurfaceSvg('main', `${page}.svg`).catch((error) => {
+          console.error('SVG export failed', error)
         })
       }),
       ui.divider(),
