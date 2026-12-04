@@ -628,7 +628,7 @@ void logseq.ready(async () => {
     }
     if (event.ctrl || event.meta || event.alt) return
     if (key === 'q') {
-      void logseq.UI.setSurfaceVisible('main', false)
+      void logseq.UI.setPopupVisible('main', false)
     } else if (key === 'r' || key === '`') {
       void refresh()
     } else if (key === '-' ) {
@@ -668,7 +668,7 @@ void logseq.ready(async () => {
     }
   })
 
-  await logseq.UI.popup({ key: 'main', title: 'Markmap' }, () => {
+  await logseq.UI.popup({ key: 'main', title: 'Markmap', width: 0.92, height: 0.9 }, () => {
     const data = tree.value
     if (!data) {
       return ui.column({ gap: 8, padding: 12 }, [
