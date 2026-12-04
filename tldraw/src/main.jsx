@@ -77,6 +77,11 @@ async function fetchNodeText(uuid) {
   return null;
 }
 
+/* set by the mounted App — the shape util is a static class with no
+   access to component state, so the debounced-save flush reaches it
+   through here */
+let flushBeforeNavigate = null;
+
 /* ---------- logseq-node shape ---------- */
 
 class LogseqNodeShapeUtil extends ShapeUtil {
@@ -122,8 +127,17 @@ class LogseqNodeShapeUtil extends ShapeUtil {
   onDoubleClick(shape) {
     const { uuid, kind } = shape.props;
     if (!uuid) return;
-    if (kind === "page") logseq.navigatePage(uuid);
-    else logseq.navigateBlock(uuid);
+    const navigate = () =>
+      kind === "page" ? logseq.navigatePage(uuid) : logseq.navigateBlock(uuid);
+    if (!flushBeforeNavigate) {
+      navigate();
+      return;
+    }
+    // flush before leaving: only navigate once the scene write landed —
+    // navigating away on a failed save would silently drop the last edits
+    flushBeforeNavigate().then((ok) => {
+      if (ok) navigate();
+    });
   }
 }
 
@@ -241,12 +255,21 @@ function App() {
     if (!editor || !loadedRef.current) return;
     try {
       const snapshot = getSnapshot(editor.store);
-      await logseq.writeAsset(scenePath(docName), JSON.stringify(snapshot));
+      await logseq.writeAsset(scenePath(docNameRef.current), JSON.stringify(snapshot));
       setStatus("saved " + new Date().toLocaleTimeString());
+      return true;
     } catch (e) {
       setStatus("save failed: " + e.message);
+      return false;
     }
   }, [docName]);
+
+  useEffect(() => {
+    flushBeforeNavigate = saveNow;
+    return () => {
+      flushBeforeNavigate = null;
+    };
+  }, [saveNow]);
 
   const scheduleSave = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
