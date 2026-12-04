@@ -4,5 +4,10 @@
   "type": "module",
   "devDependencies": {
     "vite": "^6.0.7"
+  },
+  "dependencies": {
+    "d3-flextree": "^2.1.2",
+    "d3-shape": "^3.2.1",
+    "markmap-lib": "^0.18.13"
   }
 }

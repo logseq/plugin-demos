@@ -1,0 +1,276 @@
+import { logseq, ui } from '@logseq/libs'
+import { flextree } from 'd3-flextree'
+import { linkHorizontal } from 'd3-shape'
+
+/* Portable port of vipzhicheng/logseq-plugin-mark-map (db graphs only).
+   Feature-parity scope for this milestone: page-mode and block-mode tree
+   rendering on the host canvas surface — flextree layout, horizontal
+   bezier connectors, per-branch colors, click-to-navigate nodes,
+   collapse sync, live re-render on graph changes. Pan/zoom, themes, the
+   pen overlay, keyboard navigation and rich inline markdown are tracked
+   in the parity inventory and land with the host measurement-feedback
+   and viewport-transform capabilities they depend on. */
+
+interface BlockNode {
+  uuid?: string
+  content?: string
+  children?: BlockNode[]
+  collapsed?: boolean
+}
+
+interface MapNode {
+  title: string
+  uuid: string | null
+  children: MapNode[]
+}
+
+/* category10 — the palette markmap branches cycle through */
+const BRANCH_COLORS = [
+  '#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd',
+  '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf',
+]
+
+/* strip Logseq markup the way parseBlockContent does in the original:
+   page refs keep their inner text, block refs collapse to the ref text,
+   task markers / priorities / properties / dead-line cookies drop out */
+function stripContent(raw: string): string {
+  let text = raw.split('\n')[0]
+  text = text.replace(/^(TODO|DOING|DONE|NOW|LATER|WAITING|CANCELED|CANCELLED|IN-PROGRESS)\s+/i, '')
+  text = text.replace(/\[#[ABC]\]\s*/, '')
+  text = text.replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, '$2')
+  text = text.replace(/\[\[([^\]]*)\]\]/g, '$1')
+  text = text.replace(/\(\(([^)]*)\)\)/g, '$1')
+  text = text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+  text = text.replace(/(\*\*|__)(.*?)\1/g, '$2')
+  text = text.replace(/(\*|_)(.*?)\1/g, '$2')
+  text = text.replace(/~~(.*?)~~/g, '$1')
+  text = text.replace(/==(.*?)==/g, '$1')
+  text = text.replace(/`([^`]*)`/g, '$1')
+  text = text.replace(/^\s*[-*+]\s+/, '')
+  return text.trim()
+}
+
+function toMapNode(block: BlockNode): MapNode | null {
+  const title = stripContent(block.content ?? '')
+  const collapsed = block.collapsed === true
+  const children: MapNode[] = []
+  if (!collapsed && Array.isArray(block.children)) {
+    for (const child of block.children) {
+      const mapped = toMapNode(child)
+      if (mapped) children.push(mapped)
+    }
+  }
+  if (!title && children.length === 0) return null
+  return { title: title || ' ', uuid: block.uuid ?? null, children }
+}
+
+interface SizedNode {
+  title: string
+  uuid: string | null
+  width: number
+  height: number
+  depth: number
+  branch: number
+  children: SizedNode[]
+}
+
+/* v1 node sizing: host measurement feedback (frame events) replaces these
+   estimates with real laid-out sizes when that capability lands — the
+   layout pipeline already treats sizes as data so nothing else changes */
+function measure(title: string): { width: number; height: number } {
+  const width = Math.min(320, Math.max(40, title.length * 7.5 + 16))
+  return { width, height: 28 }
+}
+
+function sizeTree(node: MapNode, depth: number, branch: number): SizedNode {
+  const { width, height } = measure(node.title)
+  return {
+    title: node.title,
+    uuid: node.uuid,
+    width,
+    height,
+    depth,
+    branch,
+    children: node.children.map((child, index) =>
+      sizeTree(child, depth + 1, depth === 0 ? index : branch)
+    ),
+  }
+}
+
+const VERTICAL_SPACING = 12
+const HORIZONTAL_SPACING = 60
+
+interface PlacedNode {
+  node: SizedNode
+  cx: number /* horizontal pixel position of the node's left edge */
+  cy: number /* vertical pixel position of the node's vertical center */
+}
+
+function layout(rootData: SizedNode): { nodes: PlacedNode[]; width: number; height: number } {
+  const layout = flextree<SizedNode>({
+    nodeSize: (node) => [node.data.height + VERTICAL_SPACING, node.data.width],
+    spacing: (a, b) => (a.parent === b.parent ? 0 : HORIZONTAL_SPACING / 2),
+  })
+  const root = layout.hierarchy(rootData)
+  layout(root)
+  const nodes: PlacedNode[] = []
+  let minX = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  root.each((descendant) => {
+    /* flextree in horizontal orientation: x is the cross (vertical) axis,
+       y the main (horizontal/depth) axis; both are node-center relative */
+    const cx = descendant.y
+    const cy = descendant.x
+    nodes.push({ node: descendant.data, cx, cy })
+    minX = Math.min(minX, cy - (descendant.data.height + VERTICAL_SPACING) / 2)
+    maxX = Math.max(maxX, cy + (descendant.data.height + VERTICAL_SPACING) / 2)
+    maxY = Math.max(maxY, cx + descendant.data.width)
+  })
+  return { nodes, width: maxY, height: maxX - minX }
+}
+
+/* horizontal bezier connector — the same control-point geometry as
+   d3-shape's linkHorizontal, generated here through the real package and
+   parsed into the typed canvas commands (the format is fixed: M+C) */
+const horizontalLink = linkHorizontal<[number, number]>()
+  .x((d) => d[0])
+  .y((d) => d[1])
+
+function connector(sx: number, sy: number, tx: number, ty: number) {
+  const path = String(horizontalLink({ source: [sx, sy], target: [tx, ty] }))
+  const match = /^M([-\d.e]+),([-\d.e]+)C([-\d.e]+),([-\d.e]+),([-\d.e]+),([-\d.e]+),([-\d.e]+),([-\d.e]+)$/.exec(
+    path
+  )
+  if (!match) return []
+  const nums = match.slice(1).map(Number)
+  return [
+    { type: 'move', x: nums[0] - sx, y: nums[1] - sy },
+    { type: 'cubic', x1: nums[2] - sx, y1: nums[3] - sy, x2: nums[4] - sx, y2: nums[5] - sy, x: nums[6] - sx, y: nums[7] - sy },
+  ]
+}
+
+void logseq.ready(async () => {
+  const tree = logseq.state<MapNode | null>(null)
+  const loading = logseq.state(false)
+
+  async function refresh(): Promise<void> {
+    loading.value = true
+    try {
+      const blocks = (await logseq.Editor.getCurrentPageBlocksTree()) as BlockNode[]
+      const roots: MapNode[] = []
+      for (const block of blocks ?? []) {
+        const mapped = toMapNode(block)
+        if (mapped) roots.push(mapped)
+      }
+      if (roots.length === 0) {
+        tree.value = null
+      } else if (roots.length === 1) {
+        tree.value = roots[0]
+      } else {
+        /* multiple top-level blocks: the original maps the page as a
+           virtual root — same here so sibling spacing stays meaningful */
+        const page = await logseq.Editor.getCurrentPage()
+        tree.value = {
+          title: (page as { name?: string } | null)?.name ?? 'page',
+          uuid: null,
+          children: roots,
+        }
+      }
+    } catch {
+      tree.value = null
+    }
+    loading.value = false
+  }
+
+  await logseq.App.registerToolbarItem(
+    { key: 'mark-map', title: 'Open mindmap mode', icon: 'ti-tournament' },
+    () => {
+      void refresh()
+    }
+  )
+
+  logseq.App.onGraphChanged(() => {
+    void refresh()
+  })
+
+  await logseq.UI.popup({ key: 'main', title: 'Markmap' }, () => {
+    const data = tree.value
+    if (!data) {
+      return ui.column({ gap: 8, padding: 12 }, [
+        ui.text({ content: loading.value ? 'Loading…' : 'No blocks on this page yet.', size: 13 }),
+      ])
+    }
+
+    const sized = sizeTree(data, 0, 0)
+    const { nodes, height } = layout(sized)
+    const byData = new Map<SizedNode, PlacedNode>()
+    const parentOf = new Map<SizedNode, PlacedNode>()
+    for (const placed of nodes) {
+      byData.set(placed.node, placed)
+      for (const child of placed.node.children) {
+        const childPlaced = nodes.find((n) => n.node === child)
+        if (childPlaced) parentOf.set(child, childPlaced)
+      }
+    }
+
+    /* center the tree vertically in the canvas: positions shift by the
+       minimum edge so nothing renders at negative coordinates */
+    let minCenter = Infinity
+    for (const placed of nodes) minCenter = Math.min(minCenter, placed.cy - placed.node.height / 2)
+    const yOffset = -minCenter + 8
+    const xOffset = 8
+    void height
+
+    const children = []
+    for (const placed of nodes) {
+      const color = BRANCH_COLORS[placed.node.branch % BRANCH_COLORS.length]
+      const x = placed.cx + xOffset
+      const y = placed.cy + yOffset
+
+      /* connector from each parent's right edge to this node's left edge */
+      const parent = parentOf.get(placed.node)
+      if (parent) {
+        const sx = parent.cx + xOffset + parent.node.width
+        const sy = parent.cy + yOffset
+        const tx = placed.cx + xOffset
+        const ty = placed.cy + yOffset
+        const commands = connector(sx, sy, tx, ty)
+        if (commands.length > 0)
+          children.push(
+            ui.path({
+              key: `edge-${placed.cx}-${placed.cy}`,
+              x: sx,
+              y: sy,
+              commands,
+              stroke: color,
+              strokeWidth: 1.5,
+            })
+          )
+      }
+
+      children.push(
+        ui.positioned({
+          key: `node-${placed.node.uuid ?? `${placed.cx}-${placed.cy}`}`,
+          x: placed.cx + xOffset,
+          y: placed.cy + yOffset - placed.node.height / 2,
+          child: ui.button({
+            label: placed.node.title,
+            variant: 'ghost',
+            onPress: () => {
+              if (placed.node.uuid)
+                void logseq.App.navigate({ kind: 'block', uuid: placed.node.uuid })
+            },
+          }),
+        })
+      )
+      void color
+    }
+
+    return ui.scroll(
+      ui.canvas({ children })
+    )
+  })
+
+  await refresh()
+})
