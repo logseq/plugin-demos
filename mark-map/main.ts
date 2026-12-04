@@ -347,11 +347,16 @@ void logseq.ready(async () => {
     loading.value = false
   }
 
+  const openMap = (): void => {
+    void refresh().then(() => {
+      /* autofit on open — the original's autofitEnabled default */
+      fit()
+    })
+  }
+
   await logseq.App.registerToolbarItem(
     { key: 'mark-map', label: 'Open mindmap mode', icon: 'tournament' },
-    () => {
-      void refresh()
-    }
+    openMap
   )
 
   /* the original's primary entry is a keybinding (ctrl+m ctrl+m) —
@@ -359,9 +364,7 @@ void logseq.ready(async () => {
      works reliably through it; toolbar clicks can race the blur */
   await logseq.App.registerShortcut(
     { key: 'mark-map-open', label: 'Open Markmap', binding: 'mod+m' },
-    () => {
-      void refresh()
-    }
+    openMap
   )
 
   logseq.App.onGraphChanged(() => {
