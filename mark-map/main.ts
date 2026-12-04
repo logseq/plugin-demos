@@ -108,7 +108,10 @@ interface PlacedNode {
 
 function layout(rootData: SizedNode): { nodes: PlacedNode[]; width: number; height: number } {
   const layout = flextree<SizedNode>({
-    nodeSize: (node) => [node.data.height + VERTICAL_SPACING, node.data.width],
+    /* main-axis size carries the depth spacing so children sit one
+       HORIZONTAL_SPACING past the parent's right edge — otherwise the
+       connector endpoints coincide and linkHorizontal degenerates */
+    nodeSize: (node) => [node.data.height + VERTICAL_SPACING, node.data.width + HORIZONTAL_SPACING],
     spacing: (a, b) => (a.parent === b.parent ? 0 : HORIZONTAL_SPACING / 2),
   })
   const root = layout.hierarchy(rootData)
