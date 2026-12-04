@@ -414,7 +414,7 @@ void logseq.ready(async () => {
      keyboard invocation never blurs the block editor, so block mode
      works reliably through it; toolbar clicks can race the blur */
   await logseq.App.registerShortcut(
-    { key: 'mark-map-open', label: 'Open Markmap', binding: 'mod+m' },
+    { key: 'mark-map-open', label: 'Open Markmap', binding: 'ctrl+alt+m' },
     openMap
   )
 
@@ -846,18 +846,23 @@ void logseq.ready(async () => {
         },
       })
     )
-    const toolbarRow = ui.row({ gap: 2, padding: 4, background: theme.bg }, [
+    /* layout mirrors the original: theme dots run down the LEFT edge,
+       map fills the rest; zoom/fit/pen controls form one compact top
+       row. Pen colors join the control row only while pen mode is on */
+    const dotsColumn = ui.column({ gap: 0, padding: 2, background: theme.bg }, [
       ...dotButtons,
       ui.button({
         label: '',
         variant: 'ghost',
-        children: [ui.text({ content: '\ud83c\udfb2', color: theme.fg, size: 14 })],
+        children: [ui.text({ content: '\ud83c\udfb2', color: theme.fg, size: 12 })],
         onPress: () => {
           const pick = THEMES[Math.floor(Math.random() * THEMES.length)]
           themeKey.value = pick.key
           void logseq.Settings.set('markmapTheme', pick.key)
         },
       }),
+    ])
+    const controlsRow = ui.row({ gap: 2, padding: 4, background: theme.bg }, [
       ui.button({
         label: '',
         variant: 'ghost',
@@ -940,9 +945,12 @@ void logseq.ready(async () => {
     /* pen mode disables host drag-pan so strokes don't fight the pan
        gesture; only include the prop when the SDK knows it */
     if (panEnabledSupported) canvasProps.panEnabled = !penActive.value
-    return ui.column({ background: theme.bg }, [
-      toolbarRow,
-      ui.scroll(ui.canvas(canvasProps as Parameters<typeof ui.canvas>[0])),
+    return ui.row({ background: theme.bg }, [
+      dotsColumn,
+      ui.column({ background: theme.bg }, [
+        controlsRow,
+        ui.scroll(ui.canvas(canvasProps as Parameters<typeof ui.canvas>[0])),
+      ]),
     ])
   })
 
