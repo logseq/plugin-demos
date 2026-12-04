@@ -30,6 +30,29 @@ const BRANCH_COLORS = [
   '#8c564b', '#e377c2', '#7f7f7f', '#bcbd22', '#17becf',
 ]
 
+/* the original's 16 background themes (tailwind palette values): 8 light
+   (100 bg / 900 fg) + 8 dark (900 bg / 100 fg). Selection persists in
+   plugin settings under markmapTheme; the random button picks one. */
+interface MapTheme { key: string; bg: string; fg: string }
+const THEMES: MapTheme[] = [
+  { key: 'light-gray', bg: '#f3f4f6', fg: '#111827' },
+  { key: 'light-red', bg: '#fee2e2', fg: '#7f1d1d' },
+  { key: 'light-blue', bg: '#dbeafe', fg: '#1e3a8a' },
+  { key: 'light-green', bg: '#dcfce7', fg: '#14532d' },
+  { key: 'light-yellow', bg: '#fef9c3', fg: '#713f12' },
+  { key: 'light-purple', bg: '#f3e8ff', fg: '#581c87' },
+  { key: 'light-pink', bg: '#fce7f3', fg: '#831843' },
+  { key: 'light-indigo', bg: '#e0e7ff', fg: '#312e81' },
+  { key: 'dark-indigo', bg: '#312e81', fg: '#e0e7ff' },
+  { key: 'dark-pink', bg: '#831843', fg: '#fce7f3' },
+  { key: 'dark-purple', bg: '#581c87', fg: '#f3e8ff' },
+  { key: 'dark-yellow', bg: '#713f12', fg: '#fef9c3' },
+  { key: 'dark-green', bg: '#14532d', fg: '#dcfce7' },
+  { key: 'dark-blue', bg: '#1e3a8a', fg: '#dbeafe' },
+  { key: 'dark-red', bg: '#7f1d1d', fg: '#fee2e2' },
+  { key: 'dark-gray', bg: '#111827', fg: '#f3f4f6' },
+]
+
 /* Port of the original plugin's parseBlockContent + blockFilter
    (vipzhicheng/logseq-plugin-mark-map src/funcs.ts), adapted to plain
    text: the original emits HTML with colored task chips and clickable
@@ -221,6 +244,18 @@ void logseq.ready(async () => {
      keeps this inside the map view (circle click at the node edge),
      independent of Logseq's own collapsed flags */
   const collapsed = logseq.state<Record<string, boolean>>({})
+  const themeKey = logseq.state<string>(
+    (logseq.settings as { markmapTheme?: string } | null)?.markmapTheme ?? 'light-gray'
+  )
+  /* viewport props mirror the host transform: onViewport keeps this
+     object current (plain — NOT reactive state, or 60fps pan events
+     would re-render the tree every frame); bumping viewVersion forces a
+     re-render when the plugin itself drives the viewport (zoom keys) */
+  const viewport = { offsetX: 0, offsetY: 0, scale: 1 }
+  const viewVersion = logseq.state(0)
+  /* focus navigation state: uuid of the focused node; null = no focus.
+     Non-focus branches dim, matching the original's focus mode */
+  const focusUuid = logseq.state<string | null>(null)
 
   /* original trigger logic: invoked while a block is being edited the
      map roots at that block's subtree (block mode); otherwise the whole
@@ -273,6 +308,124 @@ void logseq.ready(async () => {
     void refresh()
   })
 
+  /* ---- keyboard interaction layer (original hotkeys-js bindings) ---- */
+
+  /* tree model for focus movement, rebuilt per refresh: uuid → node +
+     parent + ordered siblings */
+  interface FocusEntry { node: MapNode; parent: MapNode | null }
+  let focusModel = new Map<string, FocusEntry>()
+  const rebuildFocusModel = (root: MapNode): void => {
+    focusModel = new Map()
+    const walk = (node: MapNode, parent: MapNode | null): void => {
+      if (node.uuid) focusModel.set(node.uuid, { node, parent })
+      for (const child of node.children) walk(child, node)
+    }
+    walk(root, null)
+  }
+
+  const zoomBy = (factor: number): void => {
+    viewport.scale = Math.min(4, Math.max(0.2, viewport.scale * factor))
+    viewVersion.value += 1
+  }
+
+  /* approximate autofit: the plugin never learns the canvas pixel size,
+     so fit targets the popup's typical content area with a margin */
+  const FIT_WIDTH = 720
+  const FIT_HEIGHT = 480
+  let treeBounds = { width: 400, height: 200 }
+  const fit = (): void => {
+    const scale = Math.min(
+      2,
+      Math.max(0.2, Math.min(FIT_WIDTH / treeBounds.width, FIT_HEIGHT / treeBounds.height))
+    )
+    viewport.scale = scale
+    viewport.offsetX = 8
+    viewport.offsetY = 8
+    viewVersion.value += 1
+  }
+
+  const collapseToDepth = (depth: number): void => {
+    const data = tree.value
+    if (!data) return
+    const next: Record<string, boolean> = {}
+    const walk = (node: MapNode, d: number): void => {
+      if (d >= depth && node.uuid && node.children.length > 0) next[node.uuid] = true
+      for (const child of node.children) walk(child, d + 1)
+    }
+    walk(data, 0)
+    collapsed.value = next
+  }
+
+  const moveFocus = (direction: 'parent' | 'child' | 'next' | 'prev'): void => {
+    const data = tree.value
+    if (!data) return
+    const current = focusUuid.value
+    if (!current) {
+      /* no focus yet: focus the root (or its first child, matching
+         original behaviour of entering the map) */
+      if (data.uuid) focusUuid.value = data.uuid
+      else if (data.children[0]?.uuid) focusUuid.value = data.children[0].uuid ?? null
+      return
+    }
+    const entry = focusModel.get(current)
+    if (!entry) return
+    if (direction === 'parent' && entry.parent?.uuid) {
+      focusUuid.value = entry.parent.uuid
+    } else if (direction === 'child' && entry.node.children[0]?.uuid) {
+      focusUuid.value = entry.node.children[0].uuid ?? null
+    } else if ((direction === 'next' || direction === 'prev') && entry.parent) {
+      const siblings = entry.parent.children
+      const index = siblings.findIndex((child) => child.uuid === current)
+      const delta = direction === 'next' ? 1 : -1
+      const target = siblings[index + delta]
+      if (target?.uuid) focusUuid.value = target.uuid
+    }
+  }
+
+  void logseq.UI.onKey((event) => {
+    const key = event.key
+    if (event.ctrl || event.meta || event.alt) return
+    if (key === 'q') {
+      void logseq.UI.setSurfaceVisible('main', false)
+    } else if (key === 'r' || key === '`') {
+      void refresh()
+    } else if (key === '-' ) {
+      zoomBy(1 / 1.25)
+    } else if (key === '=') {
+      zoomBy(1.25)
+    } else if (key === ' ' || key === '0') {
+      fit()
+    } else if (key >= '1' && key <= '5' && key.length === 1) {
+      collapseToDepth(Number(key))
+    } else if (key === '9') {
+      collapsed.value = {}
+    } else if (key === 'h') {
+      moveFocus('parent')
+    } else if (key === 'l') {
+      moveFocus('child')
+    } else if (key === 'j') {
+      moveFocus('next')
+    } else if (key === 'k') {
+      moveFocus('prev')
+    } else if (key === 'p') {
+      moveFocus('prev')
+    } else if (key === 'n') {
+      moveFocus('next')
+    } else if (key === 'b') {
+      moveFocus('parent')
+    } else if (key === ',' || key === '.') {
+      focusUuid.value = null
+    } else if (key === 'ArrowLeft' || (key === 'H' && event.shift)) {
+      viewport.offsetX += 80; viewVersion.value += 1
+    } else if (key === 'ArrowRight' || (key === 'L' && event.shift)) {
+      viewport.offsetX -= 80; viewVersion.value += 1
+    } else if (key === 'ArrowUp' || (key === 'K' && event.shift)) {
+      viewport.offsetY += 80; viewVersion.value += 1
+    } else if (key === 'ArrowDown' || (key === 'J' && event.shift)) {
+      viewport.offsetY -= 80; viewVersion.value += 1
+    }
+  })
+
   await logseq.UI.popup({ key: 'main', title: 'Markmap' }, () => {
     const data = tree.value
     if (!data) {
@@ -280,6 +433,9 @@ void logseq.ready(async () => {
         ui.text({ content: loading.value ? 'Loading…' : 'No blocks on this page yet.', size: 13 }),
       ])
     }
+    rebuildFocusModel(data)
+    void viewVersion.value /* reactive dependency: plugin-driven viewport */
+    const theme = THEMES.find((entry) => entry.key === themeKey.value) ?? THEMES[0]
 
     const collapsedNow = collapsed.value
     /* child counts come from the un-pruned tree: pruning empties
@@ -299,7 +455,8 @@ void logseq.ready(async () => {
           : node.children.map(prune),
     })
     const sized = sizeTree(prune(data), 0, 0)
-    const { nodes, height } = layout(sized)
+    const { nodes, width: layoutWidth, height } = layout(sized)
+    treeBounds = { width: Math.max(80, layoutWidth), height: Math.max(60, height) }
     const byData = new Map<SizedNode, PlacedNode>()
     const parentOf = new Map<SizedNode, PlacedNode>()
     for (const placed of nodes) {
@@ -318,6 +475,33 @@ void logseq.ready(async () => {
     const xOffset = 8
     void height
 
+    /* focus dimming: when a node is focused only its subtree stays
+       bright; everything else blends toward the theme background. Node
+       labels render through host buttons whose text color is fixed —
+       the dimming applies to connectors; label dimming waits on the
+       button color vocabulary gap (tracked in the parity inventory) */
+    const focusNow = focusUuid.value
+    const bright = new Set<string>()
+    if (focusNow) {
+      const entry = focusModel.get(focusNow)
+      if (entry) {
+        const collect = (node: MapNode): void => {
+          if (node.uuid) bright.add(node.uuid)
+          for (const child of node.children) collect(child)
+        }
+        collect(entry.node)
+      }
+    }
+    const dim = (hex: string): string => {
+      if (!focusNow) return hex
+      const blend = (a: string, b: string, t: number): string => {
+        const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16))
+        const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16))
+        return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('')
+      }
+      return blend(hex, theme.bg, 0.75)
+    }
+
     const children = []
     for (const placed of nodes) {
       const color = BRANCH_COLORS[placed.node.branch % BRANCH_COLORS.length]
@@ -332,17 +516,22 @@ void logseq.ready(async () => {
         const tx = placed.cx + xOffset
         const ty = placed.cy + yOffset
         const commands = connector(sx, sy, tx, ty)
-        if (commands.length > 0)
+        if (commands.length > 0) {
+          const edgeBright =
+            !focusNow ||
+            ((placed.node.uuid ? bright.has(placed.node.uuid) : false) &&
+              (parent.node.uuid ? bright.has(parent.node.uuid) : true))
           children.push(
             ui.path({
               key: `edge-${placed.cx}-${placed.cy}`,
               x: sx,
               y: sy,
               commands,
-              stroke: color,
+              stroke: edgeBright ? color : dim(color),
               strokeWidth: 1.5,
             })
           )
+        }
       }
 
       children.push(
@@ -386,9 +575,74 @@ void logseq.ready(async () => {
       void color
     }
 
-    return ui.scroll(
-      ui.canvas({ children })
+    /* theme dots + random + zoom controls. The original reveals the dots
+       on hover along the left edge and docks zoom bottom-right; portable
+       v1 docks everything in one top row (deviation noted in the
+       inventory — hover reveal needs hover events, bottom-right docking
+       needs overlay positioning) */
+    const dotButtons = THEMES.map((entry) =>
+      ui.button({
+        label: '',
+        variant: 'ghost',
+        children: [ui.text({ content: '\u25cf', color: entry.bg, size: 14 })],
+        onPress: () => {
+          themeKey.value = entry.key
+          void logseq.updateSettings({ markmapTheme: entry.key })
+        },
+      })
     )
+    const toolbarRow = ui.row({ gap: 2, padding: 4, background: theme.bg }, [
+      ...dotButtons,
+      ui.button({
+        label: '',
+        variant: 'ghost',
+        children: [ui.text({ content: '\ud83c\udfb2', color: theme.fg, size: 14 })],
+        onPress: () => {
+          const pick = THEMES[Math.floor(Math.random() * THEMES.length)]
+          themeKey.value = pick.key
+          void logseq.updateSettings({ markmapTheme: pick.key })
+        },
+      }),
+      ui.button({
+        label: '',
+        variant: 'ghost',
+        children: [ui.text({ content: '\u2212', color: theme.fg, size: 14 })],
+        onPress: () => zoomBy(1 / 1.25),
+      }),
+      ui.button({
+        label: '',
+        variant: 'ghost',
+        children: [ui.text({ content: '+', color: theme.fg, size: 14 })],
+        onPress: () => zoomBy(1.25),
+      }),
+      ui.button({
+        label: '',
+        variant: 'ghost',
+        children: [ui.text({ content: '\u2922', color: theme.fg, size: 14 })],
+        onPress: () => fit(),
+      }),
+    ])
+
+    return ui.column({ background: theme.bg }, [
+      toolbarRow,
+      ui.scroll(
+        ui.canvas({
+          children,
+          background: theme.bg,
+          offsetX: viewport.offsetX,
+          offsetY: viewport.offsetY,
+          scale: viewport.scale,
+          onViewport: (args) => {
+            const next = args as { offsetX?: number; offsetY?: number; scale?: number } | null
+            if (next && typeof next.offsetX === 'number') {
+              viewport.offsetX = next.offsetX
+              viewport.offsetY = next.offsetY ?? viewport.offsetY
+              viewport.scale = next.scale ?? viewport.scale
+            }
+          },
+        })
+      ),
+    ])
   })
 
   await refresh()
