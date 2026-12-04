@@ -77,6 +77,13 @@ async function fetchNodeText(uuid) {
   return null;
 }
 
+/* set by the mounted App — the shape util is a static class with no
+   access to component state, so the debounced-save flush reaches it
+   through here */
+let flushBeforeNavigate = null;
+let editSeq = 0;
+let savedSeq = -1;
+
 /* ---------- logseq-node shape ---------- */
 
 class LogseqNodeShapeUtil extends ShapeUtil {
@@ -122,8 +129,24 @@ class LogseqNodeShapeUtil extends ShapeUtil {
   onDoubleClick(shape) {
     const { uuid, kind } = shape.props;
     if (!uuid) return;
-    if (kind === "page") logseq.navigatePage(uuid);
-    else logseq.navigateBlock(uuid);
+    const navigate = () =>
+      kind === "page" ? logseq.navigatePage(uuid) : logseq.navigateBlock(uuid);
+    if (!flushBeforeNavigate) {
+      navigate();
+      return;
+    }
+    // flush before leaving: only navigate once the scene write landed —
+    // navigating away on a failed save would silently drop the last edits.
+    // an edit landing after the flushed snapshot was captured bumps
+    // editSeq past savedSeq, so flush again until the write is current
+    const flushUntilCurrent = () => {
+      flushBeforeNavigate().then((ok) => {
+        if (!ok) return;
+        if (savedSeq === editSeq) navigate();
+        else flushUntilCurrent();
+      });
+    };
+    flushUntilCurrent();
   }
 }
 
@@ -239,14 +262,25 @@ function App() {
   const saveNow = useCallback(async () => {
     const editor = editorRef.current;
     if (!editor || !loadedRef.current) return;
+    const seq = editSeq;
     try {
       const snapshot = getSnapshot(editor.store);
-      await logseq.writeAsset(scenePath(docName), JSON.stringify(snapshot));
+      await logseq.writeAsset(scenePath(docNameRef.current), JSON.stringify(snapshot));
+      savedSeq = seq;
       setStatus("saved " + new Date().toLocaleTimeString());
+      return true;
     } catch (e) {
       setStatus("save failed: " + e.message);
+      return false;
     }
   }, [docName]);
+
+  useEffect(() => {
+    flushBeforeNavigate = saveNow;
+    return () => {
+      flushBeforeNavigate = null;
+    };
+  }, [saveNow]);
 
   const scheduleSave = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -341,6 +375,7 @@ function App() {
           editor.store.listen(
             (entry) => {
               if (entry.source !== "user") return;
+              editSeq += 1;
               scheduleSave();
             },
             { scope: "document", source: "user" }
