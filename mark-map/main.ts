@@ -6,10 +6,10 @@ import { linkHorizontal } from 'd3-shape'
    Feature-parity scope for this milestone: page-mode and block-mode tree
    rendering on the host canvas surface — flextree layout, horizontal
    bezier connectors, per-branch colors, click-to-navigate nodes,
-   collapse sync, live re-render on graph changes. Pan/zoom, themes, the
-   pen overlay, keyboard navigation and rich inline markdown are tracked
-   in the parity inventory and land with the host measurement-feedback
-   and viewport-transform capabilities they depend on. */
+   collapse controls, live re-render on graph changes, viewport pan/zoom,
+   themes, a pen overlay and the reference keyboard interaction layer.
+   Rich inline markdown and the remaining view-mode controls are tracked
+   in the parity inventory. */
 
 interface BlockNode {
   uuid?: string
@@ -32,9 +32,42 @@ const BRANCH_COLORS = [
 ]
 
 /* the original's 16 background themes (tailwind palette values): 8 light
-   (100 bg / 900 fg) + 8 dark (900 bg / 100 fg). Selection persists in
-   plugin settings under markmapTheme; the random button picks one. */
+   (100 bg / 900 fg) + 8 dark (900 bg / 100 fg). Manual selections and
+   the auto/manual choice persist in plugin settings under markmapTheme.
+   The original keeps theme state transient; persistence is a portable
+   addition needed because settings cannot currently be deleted. */
 interface MapTheme { key: string; bg: string; fg: string }
+const HELP_SHORTCUTS: Array<[string, string]> = [
+  ['space', 'Fit window in center'],
+  ['shift+space', 'Fit window at the left or top edge'],
+  ['shift+g', 'Fit window at the right or bottom edge'],
+  ['0', 'Hide all except the central one'],
+  ['9', 'Show all'],
+  ['1-5', 'Expand to level 1-5'],
+  ['=', 'Zoom in'],
+  ['-', 'Zoom out'],
+  ['h', 'Level up'],
+  ['l', 'Level down'],
+  ['j', 'Expand step by step'],
+  ['k', 'Collapse step by step'],
+  ['arrows / shift+hjkl', 'Move mindmap'],
+  ['.', 'Focus into child level'],
+  ['b', 'Focus out to parent level'],
+  [',', 'Reset to original tree'],
+  ['n', 'Focus to next sibling'],
+  ['p', 'Focus to previous sibling'],
+  ['`', 'Random change theme'],
+  ['mod+b', 'Reset theme according to Logseq theme'],
+  ['esc / q', 'Close the mindmap'],
+  ['mod+[ / mod+]', 'Go backward / forward'],
+  ['?', 'Toggle this modal'],
+  ['mod+p', 'Open pen mode toolbar'],
+  ['mod+z / mod+shift+z', 'Undo / redo pen stroke'],
+  ['mod+1-8', 'Select pen color'],
+  ['c', 'Clear pen strokes'],
+  ['d / f / t / r / a', 'Draw / line / ellipse / rectangle / arrow'],
+]
+
 const THEMES: MapTheme[] = [
   { key: 'light-gray', bg: '#f3f4f6', fg: '#111827' },
   { key: 'light-red', bg: '#fee2e2', fg: '#7f1d1d' },
@@ -298,15 +331,52 @@ void logseq.ready(async () => {
     {
       key: 'markmapTheme',
       type: 'string',
-      default: 'light-gray',
+      default: 'auto',
       title: 'Mindmap background theme',
-      description: 'One of the 16 markmap background themes',
+      description: 'One of the 16 markmap background themes, or auto to follow Logseq',
     },
   ] as never)
   const themeKey = logseq.state<string>('light-gray')
-  void logseq.Settings.get('markmapTheme').then((value) => {
-    if (typeof value === 'string' && THEMES.some((entry) => entry.key === value))
+  /* manual mirrors the original's transient theme state: picks and random
+     selections opt out of host-theme following; mod+b resets to auto. The
+     portable port persists that choice as the special `auto` setting value
+     because plugin settings cannot be deleted once written. */
+  const themeManual = logseq.state(false)
+  const autoThemeKey = async (): Promise<string> => {
+    try {
+      const info = (await logseq.App.getHostInfo()) as {
+        preferences?: { themeMode?: string }
+      }
+      return info.preferences?.themeMode === 'dark' ? 'dark-gray' : 'light-gray'
+    } catch {
+      return 'light-gray'
+    }
+  }
+  const resetTheme = async (): Promise<void> => {
+    themeManual.value = false
+    themeKey.value = await autoThemeKey()
+    void logseq.Settings.set('markmapTheme', 'auto')
+  }
+  const pickTheme = (key: string): void => {
+    themeManual.value = true
+    themeKey.value = key
+    void logseq.Settings.set('markmapTheme', key)
+  }
+  const randomTheme = (): void => {
+    pickTheme(THEMES[Math.floor(Math.random() * THEMES.length)].key)
+  }
+  void logseq.Settings.get('markmapTheme').then(async (value) => {
+    if (typeof value === 'string' && THEMES.some((entry) => entry.key === value)) {
+      themeManual.value = true
       themeKey.value = value
+    } else {
+      themeKey.value = await autoThemeKey()
+    }
+  })
+  void logseq.App.onThemeModeChanged(() => {
+    if (!themeManual.value) void autoThemeKey().then((key) => {
+      if (!themeManual.value) themeKey.value = key
+    })
   })
   /* viewport props mirror the host transform: onViewport keeps this
      object current (plain — NOT reactive state, or 60fps pan events
@@ -321,9 +391,21 @@ void logseq.ready(async () => {
   const measureVersion = logseq.state(0)
   const viewport = { offsetX: 0, offsetY: 0, scale: 1 }
   const viewVersion = logseq.state(0)
-  /* focus navigation state: uuid of the focused node; null = no focus.
-     Non-focus branches dim, matching the original's focus mode */
-  const focusUuid = logseq.state<string | null>(null)
+  /* focus navigation state, exactly the original's re-rooting model:
+     the displayed tree root is replaced by the focused child. The stack
+     holds ancestor node keys and the pointer remembers which sibling of
+     each parent is displayed; null means the original tree root. */
+  const focusRootKey = logseq.state<string | null>(null)
+  let focusParentKeys: string[] = []
+  let focusPointers: number[] = []
+  let focusPointer = 0
+  /* expansion-level counters are explicit state in the reference, not
+     inferred from the visible frontier. Manual circle toggles therefore
+     do not move h/l's level, a subtle but observable behavior. */
+  let currentLevel = 0
+  let totalLevel = 0
+  let originalTotalLevel = 0
+  const helpVisible = logseq.state(false)
 
   /* ---- pen overlay (drauu port) ----
      strokes live in canvas world space; rendering reuses the same typed
@@ -366,6 +448,29 @@ void logseq.ready(async () => {
     penStrokes.value = [...penStrokes.value]
   }
 
+  const maxTreeDepth = (node: MapNode, depth = 0): number => {
+    let deepest = depth
+    for (const child of node.children)
+      deepest = Math.max(deepest, maxTreeDepth(child, depth + 1))
+    return deepest
+  }
+
+  const resetTreeViewState = (): void => {
+    focusRootKey.value = null
+    focusParentKeys = []
+    focusPointers = []
+    focusPointer = 0
+    const data = tree.value
+    originalTotalLevel = data ? maxTreeDepth(data) : 0
+    totalLevel = originalTotalLevel
+    currentLevel = totalLevel
+  }
+
+  const setTree = (next: MapNode | null): void => {
+    tree.value = next
+    resetTreeViewState()
+  }
+
   /* original trigger logic: invoked while a block is being edited the
      map roots at that block's subtree (block mode); otherwise the whole
      page renders (page mode) */
@@ -376,7 +481,7 @@ void logseq.ready(async () => {
       if (editing?.uuid) {
         const subtree = (await logseq.Editor.getBlockTree(editing.uuid)) as BlockNode | null
         const mapped = subtree ? await toMapNode(subtree) : null
-        tree.value = mapped
+        setTree(mapped)
         loading.value = false
         return
       }
@@ -387,22 +492,22 @@ void logseq.ready(async () => {
         if (mapped) roots.push(mapped)
       }
       if (roots.length === 0) {
-        tree.value = null
+        setTree(null)
       } else if (roots.length === 1) {
-        tree.value = roots[0]
+        setTree(roots[0])
       } else {
         /* multiple top-level blocks: the original maps the page as a
            virtual root — same here so sibling spacing stays meaningful */
         const page = await logseq.Editor.getCurrentPage()
-        tree.value = {
+        setTree({
           title: (page as { name?: string } | null)?.name ?? 'page',
           uuid: null,
           key: 'virtual-root',
           children: roots,
-        }
+        })
       }
     } catch {
-      tree.value = null
+      setTree(null)
     }
     loading.value = false
   }
@@ -434,17 +539,37 @@ void logseq.ready(async () => {
 
   /* ---- keyboard interaction layer (original hotkeys-js bindings) ---- */
 
-  /* tree model for focus movement, rebuilt per refresh: uuid → node +
-     parent + ordered siblings */
-  interface FocusEntry { node: MapNode; parent: MapNode | null }
-  let focusModel = new Map<string, FocusEntry>()
-  const rebuildFocusModel = (root: MapNode): void => {
-    focusModel = new Map()
-    const walk = (node: MapNode, parent: MapNode | null): void => {
-      if (node.uuid) focusModel.set(node.uuid, { node, parent })
-      for (const child of node.children) walk(child, node)
+  const findNodeByKey = (root: MapNode, key: string): MapNode | null => {
+    if (root.key === key) return root
+    for (const child of root.children) {
+      const found = findNodeByKey(child, key)
+      if (found) return found
     }
-    walk(root, null)
+    return null
+  }
+
+  const visibleRoot = (): MapNode | null => {
+    const data = tree.value
+    if (!data) return null
+    const key = focusRootKey.value
+    return key ? findNodeByKey(data, key) : data
+  }
+
+  const walkMap = (node: MapNode, visit: (node: MapNode) => void): void => {
+    visit(node)
+    for (const child of node.children) walkMap(child, visit)
+  }
+
+  const clearCollapsedWithin = (root: MapNode, target: Record<string, boolean>): void => {
+    walkMap(root, (node) => {
+      delete target[node.key]
+    })
+  }
+
+  const showAllWithin = (root: MapNode): void => {
+    const next = { ...collapsed.value }
+    clearCollapsedWithin(root, next)
+    collapsed.value = next
   }
 
   const zoomBy = (factor: number): void => {
@@ -457,56 +582,72 @@ void logseq.ready(async () => {
   const FIT_WIDTH = 720
   const FIT_HEIGHT = 480
   let treeBounds = { width: 400, height: 200 }
-  const fit = (): void => {
-    const scale = Math.min(
+  const fitScale = (): number =>
+    Math.min(
       2,
       Math.max(0.2, Math.min(FIT_WIDTH / treeBounds.width, FIT_HEIGHT / treeBounds.height))
     )
+
+  const fit = (): void => {
+    const scale = fitScale()
     viewport.scale = scale
-    viewport.offsetX = 8
-    viewport.offsetY = 8
+    viewport.offsetX = Math.max(8, (FIT_WIDTH - treeBounds.width * scale) / 2)
+    viewport.offsetY = Math.max(8, (FIT_HEIGHT - treeBounds.height * scale) / 2)
     viewVersion.value += 1
   }
 
+  /* shift+space aligns the fitted map to the left/top edge; shift+g to
+     the right/bottom edge. The reference chooses horizontal or vertical
+     alignment by the map aspect ratio; the portable viewport size is an
+     estimate, but the transform semantics are the same. */
+  const fitAligned = (edge: 'start' | 'end'): void => {
+    const scale = fitScale()
+    const wide = treeBounds.width >= treeBounds.height
+    viewport.scale = scale
+    if (wide) {
+      viewport.offsetX = edge === 'start'
+        ? 8
+        : Math.max(8, FIT_WIDTH - treeBounds.width * scale - 8)
+      viewport.offsetY = Math.max(8, (FIT_HEIGHT - treeBounds.height * scale) / 2)
+    } else {
+      viewport.offsetX = Math.max(8, (FIT_WIDTH - treeBounds.width * scale) / 2)
+      viewport.offsetY = edge === 'start'
+        ? 8
+        : Math.max(8, FIT_HEIGHT - treeBounds.height * scale - 8)
+    }
+    viewVersion.value += 1
+  }
+
+  /* Numeric expansion exactly follows the reference's hideAll +
+     expandLevel pair: every node at or beyond the level is folded, every
+     node above it open. Level 0 folds the displayed root itself. Keys are
+     node keys rather than uuids so anonymous nodes and the virtual page
+     root behave like real markmap nodes. */
   const collapseToDepth = (depth: number): void => {
-    const data = tree.value
-    if (!data) return
-    const next: Record<string, boolean> = {}
+    const root = visibleRoot()
+    if (!root) return
+    const next = { ...collapsed.value }
+    clearCollapsedWithin(root, next)
     const walk = (node: MapNode, d: number): void => {
-      if (d >= depth && node.uuid && node.children.length > 0) next[node.uuid] = true
+      if (d >= depth && node.children.length > 0) next[node.key] = true
       for (const child of node.children) walk(child, d + 1)
     }
-    walk(data, 0)
+    walk(root, 0)
     collapsed.value = next
   }
 
-  /* The reference plugin's vim keys are expansion controls, not focus
-     movement: h/l move the whole tree one depth level outward/inward,
-     while k/j collapse or expand one node at a time in traversal order.
-     Infer the current level from the visible frontier so manual circle
-     toggles and numeric depth jumps do not desynchronize later keys. */
-  const deepestVisibleDepth = (node: MapNode, depth: number): number => {
-    if (node.uuid && collapsed.value[node.uuid] === true) return depth
-    let deepest = depth
-    for (const child of node.children)
-      deepest = Math.max(deepest, deepestVisibleDepth(child, depth + 1))
-    return deepest
-  }
-
-  const shiftExpansionLevel = (delta: number): void => {
-    const data = tree.value
-    if (!data) return
-    const current = deepestVisibleDepth(data, 0)
-    collapseToDepth(Math.max(0, current + delta))
+  const expandToLevel = (level: number): void => {
+    currentLevel = Math.max(0, level)
+    collapseToDepth(currentLevel)
   }
 
   const expandOneStep = (): void => {
-    const data = tree.value
-    if (!data) return
+    const root = visibleRoot()
+    if (!root) return
     const next = { ...collapsed.value }
     const walk = (node: MapNode): boolean => {
-      if (node.uuid && next[node.uuid] === true) {
-        delete next[node.uuid]
+      if (next[node.key] === true && node.children.length > 0) {
+        delete next[node.key]
         return true
       }
       for (const child of node.children) {
@@ -514,50 +655,77 @@ void logseq.ready(async () => {
       }
       return false
     }
-    if (walk(data)) collapsed.value = next
+    if (walk(root)) collapsed.value = next
   }
 
   const collapseOneStep = (): void => {
-    const data = tree.value
-    if (!data) return
+    const root = visibleRoot()
+    if (!root) return
     const next = { ...collapsed.value }
     const walk = (node: MapNode): boolean => {
       for (let index = node.children.length - 1; index >= 0; index--) {
         if (walk(node.children[index])) return true
       }
-      if (node.uuid && node.children.length > 0 && next[node.uuid] !== true) {
-        next[node.uuid] = true
+      if (node.children.length > 0 && next[node.key] !== true) {
+        next[node.key] = true
         return true
       }
       return false
     }
-    if (walk(data)) collapsed.value = next
+    if (walk(root)) collapsed.value = next
   }
 
-  const moveFocus = (direction: 'parent' | 'child' | 'next' | 'prev'): void => {
+  /* The reference's focus mode re-roots the displayed markmap. `.` enters
+     the first child of the currently displayed root; `b` pops back to the
+     parent; n/p swap the displayed root among that parent's children.
+     Entering, leaving and resetting invoke showAll on the newly displayed
+     subtree; sibling movement deliberately does not. */
+  const focusIn = (): void => {
+    const root = visibleRoot()
+    if (!root || root.children.length === 0) return
+    focusParentKeys.push(root.key)
+    focusPointers.push(focusPointer)
+    focusPointer = 0
+    const target = root.children[focusPointer]
+    focusRootKey.value = target.key
+    showAllWithin(target)
+    totalLevel = Math.max(0, totalLevel - 1)
+    currentLevel = totalLevel
+  }
+
+  const focusOut = (): void => {
+    if (focusParentKeys.length === 0 || !tree.value) return
+    const parentKey = focusParentKeys.pop() as string
+    focusPointer = focusPointers.pop() ?? 0
+    const parent = findNodeByKey(tree.value, parentKey)
+    if (!parent) return
+    focusRootKey.value = parent.key
+    showAllWithin(parent)
+    totalLevel += 1
+    currentLevel = totalLevel
+  }
+
+  const focusSibling = (delta: number): void => {
+    const data = tree.value
+    const parentKey = focusParentKeys[focusParentKeys.length - 1]
+    if (!data || !parentKey) return
+    const parent = findNodeByKey(data, parentKey)
+    const target = parent?.children[focusPointer + delta]
+    if (!parent || !target) return
+    focusPointer += delta
+    focusRootKey.value = target.key
+  }
+
+  const focusReset = (): void => {
     const data = tree.value
     if (!data) return
-    const current = focusUuid.value
-    if (!current) {
-      /* no focus yet: focus the root (or its first child, matching
-         original behaviour of entering the map) */
-      if (data.uuid) focusUuid.value = data.uuid
-      else if (data.children[0]?.uuid) focusUuid.value = data.children[0].uuid ?? null
-      return
-    }
-    const entry = focusModel.get(current)
-    if (!entry) return
-    if (direction === 'parent' && entry.parent?.uuid) {
-      focusUuid.value = entry.parent.uuid
-    } else if (direction === 'child' && entry.node.children[0]?.uuid) {
-      focusUuid.value = entry.node.children[0].uuid ?? null
-    } else if ((direction === 'next' || direction === 'prev') && entry.parent) {
-      const siblings = entry.parent.children
-      const index = siblings.findIndex((child) => child.uuid === current)
-      const delta = direction === 'next' ? 1 : -1
-      const target = siblings[index + delta]
-      if (target?.uuid) focusUuid.value = target.uuid
-    }
+    focusRootKey.value = null
+    focusParentKeys = []
+    focusPointers = []
+    focusPointer = 0
+    showAllWithin(data)
+    totalLevel = originalTotalLevel
+    currentLevel = totalLevel
   }
 
   /* pen stroke → typed path commands, in the stroke's local frame */
@@ -644,12 +812,17 @@ void logseq.ready(async () => {
 
   void logseq.UI.onKey((event) => {
     const key = event.key
+    const mod = event.ctrl || event.meta
     /* pen overlay combos first — they carry modifiers */
-    if ((event.ctrl || event.meta) && key === 'p') {
+    if (mod && key === 'p') {
       penActive.value = !penActive.value
       return
     }
-    if (penActive.value && (event.ctrl || event.meta) && key === 'z') {
+    if (penActive.value && mod && !event.alt && key >= '1' && key <= '8' && key.length === 1) {
+      penColorIdx.value = Number(key) - 1
+      return
+    }
+    if (penActive.value && mod && key === 'z') {
       if (event.shift) {
         const stroke = penRedoStack.pop()
         if (stroke) penStrokes.value = [...penStrokes.value, stroke]
@@ -663,13 +836,35 @@ void logseq.ready(async () => {
       }
       return
     }
-    if (penActive.value && !event.ctrl && !event.meta) {
-      if (key >= '1' && key <= '8' && key.length === 1) {
-        penColorIdx.value = Number(key) - 1
-        return
-      }
+
+    const helpKey = key === '?' || (event.shift && key === '/')
+    if (mod && key === 'b') {
+      void resetTheme()
+      return
+    }
+    if (mod && (key === '[' || event.code === 'BracketLeft')) {
+      void logseq.App.navigateBack()
+      return
+    }
+    if (mod && (key === ']' || event.code === 'BracketRight')) {
+      void logseq.App.navigateForward()
+      return
+    }
+    if (mod || event.alt) return
+
+    /* The reference gates only its broad hotkeys handler while help is
+       visible. The separately registered focus-in/reset handlers still
+       fire there, as do the separately registered history keys above. */
+    if (
+      helpVisible.value && !helpKey &&
+      key !== 'q' && key !== 'Escape' && key !== '.' && key !== ','
+    ) return
+
+    if (penActive.value) {
+      /* Exact portable subset of the reference pen keys: f is line;
+         bare l remains the markmap level-down key even in pen mode. */
       const modes: Record<string, PenStroke['mode']> = {
-        d: 'draw', l: 'line', t: 'rectangle', r: 'ellipse', a: 'arrow',
+        d: 'draw', f: 'line', t: 'ellipse', r: 'rectangle', a: 'arrow',
       }
       if (key === 'c') {
         penStrokes.value = []
@@ -681,47 +876,62 @@ void logseq.ready(async () => {
         return
       }
     }
-    if (event.ctrl || event.meta || event.alt) return
-    if (key === 'q') {
+
+    if (helpKey) {
+      helpVisible.value = !helpVisible.value
+    } else if (key === 'q') {
       void logseq.UI.setPopupVisible('main', false)
-    } else if (key === 'r' || key === '`') {
-      return refresh()
-    } else if (key === '-' ) {
-      zoomBy(1 / 1.25)
+    } else if (key === 'Escape') {
+      /* Escape is also the host popover dismissal stroke; delivery is
+         asynchronous, so the host performs the close itself. */
+    } else if (key === '`') {
+      randomTheme()
+    } else if (key === '-') {
+      zoomBy(0.8)
     } else if (key === '=') {
       zoomBy(1.25)
-    } else if (key === ' ' || key === '0') {
-      fit()
+    } else if (key === ' ') {
+      if (event.shift) fitAligned('start')
+      else fit()
+    } else if (key === 'G' && event.shift) {
+      fitAligned('end')
+    } else if (key === '0') {
+      currentLevel = 0
+      collapseToDepth(0)
     } else if (key >= '1' && key <= '5' && key.length === 1) {
-      collapseToDepth(Number(key))
+      expandToLevel(Number(key))
     } else if (key === '9') {
-      collapsed.value = {}
-    } else if (key === 'h') {
-      shiftExpansionLevel(-1)
-    } else if (key === 'l') {
-      shiftExpansionLevel(1)
-    } else if (key === 'j') {
+      const root = visibleRoot()
+      if (root) showAllWithin(root)
+      currentLevel = totalLevel
+    } else if (key === 'h' && !event.shift) {
+      if (currentLevel > 0) currentLevel -= 1
+      collapseToDepth(currentLevel)
+    } else if (key === 'l' && !event.shift) {
+      if (currentLevel < totalLevel) currentLevel += 1
+      collapseToDepth(currentLevel)
+    } else if (key === 'j' && !event.shift) {
       expandOneStep()
-    } else if (key === 'k') {
+    } else if (key === 'k' && !event.shift) {
       collapseOneStep()
     } else if (key === 'p') {
-      moveFocus('prev')
+      focusSibling(-1)
     } else if (key === 'n') {
-      moveFocus('next')
+      focusSibling(1)
     } else if (key === 'b') {
-      moveFocus('parent')
-    } else if (key === ',') {
-      moveFocus('child')
+      focusOut()
     } else if (key === '.') {
-      focusUuid.value = null
+      focusIn()
+    } else if (key === ',') {
+      focusReset()
     } else if (key === 'ArrowLeft' || (key === 'H' && event.shift)) {
-      viewport.offsetX += 80; viewVersion.value += 1
+      viewport.offsetX += 100; viewVersion.value += 1
     } else if (key === 'ArrowRight' || (key === 'L' && event.shift)) {
-      viewport.offsetX -= 80; viewVersion.value += 1
+      viewport.offsetX -= 100; viewVersion.value += 1
     } else if (key === 'ArrowUp' || (key === 'K' && event.shift)) {
-      viewport.offsetY += 80; viewVersion.value += 1
+      viewport.offsetY += 100; viewVersion.value += 1
     } else if (key === 'ArrowDown' || (key === 'J' && event.shift)) {
-      viewport.offsetY -= 80; viewVersion.value += 1
+      viewport.offsetY -= 100; viewVersion.value += 1
     }
   })
 
@@ -732,29 +942,32 @@ void logseq.ready(async () => {
         ui.text({ content: loading.value ? 'Loading…' : 'No blocks on this page yet.', size: 13 }),
       ])
     }
-    rebuildFocusModel(data)
     void viewVersion.value /* reactive dependency: plugin-driven viewport */
     const theme = THEMES.find((entry) => entry.key === themeKey.value) ?? THEMES[0]
 
     const collapsedNow = collapsed.value
+    /* focus re-roots the rendered tree; collapse state still belongs to
+       node keys in the original full tree, so sibling movement preserves
+       whatever fold state the focused node already had. */
+    const root = focusRootKey.value ? findNodeByKey(data, focusRootKey.value) ?? data : data
     /* child counts come from the un-pruned tree: pruning empties
        children, which would make the toggle circle vanish exactly when
        the node is collapsed */
     const childCounts = new Map<string, number>()
     const countChildren = (node: MapNode): void => {
-      if (node.uuid) childCounts.set(node.uuid, node.children.length)
+      childCounts.set(node.key, node.children.length)
       for (const child of node.children) countChildren(child)
     }
-    countChildren(data)
+    countChildren(root)
     const prune = (node: MapNode): MapNode => ({
       ...node,
       children:
-        node.uuid && collapsedNow[node.uuid]
+        collapsedNow[node.key]
           ? []
           : node.children.map(prune),
     })
     void measureVersion.value /* reactive dependency: real sizes arrive async */
-    const sized = sizeTree(prune(data), 0, 0, measurements)
+    const sized = sizeTree(prune(root), 0, 0, measurements)
     const { nodes, width: layoutWidth, height } = layout(sized)
     treeBounds = { width: Math.max(80, layoutWidth), height: Math.max(60, height) }
     const byData = new Map<SizedNode, PlacedNode>()
@@ -775,32 +988,6 @@ void logseq.ready(async () => {
     const xOffset = 8
     void height
 
-    /* focus dimming: when a node is focused only its subtree stays
-       bright; everything else blends strongly toward the theme
-       background. Connectors AND node label text dim — connector-only
-       dimming was too subtle to verify on device. */
-    const focusNow = focusUuid.value
-    const bright = new Set<string>()
-    if (focusNow) {
-      const entry = focusModel.get(focusNow)
-      if (entry) {
-        const collect = (node: MapNode): void => {
-          if (node.uuid) bright.add(node.uuid)
-          for (const child of node.children) collect(child)
-        }
-        collect(entry.node)
-      }
-    }
-    const dim = (hex: string): string => {
-      if (!focusNow) return hex
-      const blend = (a: string, b: string, t: number): string => {
-        const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16))
-        const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16))
-        return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('')
-      }
-      return blend(hex, theme.bg, 0.75)
-    }
-
     const children = []
     for (const placed of nodes) {
       const color = BRANCH_COLORS[placed.node.branch % BRANCH_COLORS.length]
@@ -816,26 +1003,19 @@ void logseq.ready(async () => {
         const ty = placed.cy + yOffset
         const commands = connector(sx, sy, tx, ty)
         if (commands.length > 0) {
-          /* bright when the CHILD end belongs to the focused subtree —
-             the connector into the subtree root stays bright, matching
-             the original's focus-in visual */
-          const edgeBright =
-            !focusNow || (placed.node.uuid ? bright.has(placed.node.uuid) : true)
           children.push(
             ui.path({
               key: `edge-${placed.cx}-${placed.cy}`,
               x: sx,
               y: sy,
               commands,
-              stroke: edgeBright ? color : dim(color),
+              stroke: color,
               strokeWidth: 1.5,
             })
           )
         }
       }
 
-      const nodeBright =
-        !focusNow || (placed.node.uuid ? bright.has(placed.node.uuid) : true)
       children.push(
         ui.positioned({
           key: `node-${placed.node.key}`,
@@ -847,7 +1027,7 @@ void logseq.ready(async () => {
             variant: 'ghost',
             children: [ui.text({
               content: placed.node.title,
-              color: nodeBright ? theme.fg : dim(theme.fg),
+              color: theme.fg,
               size: 13,
             })],
             onPress: () => {
@@ -861,20 +1041,20 @@ void logseq.ready(async () => {
       /* collapse toggle at the node's right edge — the original is a
          circle that fills when collapsed; a filled/open circle label is
          the closest portable rendering */
-      const childCount = (placed.node.uuid && childCounts.get(placed.node.uuid)) || 0
-      if (childCount > 0 && placed.node.uuid) {
-        const uuid = placed.node.uuid
-        const isCollapsed = collapsedNow[uuid] === true
+      const childCount = childCounts.get(placed.node.key) || 0
+      if (childCount > 0) {
+        const nodeKey = placed.node.key
+        const isCollapsed = collapsedNow[nodeKey] === true
         children.push(
           ui.positioned({
-            key: `toggle-${uuid}`,
+            key: `toggle-${nodeKey}`,
             x: placed.cx + xOffset + placed.node.width + 2,
             y: placed.cy + yOffset - 9,
             child: ui.button({
               label: isCollapsed ? '\u25cf' : '\u25cb',
               variant: 'ghost',
               onPress: () => {
-                collapsed.value = { ...collapsed.value, [uuid]: !isCollapsed }
+                collapsed.value = { ...collapsed.value, [nodeKey]: !isCollapsed }
               },
             }),
           })
@@ -913,10 +1093,7 @@ void logseq.ready(async () => {
         label: '',
         variant: 'ghost',
         children: [ui.text({ content: '\u25cf', color: entry.bg, size: 14 })],
-        onPress: () => {
-          themeKey.value = entry.key
-          void logseq.Settings.set('markmapTheme', entry.key)
-        },
+        onPress: () => pickTheme(entry.key),
       })
     )
     /* layout mirrors the original: theme dots run down the LEFT edge,
@@ -928,11 +1105,7 @@ void logseq.ready(async () => {
         label: '',
         variant: 'ghost',
         children: [ui.text({ content: '\ud83c\udfb2', color: theme.fg, size: 12 })],
-        onPress: () => {
-          const pick = THEMES[Math.floor(Math.random() * THEMES.length)]
-          themeKey.value = pick.key
-          void logseq.Settings.set('markmapTheme', pick.key)
-        },
+        onPress: () => randomTheme(),
       }),
     ])
     const controlsRow = ui.row({ gap: 2, padding: 4, background: theme.bg }, [
@@ -1018,11 +1191,45 @@ void logseq.ready(async () => {
     /* pen mode disables host drag-pan so strokes don't fight the pan
        gesture; only include the prop when the SDK knows it */
     if (panEnabledSupported) canvasProps.panEnabled = !penActive.value
+
+    /* The portable surface vocabulary has no modal scrim layer. While
+       help is toggled the popup content becomes the keybinding panel —
+       same visibility and keyboard ownership semantics as the reference
+       modal, without floating above the canvas. */
+    const helpSurface = ui.scroll(
+      ui.column({ gap: 6, padding: 12, background: theme.bg }, [
+        ui.row({ gap: 8 }, [
+          ui.text({ content: 'Key bindings', color: theme.fg, size: 18 }),
+          ui.button({
+            label: 'Close help',
+            variant: 'ghost',
+            children: [ui.text({ content: '×', color: theme.fg, size: 16 })],
+            onPress: () => {
+              helpVisible.value = false
+            },
+          }),
+        ]),
+        ui.text({
+          content: 'Using shortcuts, you can fine-grained control the mindmap.',
+          color: theme.fg,
+          size: 12,
+        }),
+        ...HELP_SHORTCUTS.map(([shortcut, description]) =>
+          ui.row({ gap: 12 }, [
+            ui.text({ content: shortcut, color: theme.fg, size: 12 }),
+            ui.text({ content: description, color: theme.fg, size: 12 }),
+          ])
+        ),
+      ])
+    )
+
     return ui.row({ background: theme.bg }, [
       dotsColumn,
       ui.column({ background: theme.bg }, [
         controlsRow,
-        ui.scroll(ui.canvas(canvasProps as Parameters<typeof ui.canvas>[0])),
+        helpVisible.value
+          ? helpSurface
+          : ui.scroll(ui.canvas(canvasProps as Parameters<typeof ui.canvas>[0])),
       ]),
     ])
   })
