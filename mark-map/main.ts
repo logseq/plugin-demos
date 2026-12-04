@@ -266,6 +266,47 @@ void logseq.ready(async () => {
      Non-focus branches dim, matching the original's focus mode */
   const focusUuid = logseq.state<string | null>(null)
 
+  /* ---- pen overlay (drauu port) ----
+     strokes live in canvas world space; rendering reuses the same typed
+     path surface as connectors. Modes per the original: draw/line/
+     rectangle/ellipse/arrow; stylus mode is pressure-input only and has
+     no portable equivalent yet. Dashed/dotted line styles are a paint-op
+     vocabulary gap (no dash support) — tracked in the inventory. */
+  interface PenStroke {
+    mode: 'draw' | 'line' | 'rectangle' | 'ellipse' | 'arrow'
+    color: string
+    width: number
+    points: Array<[number, number]>
+  }
+  const PEN_COLORS = ['#000000', '#ff0000', '#ff8c00', '#ffd700', '#00a000', '#0000cd', '#8b00ff', '#8b4513']
+  const penActive = logseq.state(false)
+  /* panEnabled lands with the measurement-feedback integration; probe
+     the SDK validator once so the plugin keeps working against hosts
+     that predate it */
+  let panEnabledSupported = true
+  try {
+    ui.canvas({ panEnabled: true, children: [] })
+  } catch {
+    panEnabledSupported = false
+  }
+  const penMode = logseq.state<PenStroke['mode']>('draw')
+  const penColorIdx = logseq.state(0)
+  const penSize = logseq.state(2)
+  const penStrokes = logseq.state<PenStroke[]>([])
+  const penRedoStack: PenStroke[] = []
+  /* in-progress stroke lives outside reactive state; re-renders are
+     count-throttled because pointer-move events fire at gesture rate and
+     each flush re-serializes the canvas tree */
+  let penCurrent: PenStroke | null = null
+  let penMovesSinceFlush = 0
+  const penFlush = (force: boolean): void => {
+    if (!penCurrent) return
+    penMovesSinceFlush += 1
+    if (!force && penMovesSinceFlush < 6) return
+    penMovesSinceFlush = 0
+    penStrokes.value = [...penStrokes.value]
+  }
+
   /* original trigger logic: invoked while a block is being edited the
      map roots at that block's subtree (block mode); otherwise the whole
      page renders (page mode) */
@@ -401,8 +442,127 @@ void logseq.ready(async () => {
     }
   }
 
+  /* pen stroke → typed path commands, in the stroke's local frame */
+  const strokeCommands = (stroke: PenStroke): Array<{ type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number }> => {
+    const pts = stroke.points
+    if (pts.length < 2) return []
+    const [x0, y0] = pts[0]
+    const [x1, y1] = pts[pts.length - 1]
+    const rel = (x: number, y: number): [number, number] => [x - x0, y - y0]
+    if (stroke.mode === 'draw') {
+      const commands = [{ type: 'move', x: 0, y: 0 }]
+      for (let i = 1; i < pts.length; i++) {
+        const [x, y] = rel(pts[i][0], pts[i][1])
+        commands.push({ type: 'line', x, y })
+      }
+      return commands
+    }
+    if (stroke.mode === 'line' || stroke.mode === 'arrow') {
+      const [ex, ey] = rel(x1, y1)
+      const commands: Array<{ type: string; x?: number; y?: number }> = [
+        { type: 'move', x: 0, y: 0 },
+        { type: 'line', x: ex, y: ey },
+      ]
+      if (stroke.mode === 'arrow') {
+        /* arrowhead: two short segments angled back from the tip */
+        const len = Math.hypot(ex, ey) || 1
+        const ux = ex / len, uy = ey / len
+        const head = Math.min(14, len / 2) + stroke.width
+        for (const sign of [1, -1]) {
+          const angle = (30 * Math.PI) / 180 * sign
+          const hx = ux * Math.cos(angle) - uy * Math.sin(angle)
+          const hy = ux * Math.sin(angle) + uy * Math.cos(angle)
+          commands.push({ type: 'move', x: ex, y: ey })
+          commands.push({ type: 'line', x: ex - hx * head, y: ey - hy * head })
+        }
+      }
+      return commands
+    }
+    /* rectangle / ellipse approximate with polylines */
+    const [ex, ey] = rel(x1, y1)
+    if (stroke.mode === 'rectangle') {
+      return [
+        { type: 'move', x: 0, y: 0 },
+        { type: 'line', x: ex, y: 0 },
+        { type: 'line', x: ex, y: ey },
+        { type: 'line', x: 0, y: ey },
+        { type: 'line', x: 0, y: 0 },
+      ]
+    }
+    const commands = []
+    const cx = ex / 2, cy = ey / 2
+    const rx = Math.abs(ex) / 2, ry = Math.abs(ey) / 2
+    const steps = 32
+    for (let i = 0; i <= steps; i++) {
+      const angle = (i / steps) * Math.PI * 2
+      const x = cx + rx * Math.cos(angle)
+      const y = cy + ry * Math.sin(angle)
+      commands.push({ type: i === 0 ? 'move' : 'line', x, y })
+    }
+    return commands
+  }
+
+  const penPointer = (args: unknown): void => {
+    if (!penActive.value) return
+    const event = args as { type?: string; x?: number; y?: number } | null
+    if (!event || typeof event.x !== 'number' || typeof event.y !== 'number') return
+    if (event.type === 'down') {
+      penCurrent = {
+        mode: penMode.value,
+        color: PEN_COLORS[penColorIdx.value % PEN_COLORS.length],
+        width: penSize.value,
+        points: [[event.x, event.y]],
+      }
+      penRedoStack.length = 0
+    } else if (event.type === 'move' && penCurrent) {
+      penCurrent.points.push([event.x, event.y])
+      penFlush(false)
+    } else if ((event.type === 'up' || event.type === 'cancel') && penCurrent) {
+      penCurrent.points.push([event.x, event.y])
+      penStrokes.value = [...penStrokes.value, penCurrent]
+      penCurrent = null
+    }
+  }
+
   void logseq.UI.onKey((event) => {
     const key = event.key
+    /* pen overlay combos first — they carry modifiers */
+    if ((event.ctrl || event.meta) && key === 'p') {
+      penActive.value = !penActive.value
+      return
+    }
+    if (penActive.value && (event.ctrl || event.meta) && key === 'z') {
+      if (event.shift) {
+        const stroke = penRedoStack.pop()
+        if (stroke) penStrokes.value = [...penStrokes.value, stroke]
+      } else {
+        const strokes = [...penStrokes.value]
+        const popped = strokes.pop()
+        if (popped) {
+          penRedoStack.push(popped)
+          penStrokes.value = strokes
+        }
+      }
+      return
+    }
+    if (penActive.value && !event.ctrl && !event.meta) {
+      if (key >= '1' && key <= '8' && key.length === 1) {
+        penColorIdx.value = Number(key) - 1
+        return
+      }
+      const modes: Record<string, PenStroke['mode']> = {
+        d: 'draw', l: 'line', t: 'rectangle', r: 'ellipse', a: 'arrow',
+      }
+      if (key === 'c') {
+        penStrokes.value = []
+        penRedoStack.length = 0
+        return
+      }
+      if (modes[key]) {
+        penMode.value = modes[key]
+        return
+      }
+    }
     if (event.ctrl || event.meta || event.alt) return
     if (key === 'q') {
       void logseq.UI.setSurfaceVisible('main', false)
@@ -594,6 +754,26 @@ void logseq.ready(async () => {
       void color
     }
 
+    /* pen strokes paint above the map, in world space — plus the
+       in-progress stroke so drawing feels live */
+    const strokesNow = penStrokes.value
+    const allStrokes = penCurrent ? [...strokesNow, penCurrent] : strokesNow
+    for (let index = 0; index < allStrokes.length; index++) {
+      const stroke = allStrokes[index]
+      const commands = strokeCommands(stroke)
+      if (commands.length === 0 || stroke.points.length === 0) continue
+      children.push(
+        ui.path({
+          key: `pen-${index}-${stroke.points.length}`,
+          x: stroke.points[0][0],
+          y: stroke.points[0][1],
+          commands,
+          stroke: stroke.color,
+          strokeWidth: stroke.width,
+        })
+      )
+    }
+
     /* theme dots + random + zoom controls. The original reveals the dots
        on hover along the left edge and docks zoom bottom-right; portable
        v1 docks everything in one top row (deviation noted in the
@@ -640,18 +820,40 @@ void logseq.ready(async () => {
         children: [ui.text({ content: '\u2922', color: theme.fg, size: 14 })],
         onPress: () => fit(),
       }),
+      ui.button({
+        label: '',
+        variant: 'ghost',
+        children: [ui.text({ content: '\u270f', color: penActive.value ? '#d62728' : theme.fg, size: 14 })],
+        onPress: () => {
+          penActive.value = !penActive.value
+        },
+      }),
+      ...(penActive.value
+        ? PEN_COLORS.map((color, index) =>
+            ui.button({
+              label: '',
+              variant: 'ghost',
+              children: [ui.text({
+                content: '\u25cf',
+                color,
+                size: index === penColorIdx.value ? 16 : 11,
+              })],
+              onPress: () => {
+                penColorIdx.value = index
+              },
+            })
+          )
+        : []),
     ])
 
-    return ui.column({ background: theme.bg }, [
-      toolbarRow,
-      ui.scroll(
-        ui.canvas({
-          children,
-          background: theme.bg,
-          offsetX: viewport.offsetX,
-          offsetY: viewport.offsetY,
-          scale: viewport.scale,
-          onViewport: (args) => {
+    const canvasProps: Record<string, unknown> = {
+      children,
+      background: theme.bg,
+      offsetX: viewport.offsetX,
+      offsetY: viewport.offsetY,
+      scale: viewport.scale,
+      onPointer: penPointer,
+      onViewport: (args) => {
             const next = args as { offsetX?: number; offsetY?: number; scale?: number } | null
             if (next && typeof next.offsetX === 'number') {
               viewport.offsetX = next.offsetX
@@ -659,8 +861,13 @@ void logseq.ready(async () => {
               viewport.scale = next.scale ?? viewport.scale
             }
           },
-        })
-      ),
+    }
+    /* pen mode disables host drag-pan so strokes don't fight the pan
+       gesture; only include the prop when the SDK knows it */
+    if (panEnabledSupported) canvasProps.panEnabled = !penActive.value
+    return ui.column({ background: theme.bg }, [
+      toolbarRow,
+      ui.scroll(ui.canvas(canvasProps as Parameters<typeof ui.canvas>[0])),
     ])
   })
 
