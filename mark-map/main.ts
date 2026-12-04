@@ -1502,7 +1502,9 @@ void logseq.ready(async () => {
       ui.divider(),
       menuButton('Save as PNG', () => {
         const page = (tree.value?.title || 'markmap').replace(/[\\/]/g, '-').substring(0, 80) || 'markmap'
-        void logseq.UI.exportSurfacePng('main', `${page}.png`)
+        void logseq.UI.exportSurfacePng('main', `${page}.png`).catch((error) => {
+          console.error('PNG export failed', error)
+        })
       }),
       ui.divider(),
       menuButton('Help', () => { helpVisible.value = !helpVisible.value }, '?'),
