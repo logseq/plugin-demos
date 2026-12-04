@@ -284,16 +284,22 @@ function App() {
     try {
       const snapshot = getSnapshot(editor.store);
       await logseq.writeAsset(scenePath(docNameRef.current), JSON.stringify(snapshot));
-      if (boundCover) {
+      if (boundCover && docNameRef.current === boundScene) {
         try {
           const ids = [...editor.getCurrentPageShapeIds()];
-          const blob = await exportToBlob({
-            editor,
-            ids: ids.length ? ids : [...editor.getCurrentPageShapeIds()],
-            format: "png",
-            opts: { background: true, scale: 0.5, padding: 16 },
-          });
-          await logseq.writeAsset(boundCover, await blobToBase64(blob), "base64");
+          if (!ids.length) {
+            /* an emptied board must not keep the previous cover — write an
+               empty file so the preview clears instead of going stale */
+            await logseq.writeAsset(boundCover, "", "base64");
+          } else {
+            const blob = await exportToBlob({
+              editor,
+              ids,
+              format: "png",
+              opts: { background: true, scale: 0.5, padding: 16 },
+            });
+            await logseq.writeAsset(boundCover, await blobToBase64(blob), "base64");
+          }
         } catch (e) {
           /* cover export is best-effort — the scene itself is already saved */
         }

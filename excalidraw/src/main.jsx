@@ -203,15 +203,23 @@ function App() {
       const { elements, appState, files } = sceneRef.current;
       const json = serializeAsJSON(elements, appState, files, "local");
       await logseq.writeAsset(scenePath(docName), json);
-      if (boundCover && elements.length) {
+      if (boundCover && docName === boundScene) {
         try {
-          const blob = await exportToBlob({
-            elements,
-            appState: { ...appState, exportBackground: true },
-            files,
-            mimeType: "image/png",
-          });
-          await logseq.writeAsset(boundCover, await blobToBase64(blob), "base64");
+          /* onChange keeps soft-deleted elements — exportToBlob draws them
+             unless filtered, while a cleared board must empty the cover
+             rather than leave the previous png in place */
+          const visible = elements.filter((el) => !el.isDeleted);
+          if (!visible.length) {
+            await logseq.writeAsset(boundCover, "", "base64");
+          } else {
+            const blob = await exportToBlob({
+              elements: visible,
+              appState: { ...appState, exportBackground: true },
+              files,
+              mimeType: "image/png",
+            });
+            await logseq.writeAsset(boundCover, await blobToBase64(blob), "base64");
+          }
         } catch (e) {
           /* cover export is best-effort — the scene itself is already saved */
         }
