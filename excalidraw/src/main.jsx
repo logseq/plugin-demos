@@ -44,9 +44,14 @@ function nodeTextOf(entity) {
   return null;
 }
 
+/* block-bound scenes arrive as a full asset-relative path in the
+   scene query param (assets/<block-uuid>.<ext>); picker boards are bare
+   names that live under whiteboards/ */
 function scenePath(name) {
-  return `${STORE_DIR}/${name}${EXT}`;
+  return name.includes("/") || name.endsWith(EXT) ? name : `${STORE_DIR}/${name}${EXT}`;
 }
+
+const boundScene = new URLSearchParams(window.location.search).get("scene");
 
 async function listScenes() {
   try {
@@ -163,7 +168,7 @@ const panelStyle = {
 
 function App() {
   const apiRef = useRef(null);
-  const [docName, setDocName] = useState("untitled");
+  const [docName, setDocName] = useState(boundScene || "untitled");
   const [scenes, setScenes] = useState([]);
   const [status, setStatus] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -337,7 +342,7 @@ function App() {
         excalidrawAPI={(api) => {
           if (!apiRef.current) {
             apiRef.current = api;
-            openScene("untitled");
+            openScene(boundScene || "untitled");
           }
         }}
         onChange={(elements, appState, files) => {

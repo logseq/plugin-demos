@@ -224,9 +224,14 @@ function LogseqNodeCard({ shape }) {
 
 /* ---------- document persistence ---------- */
 
+/* block-bound scenes arrive as a full asset-relative path in the
+   scene query param (assets/<block-uuid>.<ext>); picker boards are bare
+   names that live under whiteboards/ */
 function scenePath(name) {
-  return `${STORE_DIR}/${name}${EXT}`;
+  return name.includes("/") || name.endsWith(EXT) ? name : `${STORE_DIR}/${name}${EXT}`;
 }
+
+const boundScene = new URLSearchParams(window.location.search).get("scene");
 
 async function listScenes() {
   try {
@@ -241,8 +246,9 @@ async function listScenes() {
 
 function App() {
   const editorRef = useRef(null);
-  const [docName, setDocName] = useState("untitled");
-  const docNameRef = useRef("untitled");
+  const initialDoc = boundScene || "untitled";
+  const [docName, setDocName] = useState(initialDoc);
+  const docNameRef = useRef(initialDoc);
   const [scenes, setScenes] = useState([]);
   const [status, setStatus] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
