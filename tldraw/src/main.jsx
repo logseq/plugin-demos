@@ -118,6 +118,13 @@ class LogseqNodeShapeUtil extends ShapeUtil {
       },
     };
   }
+
+  onDoubleClick(shape) {
+    const { uuid, kind } = shape.props;
+    if (!uuid) return;
+    if (kind === "page") logseq.navigatePage(uuid);
+    else logseq.navigateBlock(uuid);
+  }
 }
 
 function LogseqNodeCard({ shape }) {
@@ -144,11 +151,6 @@ function LogseqNodeCard({ shape }) {
 
   return (
     <div
-      onDoubleClick={(e) => {
-        e.stopPropagation();
-        if (kind === "page") logseq.navigatePage(uuid);
-        else logseq.navigateBlock(uuid);
-      }}
       title="Double-click to open in Logseq"
       style={{
         width: "100%",
@@ -333,6 +335,7 @@ function App() {
         assetUrls={assetUrls}
         shapeUtils={[LogseqNodeShapeUtil]}
         onMount={(editor) => {
+          window.__editor = editor;
           editorRef.current = editor;
           openScene(docName);
           editor.store.listen(
