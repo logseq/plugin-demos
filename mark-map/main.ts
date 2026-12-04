@@ -61,6 +61,28 @@ const THEMES: MapTheme[] = [
    the original navigates via span clicks, the whole-node click already
    navigates. The emoji admonition prefixes and content stripping are
    one-to-one with the original. */
+/* the original resolves ((block refs)) to the referenced block's own
+   content (parseBlockContent awaits getBlock per ref). One resolution
+   level deep — nested refs in the referenced content stay unresolved,
+   matching the original's single-pass behaviour */
+const BLOCK_REF = /\(\(([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\)\)/g
+
+async function resolveBlockRefs(raw: string): Promise<string> {
+  const matches = [...raw.matchAll(BLOCK_REF)]
+  if (matches.length === 0) return raw
+  let result = raw
+  for (const match of matches) {
+    try {
+      const block = (await logseq.Editor.getBlock(match[1])) as { content?: string } | null
+      const replacement = block?.content ? stripContent(block.content) : '[MISSING BLOCK]'
+      result = result.split(match[0]).join(replacement)
+    } catch {
+      result = result.split(match[0]).join('[MISSING BLOCK]')
+    }
+  }
+  return result
+}
+
 function stripContent(raw: string): string {
   /* property lines (`key:: value`) drop out entirely, as in the original */
   let text = raw
@@ -102,7 +124,8 @@ function stripContent(raw: string): string {
   text = text.replace(/\[#[ABC]\]\s*/g, '')
   text = text.replace(/^\s*[-*+]\s+/gm, '')
 
-  /* references collapse to their visible text */
+  /* references collapse to their visible text — block refs are
+     substituted upstream by resolveBlockRefs before this runs */
   text = text.replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, '$2')
   text = text.replace(/\[\[([^\]]*)\]\]/g, '$1')
   text = text.replace(/\(\(([^)]*)\)\)/g, '$1')
@@ -140,14 +163,15 @@ function blockVisible(block: BlockNode): boolean {
   return stripped.length > 0 || hasChildren
 }
 
-function toMapNode(block: BlockNode): MapNode | null {
+async function toMapNode(block: BlockNode): Promise<MapNode | null> {
   if (!blockVisible(block)) return null
-  const title = stripContent(block.content ?? '').replace(/^[#\s]+/, '').trim()
+  const resolved = await resolveBlockRefs(block.content ?? '')
+  const title = stripContent(resolved).replace(/^[#\s]+/, '').trim()
   const collapsed = block.collapsed === true
   const children: MapNode[] = []
   if (!collapsed && Array.isArray(block.children)) {
     for (const child of block.children) {
-      const mapped = toMapNode(child)
+      const mapped = await toMapNode(child)
       if (mapped) children.push(mapped)
     }
   }
@@ -316,7 +340,7 @@ void logseq.ready(async () => {
       const editing = (await logseq.Editor.getCurrentBlock()) as BlockNode | null
       if (editing?.uuid) {
         const subtree = (await logseq.Editor.getBlockTree(editing.uuid)) as BlockNode | null
-        const mapped = subtree ? toMapNode(subtree) : null
+        const mapped = subtree ? await toMapNode(subtree) : null
         tree.value = mapped
         loading.value = false
         return
@@ -324,7 +348,7 @@ void logseq.ready(async () => {
       const blocks = (await logseq.Editor.getCurrentPageBlocksTree()) as BlockNode[]
       const roots: MapNode[] = []
       for (const block of blocks ?? []) {
-        const mapped = toMapNode(block)
+        const mapped = await toMapNode(block)
         if (mapped) roots.push(mapped)
       }
       if (roots.length === 0) {
