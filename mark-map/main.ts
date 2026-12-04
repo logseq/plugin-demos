@@ -407,11 +407,14 @@ void logseq.ready(async () => {
     loading.value = false
   }
 
-  const openMap = (): void => {
-    void refresh().then(() => {
-      /* autofit on open — the original's autofitEnabled default */
-      fit()
-    })
+  const openMap = async (): Promise<void> => {
+    /* Return the complete open operation to the chrome invocation. The
+       SDK drain also preserves fire-and-forget host continuations (the
+       ui_probe regression covers that), but an awaited handler makes the
+       open ordering explicit and surfaces failures in that invocation. */
+    await refresh()
+    /* autofit on open — the original's autofitEnabled default */
+    fit()
   }
 
   await logseq.App.registerToolbarItem(
@@ -427,9 +430,7 @@ void logseq.ready(async () => {
     openMap
   )
 
-  logseq.App.onGraphChanged(() => {
-    void refresh()
-  })
+  logseq.App.onGraphChanged(() => refresh())
 
   /* ---- keyboard interaction layer (original hotkeys-js bindings) ---- */
 
@@ -477,6 +478,60 @@ void logseq.ready(async () => {
     }
     walk(data, 0)
     collapsed.value = next
+  }
+
+  /* The reference plugin's vim keys are expansion controls, not focus
+     movement: h/l move the whole tree one depth level outward/inward,
+     while k/j collapse or expand one node at a time in traversal order.
+     Infer the current level from the visible frontier so manual circle
+     toggles and numeric depth jumps do not desynchronize later keys. */
+  const deepestVisibleDepth = (node: MapNode, depth: number): number => {
+    if (node.uuid && collapsed.value[node.uuid] === true) return depth
+    let deepest = depth
+    for (const child of node.children)
+      deepest = Math.max(deepest, deepestVisibleDepth(child, depth + 1))
+    return deepest
+  }
+
+  const shiftExpansionLevel = (delta: number): void => {
+    const data = tree.value
+    if (!data) return
+    const current = deepestVisibleDepth(data, 0)
+    collapseToDepth(Math.max(0, current + delta))
+  }
+
+  const expandOneStep = (): void => {
+    const data = tree.value
+    if (!data) return
+    const next = { ...collapsed.value }
+    const walk = (node: MapNode): boolean => {
+      if (node.uuid && next[node.uuid] === true) {
+        delete next[node.uuid]
+        return true
+      }
+      for (const child of node.children) {
+        if (walk(child)) return true
+      }
+      return false
+    }
+    if (walk(data)) collapsed.value = next
+  }
+
+  const collapseOneStep = (): void => {
+    const data = tree.value
+    if (!data) return
+    const next = { ...collapsed.value }
+    const walk = (node: MapNode): boolean => {
+      for (let index = node.children.length - 1; index >= 0; index--) {
+        if (walk(node.children[index])) return true
+      }
+      if (node.uuid && node.children.length > 0 && next[node.uuid] !== true) {
+        next[node.uuid] = true
+        return true
+      }
+      return false
+    }
+    if (walk(data)) collapsed.value = next
   }
 
   const moveFocus = (direction: 'parent' | 'child' | 'next' | 'prev'): void => {
@@ -630,7 +685,7 @@ void logseq.ready(async () => {
     if (key === 'q') {
       void logseq.UI.setPopupVisible('main', false)
     } else if (key === 'r' || key === '`') {
-      void refresh()
+      return refresh()
     } else if (key === '-' ) {
       zoomBy(1 / 1.25)
     } else if (key === '=') {
@@ -642,20 +697,22 @@ void logseq.ready(async () => {
     } else if (key === '9') {
       collapsed.value = {}
     } else if (key === 'h') {
-      moveFocus('parent')
+      shiftExpansionLevel(-1)
     } else if (key === 'l') {
-      moveFocus('child')
+      shiftExpansionLevel(1)
     } else if (key === 'j') {
-      moveFocus('next')
+      expandOneStep()
     } else if (key === 'k') {
-      moveFocus('prev')
+      collapseOneStep()
     } else if (key === 'p') {
       moveFocus('prev')
     } else if (key === 'n') {
       moveFocus('next')
     } else if (key === 'b') {
       moveFocus('parent')
-    } else if (key === ',' || key === '.') {
+    } else if (key === ',') {
+      moveFocus('child')
+    } else if (key === '.') {
       focusUuid.value = null
     } else if (key === 'ArrowLeft' || (key === 'H' && event.shift)) {
       viewport.offsetX += 80; viewVersion.value += 1
@@ -719,10 +776,9 @@ void logseq.ready(async () => {
     void height
 
     /* focus dimming: when a node is focused only its subtree stays
-       bright; everything else blends toward the theme background. Node
-       labels render through host buttons whose text color is fixed —
-       the dimming applies to connectors; label dimming waits on the
-       button color vocabulary gap (tracked in the parity inventory) */
+       bright; everything else blends strongly toward the theme
+       background. Connectors AND node label text dim — connector-only
+       dimming was too subtle to verify on device. */
     const focusNow = focusUuid.value
     const bright = new Set<string>()
     if (focusNow) {
@@ -778,6 +834,8 @@ void logseq.ready(async () => {
         }
       }
 
+      const nodeBright =
+        !focusNow || (placed.node.uuid ? bright.has(placed.node.uuid) : true)
       children.push(
         ui.positioned({
           key: `node-${placed.node.key}`,
@@ -787,6 +845,11 @@ void logseq.ready(async () => {
           child: ui.button({
             label: placed.node.title,
             variant: 'ghost',
+            children: [ui.text({
+              content: placed.node.title,
+              color: nodeBright ? theme.fg : dim(theme.fg),
+              size: 13,
+            })],
             onPress: () => {
               if (placed.node.uuid)
                 void logseq.App.navigate({ kind: 'block', uuid: placed.node.uuid })
@@ -964,5 +1027,11 @@ void logseq.ready(async () => {
     ])
   })
 
-  await refresh()
+  /* Do not preload graph data during activation. Activation runs while
+     the graph and worker are still settling; a read that never settles
+     there keeps the activation invocation open, blocks the first chrome
+     invocation behind it, and leaves the already-registered surface at
+     its Loading render — exactly the first-open device failure. The
+     reference plugin fetches when the map is opened, and openMap above
+     does the same here. */
 })
