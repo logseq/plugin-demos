@@ -222,9 +222,20 @@ void logseq.ready(async () => {
      independent of Logseq's own collapsed flags */
   const collapsed = logseq.state<Record<string, boolean>>({})
 
+  /* original trigger logic: invoked while a block is being edited the
+     map roots at that block's subtree (block mode); otherwise the whole
+     page renders (page mode) */
   async function refresh(): Promise<void> {
     loading.value = true
     try {
+      const editing = (await logseq.Editor.getCurrentBlock()) as BlockNode | null
+      if (editing?.uuid) {
+        const subtree = (await logseq.Editor.getBlockTree(editing.uuid)) as BlockNode | null
+        const mapped = subtree ? toMapNode(subtree) : null
+        tree.value = mapped
+        loading.value = false
+        return
+      }
       const blocks = (await logseq.Editor.getCurrentPageBlocksTree()) as BlockNode[]
       const roots: MapNode[] = []
       for (const block of blocks ?? []) {
