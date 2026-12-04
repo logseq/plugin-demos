@@ -345,10 +345,14 @@ function App() {
           if (loadedRef.current) scheduleSave();
         }}
         onLinkOpen={(element, event) => {
-          event.preventDefault();
           const link = element.link || "";
           const match = link.match(/^logseq:\/\/(block|page)\/(.+)$/);
           if (match) {
+            /* only intercept the logseq scheme: excalidraw's own
+               link-to-element navigation needs the default path, and
+               the window.open fallback must not run for links the
+               bridge handles (the sandbox blocks it noisily) */
+            event.preventDefault();
             if (match[1] === "block") logseq.navigateBlock(match[2]);
             else logseq.navigatePage(match[2]);
           }
