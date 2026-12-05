@@ -2271,11 +2271,11 @@ x.ready(async () => {
   ), await x.App.onLinkHover(Ce), await x.Editor.onMacroRenderer(He), await x.Commands.registerEditorCommand(
     { key: "convert-link-card", label: Te },
     async () => {
-      const u = await x.Editor.getEditingBlockContent(), e = await x.Editor.getCurrentBlock(), t = (u ?? "").trim();
-      return !e || !iu.test(t) ? (console.warn(Be), []) : [
-        { kind: "replaceBlock", text: `{{renderer :linkpreview,${t}}}` },
+      const e = (await x.Editor.getEditingBlockContent() ?? "").trim();
+      return iu.test(e) ? [
+        { kind: "replaceBlock", text: `{{renderer :linkpreview,${e}}}` },
         { kind: "exitEditing" }
-      ];
+      ] : (console.warn(Be), []);
     }
   ), await x.Commands.registerEditorCommand(
     { key: "insert-static-link-card", label: Ne },

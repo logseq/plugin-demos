@@ -449,9 +449,8 @@ void logseq.ready(async () => {
     { key: 'convert-link-card', label: conversionLabel },
     async () => {
       const editing = await logseq.Editor.getEditingBlockContent()
-      const block = await logseq.Editor.getCurrentBlock()
       const url = (editing ?? '').trim()
-      if (!block || !urlRegex.test(url)) {
+      if (!urlRegex.test(url)) {
         /* No toast primitive exists in the portable host vocabulary yet. Log
            the exact upstream warning so the rejection is at least visible in
            plugin diagnostics rather than silently succeeding. */
