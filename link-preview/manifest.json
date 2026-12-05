@@ -1,0 +1,10 @@
+{
+  "id": "link-preview",
+  "name": "Link Preview",
+  "version": "2.3.0",
+  "main": "main.mjs",
+  "capabilities": ["editor-command", "editor-read", "network"],
+  "network": { "domains": ["*"] },
+  "renderers": [":linkpreview"],
+  "description": "Hover previews, inline link cards, and slash-command conversion for external links."
+}
