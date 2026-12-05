@@ -12,6 +12,7 @@ import {
 import {
   dndBoardNode,
   notifyCopySuccess,
+  parseDragIdentity,
   readBlock,
   registerCopyKanbanContextCommand,
   standardBoardNode,
@@ -147,26 +148,59 @@ async function renderDndMount(slot: string, sourceBlockUuid: string): Promise<vo
   await pushTree(mount, dndTree(mount, model))
 }
 
-function dragPayload(args: unknown): KanbanDragEvent {
+function findCardLocation(model: BoardModel, cardUuid: string): { columnUuid: string; index: number } | undefined {
+  for (const column of model.columns) {
+    const index = column.cards.findIndex((card) => card.uuid === cardUuid)
+    if (index >= 0) return { columnUuid: column.uuid, index }
+  }
+  return undefined
+}
+
+/* Translate the host's generic element-drag payload into the kanban semantic
+   vocabulary. The host knows only element keys and pointer geometry; all
+   column membership, before/after placement, validation and persistence
+   decisions intentionally live here in the plugin. */
+function dragPayload(args: unknown, mount: MountedBoard, model: BoardModel): KanbanDragEvent {
   const record = (args ?? {}) as Record<string, unknown>
+  const source = parseDragIdentity(textField(record.key))
+  const cardUuid = source?.kind === 'card' ? source.uuid : ''
   return {
-    occurrenceId: textField(record.occurrenceId),
-    cardUuid: textField(record.cardUuid),
-    fromColumnUuid: textField(record.fromColumnUuid) || undefined,
-    revision: numberField(record.revision),
+    occurrenceId: textField(record.group),
+    cardUuid,
+    fromColumnUuid: cardUuid ? findCardLocation(model, cardUuid)?.columnUuid : undefined,
+    revision: model.revision,
   }
 }
 
-function targetPayload(args: unknown): KanbanDragOverEvent {
-  const base = dragPayload(args)
+function targetPayload(args: unknown, mount: MountedBoard, model: BoardModel): KanbanDragOverEvent {
+  const base = dragPayload(args, mount, model)
   const record = (args ?? {}) as Record<string, unknown>
-  const placement = record.placement === 'first' || record.placement === 'before' ? record.placement : 'after'
-  return {
-    ...base,
-    toColumnUuid: textField(record.toColumnUuid),
-    placement,
-    anchorUuid: textField(record.anchorUuid) || undefined,
+  const target = parseDragIdentity(textField(record.targetKey))
+  const targetY = numberField(record.targetY)
+  const targetHeight = numberField(record.targetHeight)
+  if (!target) return { ...base, toColumnUuid: '', placement: 'after' }
+
+  if (target.kind === 'card') {
+    const location = findCardLocation(model, target.uuid)
+    if (!location) return { ...base, toColumnUuid: '', placement: 'after' }
+    const before = targetHeight > 0 && targetY >= 0 && targetY < targetHeight / 2
+    return {
+      ...base,
+      toColumnUuid: location.columnUuid,
+      placement: before ? 'before' : 'after',
+      anchorUuid: target.uuid,
+    }
   }
+
+  const column = locate(model, target.uuid)
+  if (!column) return { ...base, toColumnUuid: '', placement: 'after' }
+  const cards = column.cards.filter((card) => card.uuid !== base.cardUuid)
+  if (cards.length === 0) return { ...base, toColumnUuid: column.uuid, placement: 'first' }
+  const upperHalf = targetHeight > 0 && targetY >= 0 && targetY < targetHeight / 2
+  if (upperHalf) {
+    return { ...base, toColumnUuid: column.uuid, placement: 'before', anchorUuid: cards[0].uuid }
+  }
+  return { ...base, toColumnUuid: column.uuid, placement: 'after', anchorUuid: cards[cards.length - 1].uuid }
 }
 
 function validDragState(mount: MountedBoard, event: KanbanDragEvent): BoardModel | undefined {
@@ -183,14 +217,14 @@ function dndTree(mount: MountedBoard, model: BoardModel): UiTree {
     { activeCardUuid: mount.activeCardUuid, dropTarget: mount.dropTarget },
     {
       onDragStart: async (args: unknown) => {
-        const event = dragPayload(args)
+        const event = dragPayload(args, mount, model)
         if (!validDragState(mount, event)) return
         mount.activeCardUuid = event.cardUuid
         mount.dropTarget = undefined
         await pushTree(mount, dndTree(mount, model))
       },
       onDragOver: async (args: unknown) => {
-        const event = targetPayload(args)
+        const event = targetPayload(args, mount, model)
         if (!validDragState(mount, event) || !event.toColumnUuid) return
         mount.dropTarget = {
           columnUuid: event.toColumnUuid,
@@ -200,14 +234,14 @@ function dndTree(mount: MountedBoard, model: BoardModel): UiTree {
         await pushTree(mount, dndTree(mount, model))
       },
       onDragCancel: async (args: unknown) => {
-        const event = dragPayload(args)
+        const event = dragPayload(args, mount, model)
         if (!validDragState(mount, event)) return
         mount.activeCardUuid = undefined
         mount.dropTarget = undefined
         await pushTree(mount, dndTree(mount, model))
       },
       onDrop: async (args: unknown) => {
-        await commitDrop(mount, model, targetPayload(args) as KanbanDropEvent)
+        await commitDrop(mount, model, targetPayload(args, mount, model) as KanbanDropEvent)
       },
     }
   )

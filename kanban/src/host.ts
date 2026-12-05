@@ -86,18 +86,18 @@ export async function notifyCopySuccess(): Promise<void> {
 }
 
 export function richTextNode(runs: InlineRun[]): UiTree {
-  return { type: 'kanban-rich-text', runs } as UiTree
+  return logseq.ui.richText({ runs }) as UiTree
 }
 
 function cardBody(runs: InlineRun[]): UiTree {
   return richTextNode(runs)
 }
 
-/* The host-owned board primitives interpret these metrics. They are data, not
-   CSS-in-JS: native renderers need the same fixed logical-pixel geometry. */
+/* Exact v3.8.1 logical-pixel metrics. The board is now composed exclusively
+   from the host's generic declarative containers; these constants are plugin
+   data, never a host kanban contract. */
 export const STANDARD_LAYOUT = {
   boardPadding: 5,
-  horizontalOverflow: 'scroll',
   columnMargin: 5,
   columnPadding: 15,
   columnRadius: 2,
@@ -110,31 +110,14 @@ export const STANDARD_LAYOUT = {
   cardBackground: '#ffffff',
   cardPadding: 10,
   cardGap: 7,
-  queryButton: {
-    color: '#000000',
-    borderColor: '#000000',
-    borderWidth: 1,
-    marginTop: 2,
-    marginBottom: 2,
-    marginLeft: 10,
-    paddingX: 10,
-    paddingY: 1,
-    radius: 8,
-    background: '#eeeeee',
-  },
 } as const
 
 export const DND_LAYOUT = {
   boardGap: 8,
-  horizontalOverflow: 'auto',
-  boardMaxHeightViewportPercent: 100,
   columnWidth: 250,
-  columnMinWidth: 250,
   columnPadding: 10,
   columnRadius: 3,
   columnBackground: '#ebecf0',
-  columnMaxHeightViewportMinus: 48,
-  columnVerticalOverflow: 'auto',
   titleSize: 14,
   titleWeight: 600,
   titleColor: '#172b4d',
@@ -145,7 +128,6 @@ export const DND_LAYOUT = {
   cardRadius: 3,
   cardBackground: '#ffffff',
   cardHoverBackground: '#f4f5f7',
-  cardShadow: '0 1px 0 rgba(9, 30, 66, 0.25)',
   cardMarginBottom: 8,
   cardPaddingX: 8,
   cardPaddingY: 6,
@@ -153,46 +135,197 @@ export const DND_LAYOUT = {
   cardTextColor: '#172b4d',
   overlayOpacity: 0.9,
   overlayRotationDegrees: 2,
-  overlayShadow: '0 5px 10px rgba(9, 30, 66, 0.15)',
   activationDelayMs: 100,
   activationTolerancePx: 5,
-  tag: {
-    background: '#4CAF50',
-    color: '#FFFFFF',
-    radius: 4,
-    paddingX: 10,
-    fontScale: 0.8,
-    hashPrefix: true,
-  },
 } as const
 
+function text(value: string, style: { size?: number; weight?: number; color?: string } = {}): UiTree {
+  return logseq.ui.text({ content: value, ...style }) as UiTree
+}
+
+function standardCard(model: BoardModel, card: { runs: InlineRun[] }): UiTree {
+  return logseq.ui.column(
+    {
+      padding: STANDARD_LAYOUT.cardPadding,
+      width: model.cardWidth,
+      shrink: 0,
+      background: STANDARD_LAYOUT.cardBackground,
+      cornerRadius: STANDARD_LAYOUT.cardRadius,
+      shadow: true,
+    },
+    [cardBody(card.runs)]
+  ) as UiTree
+}
+
+function standardColumn(model: BoardModel, column: BoardModel['columns'][number]): UiTree {
+  const cards = column.cards.map((card) => standardCard(model, card))
+  return logseq.ui.column(
+    {
+      gap: 0,
+      padding: STANDARD_LAYOUT.columnPadding,
+      width: model.cardWidth + 2 * STANDARD_LAYOUT.columnPadding,
+      shrink: 0,
+      background: STANDARD_LAYOUT.columnBackground,
+      cornerRadius: STANDARD_LAYOUT.columnRadius,
+    },
+    [
+      text(column.title, { weight: STANDARD_LAYOUT.headerWeight }),
+      logseq.ui.spacer(STANDARD_LAYOUT.headerPaddingBottom) as UiTree,
+      logseq.ui.column({ gap: STANDARD_LAYOUT.cardGap, padding: 0 }, cards) as UiTree,
+    ]
+  ) as UiTree
+}
+
 export function standardBoardNode(model: BoardModel, onRefresh: () => unknown): UiTree {
-  const columns = model.columns.map((column) => ({
-    key: column.key,
-    uuid: column.uuid,
-    title: column.title,
-    cards: column.cards.map((card) => ({
-      key: card.key,
-      uuid: card.uuid,
-      body: cardBody(card.runs),
-      rawContent: card.rawContent,
-    })),
-  }))
-  const node: Record<string, unknown> = {
-    type: 'kanban-standard-board',
-    occurrenceId: model.occurrenceId,
-    sourceBlockUuid: model.sourceBlockUuid,
-    revision: model.revision,
-    mode: model.mode,
-    columns,
-    cardWidth: model.cardWidth,
-    layout: STANDARD_LAYOUT,
-    emptyText: EMPTY_BOARD_TEXT,
-    refreshLabel: 'Re-render Query Data',
+  const children: UiTree[] = []
+  if (model.showRefresh) {
+    children.push(
+      logseq.ui.button({
+        label: 'Re-render Query Data',
+        variant: 'outline',
+        onPress: onRefresh,
+      }) as UiTree
+    )
   }
-  if (model.boardMaxWidth !== undefined) node.boardMaxWidth = model.boardMaxWidth
-  if (model.showRefresh) node.onRefresh = onRefresh
-  return node as UiTree
+  if (model.columns.length === 0) {
+    children.push(text(EMPTY_BOARD_TEXT, { color: '#666666' }))
+  } else {
+    children.push(
+      logseq.ui.scroll(
+        logseq.ui.row(
+          {
+            gap: STANDARD_LAYOUT.columnMargin,
+            padding: 0,
+            shrink: 0,
+            cross: 'start',
+          },
+          model.columns.map((column) => standardColumn(model, column))
+        ) as UiTree,
+        'horizontal'
+      ) as UiTree
+    )
+  }
+  return logseq.ui.column(
+    {
+      gap: 4,
+      padding: STANDARD_LAYOUT.boardPadding,
+      ...(model.boardMaxWidth === undefined ? {} : { width: model.boardMaxWidth }),
+    },
+    children
+  ) as UiTree
+}
+
+export function dragIdentity(columnUuid: string, cardUuid?: string): { key: string; columnUuid: string; cardUuid?: string } {
+  return {
+    key: cardUuid ? `card:${cardUuid}` : `column:${columnUuid}`,
+    columnUuid,
+    ...(cardUuid ? { cardUuid } : {}),
+  }
+}
+
+export function parseDragIdentity(key: string): { kind: 'card' | 'column'; uuid: string } | undefined {
+  if (key.startsWith('card:')) return { kind: 'card', uuid: key.slice(5) }
+  if (key.startsWith('column:')) return { kind: 'column', uuid: key.slice(7) }
+  return undefined
+}
+
+function dndCard(
+  model: BoardModel,
+  column: BoardModel['columns'][number],
+  card: BoardModel['columns'][number]['cards'][number],
+  state: { activeCardUuid?: string },
+  handlers: {
+    onDragStart: (args: unknown) => unknown
+    onDragOver: (args: unknown) => unknown
+    onDrop: (args: unknown) => unknown
+    onDragCancel: (args: unknown) => unknown
+  }
+): UiTree {
+  const identity = dragIdentity(column.uuid, card.uuid)
+  const active = state.activeCardUuid === card.uuid
+  const body = logseq.ui.column(
+    {
+      padding: DND_LAYOUT.cardPaddingY,
+      width: DND_LAYOUT.columnWidth - 2 * DND_LAYOUT.contentPaddingX,
+      background: active ? DND_LAYOUT.cardHoverBackground : DND_LAYOUT.cardBackground,
+      cornerRadius: DND_LAYOUT.cardRadius,
+      shadow: true,
+    },
+    [cardBody(card.runs)]
+  ) as UiTree
+  return logseq.ui.dropTarget({
+    key: identity.key,
+    group: model.occurrenceId,
+    child: logseq.ui.dragSource({
+      key: identity.key,
+      group: model.occurrenceId,
+      activationDelayMs: DND_LAYOUT.activationDelayMs,
+      activationTolerancePx: DND_LAYOUT.activationTolerancePx,
+      child: body,
+      onDragStart: handlers.onDragStart,
+      onDragOver: handlers.onDragOver,
+      onDrop: handlers.onDrop,
+      onDragCancel: handlers.onDragCancel,
+    }),
+  }) as UiTree
+}
+
+function dndColumn(
+  model: BoardModel,
+  column: BoardModel['columns'][number],
+  state: { activeCardUuid?: string; dropTarget?: DropTargetState },
+  handlers: {
+    onDragStart: (args: unknown) => unknown
+    onDragOver: (args: unknown) => unknown
+    onDrop: (args: unknown) => unknown
+    onDragCancel: (args: unknown) => unknown
+  }
+): UiTree {
+  const cards: UiTree[] = []
+  const target = state.dropTarget?.columnUuid === column.uuid ? state.dropTarget : undefined
+  const placeholder = () =>
+    logseq.ui.column(
+      {
+        height: 6,
+        width: DND_LAYOUT.columnWidth - 2 * DND_LAYOUT.contentPaddingX,
+        shrink: 0,
+        background: '#579dff',
+        cornerRadius: 3,
+      },
+      []
+    ) as UiTree
+  if (target?.placement === 'first') cards.push(placeholder())
+  for (const card of column.cards) {
+    if (target?.anchorUuid === card.uuid && target.placement === 'before') cards.push(placeholder())
+    cards.push(dndCard(model, column, card, state, handlers))
+    if (target?.anchorUuid === card.uuid && target.placement === 'after') cards.push(placeholder())
+  }
+  if (cards.length === 0) cards.push(logseq.ui.spacer(24) as UiTree)
+  const identity = dragIdentity(column.uuid)
+  return logseq.ui.dropTarget({
+    key: identity.key,
+    group: model.occurrenceId,
+    child: logseq.ui.column(
+      {
+        gap: 0,
+        padding: DND_LAYOUT.columnPadding,
+        width: DND_LAYOUT.columnWidth + 2 * DND_LAYOUT.columnPadding,
+        shrink: 0,
+        background: DND_LAYOUT.columnBackground,
+        cornerRadius: DND_LAYOUT.columnRadius,
+      },
+      [
+        text(column.title, {
+          size: DND_LAYOUT.titleSize,
+          weight: DND_LAYOUT.titleWeight,
+          color: DND_LAYOUT.titleColor,
+        }),
+        logseq.ui.spacer(DND_LAYOUT.titlePaddingY) as UiTree,
+        logseq.ui.column({ gap: DND_LAYOUT.cardMarginBottom, padding: 0 }, cards) as UiTree,
+        logseq.ui.spacer(DND_LAYOUT.contentPaddingBottom) as UiTree,
+      ]
+    ),
+  }) as UiTree
 }
 
 export function dndBoardNode(
@@ -205,28 +338,11 @@ export function dndBoardNode(
     onDragCancel: (args: unknown) => unknown
   }
 ): UiTree {
-  return {
-    type: 'kanban-dnd-board',
-    occurrenceId: model.occurrenceId,
-    sourceBlockUuid: model.sourceBlockUuid,
-    revision: model.revision,
-    columns: model.columns.map((column) => ({
-      key: column.key,
-      uuid: column.uuid,
-      title: column.title,
-      cards: column.cards.map((card) => ({
-        key: card.key,
-        uuid: card.uuid,
-        body: cardBody(card.runs),
-        previewLabel: card.rawContent,
-      })),
-    })),
-    layout: DND_LAYOUT,
-    activeCardUuid: state.activeCardUuid ?? null,
-    dropTarget: state.dropTarget ?? null,
-    onDragStart: handlers.onDragStart,
-    onDragOver: handlers.onDragOver,
-    onDrop: handlers.onDrop,
-    onDragCancel: handlers.onDragCancel,
-  } as UiTree
+  return logseq.ui.scroll(
+    logseq.ui.row(
+      { gap: DND_LAYOUT.boardGap, padding: 0, cross: 'start', shrink: 0 },
+      model.columns.map((column) => dndColumn(model, column, state, handlers))
+    ) as UiTree,
+    'horizontal'
+  ) as UiTree
 }
