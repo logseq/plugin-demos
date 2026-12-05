@@ -13,7 +13,7 @@ import { logseq, ui } from '@logseq/libs'
 
 type SortType = 'name-asc' | 'name-desc' | 'count-asc' | 'count-desc'
 
-type UsageEntry = { text: string; page: string; uuid: string }
+type UsageEntry = { text: string; page: string; uuid: string; kind: 'block' | 'page' }
 
 const SORT_LABELS: Array<{ value: SortType; label: string }> = [
   { value: 'name-asc', label: 'A→Z' },
@@ -38,15 +38,25 @@ void logseq.ready(async () => {
   const sortType = logseq.state<SortType>('name-asc')
   const error = logseq.state('')
   /* expansion state: the original expands a row in place to reveal the
-     tag's usage entries — inline block references with their containing
-     page — instead of navigating away. Usage rows are computed with the
-     tag list itself: block/tags is also the DB graph's type/class
-     membership edge, so counting it directly makes schema rows (Tag,
-     Property, Task, ...) look taggable while their expansion can never
-     produce content blocks. The original plugin instead starts from
-     block/refs and accepts only rows whose text really contains the
-     hashtag; mirroring that pipeline keeps the count and the expansion
-     on exactly the same usage set. */
+     tag's usage entries instead of navigating away. The original's
+     useTags.ts builds usages from exactly two queries, and both matter:
+
+     1. direct membership — [?e :block/tags ?tagref]: entities carrying
+        the tag. In file graphs these are pages with the tags:: property;
+        in DB graphs block/tags is also the type/class edge, so #Tag's
+        usages are the tag entities, #Journal's the journal pages, and so
+        on — the same rows the original renders as page usages. The rows
+        must NOT join :block/page: tagged entities are pages themselves
+        and pages carry no :block/page edge, so that join silently
+        empties the expansion (the rounds 1-2 regression).
+     2. inline usage — [?b :block/refs ?ref] filtered to rows whose text
+        really contains the hashtag. Referenced pages that are not tags
+        never pass the content filter, exactly like the original.
+
+     Count and expansion share one usage set: per tag, inline entries
+     first, then membership entries whose uuid is not already an inline
+     usage (in DB graphs an inline #tag also adds the membership edge,
+     so the same block would otherwise count twice). */
   const expandedTag = logseq.state('')
   const usagesByTag = logseq.state<Record<string, UsageEntry[]>>({})
 
@@ -78,13 +88,23 @@ void logseq.ready(async () => {
 
   async function refresh(): Promise<void> {
     try {
-      /* Content blocks keep inline tag references in block/refs. Their
-         stored titles use the canonical #[[tag-uuid]] form, while older or
-         externally imported rows can still contain the literal #name;
-         accept both, exactly as the original plugin's content filter does.
-         Structural class edges do not contain the hashtag in the content
-         and therefore never enter either the count or the expansion. */
-      const rows = (await logseq.DB.q(
+      const grouped: Record<string, UsageEntry[]> = {}
+      const seen: Record<string, Record<string, boolean>> = {}
+      const push = (tag: string, entry: UsageEntry): void => {
+        const seenFor = (seen[tag] ??= {})
+        if (entry.uuid && seenFor[entry.uuid]) return
+        if (entry.uuid) seenFor[entry.uuid] = true
+        ;(grouped[tag] ??= []).push(entry)
+      }
+
+      /* inline usage first: content blocks referencing the tag in their
+         text. Stored titles use the canonical #[[tag-uuid]] form, while
+         older or externally imported rows can still contain the literal
+         #name; accept both, exactly as the original's content filter
+         does. These blocks are always outliner children, so the
+         :block/page join is safe here — it only ever fails for tagged
+         pages themselves, which this query never matches. */
+      const inlineRows = (await logseq.DB.q(
         `[:find ?content ?t ?tuuid ?buuid ?pt
           :where
           [?b :block/refs ?tagent]
@@ -95,9 +115,8 @@ void logseq.ready(async () => {
           [?b :block/page ?p]
           [?p :block/title ?pt]]`
       )) as unknown
-      const grouped: Record<string, UsageEntry[]> = {}
-      if (Array.isArray(rows)) {
-        for (const row of rows) {
+      if (Array.isArray(inlineRows)) {
+        for (const row of inlineRows) {
           if (
             Array.isArray(row) &&
             typeof row[0] === 'string' &&
@@ -109,15 +128,39 @@ void logseq.ready(async () => {
             const tag = row[1]
             const tagUuid = row[2]
             if (!inlineUsage(content, tag, tagUuid)) continue
-            const entry = {
+            push(tag, {
               text: displayUsageText(content, tag, tagUuid),
               page: typeof row[4] === 'string' ? row[4] : '',
               uuid: row[3],
-            }
-            ;(grouped[tag] ??= []).push(entry)
+              kind: 'block',
+            })
           }
         }
       }
+
+      /* direct membership second — the original's rawPageTags query.
+         No :block/page join: the tagged entities are pages themselves. */
+      const memberRows = (await logseq.DB.q(
+        `[:find ?t ?etitle ?euuid
+          :where
+          [?e :block/tags ?tagref]
+          [?tagref :block/title ?t]
+          [?e :block/title ?etitle]
+          [?e :block/uuid ?euuid]]`
+      )) as unknown
+      if (Array.isArray(memberRows)) {
+        for (const row of memberRows) {
+          if (
+            Array.isArray(row) &&
+            typeof row[0] === 'string' &&
+            typeof row[1] === 'string' &&
+            typeof row[2] === 'string'
+          ) {
+            push(row[0], { text: row[1], page: '', uuid: row[2], kind: 'page' })
+          }
+        }
+      }
+
       usagesByTag.value = grouped
       tags.value = Object.entries(grouped).map(([name, entries]) => ({
         name,
@@ -219,9 +262,12 @@ void logseq.ready(async () => {
                           },
                           children: [
                             ui.row({ cross: 'center', gap: 6 }, [
-                              /* block usage badge: orange family like the
-                                 original's orange3/orange9 'B' chip */
-                              ui.text({ content: 'B', size: 12, weight: 700, color: '#d9480f' }),
+                              /* usage badge: the original's orange 'B'
+                                 chip for block usages, blue 'P' for page
+                                 usages */
+                              entry.kind === 'page'
+                                ? ui.text({ content: 'P', size: 12, weight: 700, color: '#1971c2' })
+                                : ui.text({ content: 'B', size: 12, weight: 700, color: '#d9480f' }),
                               ui.column({ gap: 0 }, [
                                 ui.text({ content: snippet, size: 12 }),
                                 entry.page
