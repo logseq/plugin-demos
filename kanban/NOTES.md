@@ -16,7 +16,7 @@ Target: `benjypng/logseq-kanban-plugin` **v3.8.1** (`76d843951d8454ed6c905276763
   - query-task lane ordering TODO, NOW, WAIT, DOING, LATER, WAITING, IN-PROGRESS, CANCELLED, CANCELED, DONE, then the release helper's fallback comparison,
   - stable numeric priority ordering with non-numeric values treated as legacy NaN comparisons (stable input order),
   - duplicate query results kept with occurrence-specific internal keys,
-  - exact empty text: `Enter some parameters, data or access the README for more instructions.`
+  - exact empty text: `Enter some parameters, data or access the README for more instructions.` A mounted standard macro with no usable parameter tree still pushes this empty board instead of leaving the occurrence invisible.
 - Card preview formatting: standalone task markers, `:LOGBOOK:` cutoff, exact SCHEDULED/DEADLINE timestamp stripping, `((uuid))` references, `[[Page]]`, tags and #A/#B/#C plain-link exceptions, external and Markdown links, bold/italic, and graph asset images with dimensions.
 - DND model and interaction state: direct-child columns, direct-child sortable cards, same-column reorder, cross-column reparent, empty-column targets, exact persisted anchor translation, and post-write authoritative reread.
 - **Re-render Query Data** appears only for a nonempty standard `query` board and re-reads its own occurrence. It never writes/removes a temporary blank block.

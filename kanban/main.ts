@@ -66,17 +66,44 @@ async function pushTree(mount: MountedBoard, tree: UiTree): Promise<void> {
 
 async function renderStandardMount(slot: string, sourceBlockUuid: string): Promise<void> {
   const mount = mountFor(slot, sourceBlockUuid, 'standard')
+
+  const pushEmptyBoard = async (): Promise<void> => {
+    mount.revision += 1
+    const model: BoardModel = {
+      occurrenceId: slot,
+      sourceBlockUuid,
+      mode: 'data',
+      revision: mount.revision,
+      columns: [],
+      cardWidth: 250,
+      showRefresh: false,
+    }
+    mount.lastModel = model
+    await pushTree(mount, standardBoardNode(model, async () => {
+      await renderStandardMount(slot, sourceBlockUuid)
+    }))
+  }
+
   const root = await readBlock(sourceBlockUuid, true)
   if (!root) return
   const rootChildren = childEntities(root)
-  if (!rootChildren || rootChildren.length === 0) return
+  /* A newly inserted renderer macro legitimately has no source children yet.
+     That is an empty board, not an invisible mount: the user must receive the
+     instructional empty state while the occurrence remains live. */
+  if (!rootChildren || rootChildren.length === 0) {
+    await pushEmptyBoard()
+    return
+  }
   const paramsBlock = rootChildren[0]
-  if (!paramsBlock) return
+  if (!paramsBlock) {
+    await pushEmptyBoard()
+    return
+  }
   const parameterChildren = childEntities(paramsBlock)
-  /* The release returns early for an explicit empty parameter children array.
-     Missing/malformed children also produce no usable board here rather than
-     throwing across the plugin boundary. */
-  if (!parameterChildren || parameterChildren.length === 0) return
+  if (!parameterChildren || parameterChildren.length === 0) {
+    await pushEmptyBoard()
+    return
+  }
 
   const params = checkParams(blockText(paramsBlock))
   const dataType = params.data_type ?? ''
