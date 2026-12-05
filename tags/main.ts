@@ -53,12 +53,21 @@ void logseq.ready(async () => {
         really contains the hashtag. Referenced pages that are not tags
         never pass the content filter, exactly like the original.
 
-     Count and expansion share one usage set: per tag, inline entries
-     first, then membership entries whose uuid is not already an inline
-     usage (in DB graphs an inline #tag also adds the membership edge,
-     so the same block would otherwise count twice). */
+     Expansion entries are per tag, inline entries first, then membership
+     entries whose uuid is not already an inline usage (in DB graphs an
+     inline #tag also adds the membership edge, so the same block would
+     otherwise count twice). Initial badges use the same uuid union over
+     compact edge rows, then adopt the exact content-filtered count when
+     that tag is expanded. */
   const expandedTag = logseq.state('')
   const usagesByTag = logseq.state<Record<string, UsageEntry[]>>({})
+  const usagePages = logseq.state<Record<string, number>>({})
+  const loadingTag = logseq.state('')
+  /* Lazy entries are the portable resource contract: initial paint only
+     carries compact tag/uuid rows for counts. Full block text is queried
+     one tag at a time when that row expands, so a graph-sized result can
+     no longer exceed the bridge message budget during activation. */
+  let usageGeneration = 0
 
   function escapeRegExp(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -77,7 +86,14 @@ void logseq.ready(async () => {
   }
 
   function toggleExpand(tag: string): void {
-    expandedTag.value = expandedTag.value === tag ? '' : tag
+    if (expandedTag.value === tag) {
+      expandedTag.value = ''
+      loadingTag.value = ''
+      return
+    }
+    expandedTag.value = tag
+    usagePages.value = { ...usagePages.value, [tag]: 0 }
+    if (!usagesByTag.value[tag]) void loadUsages(tag)
   }
 
   async function reloadSettings(): Promise<void> {
@@ -86,34 +102,35 @@ void logseq.ready(async () => {
     sortType.value = (SORT_LABELS.some((s) => s.value === saved) ? saved : 'name-asc') as SortType
   }
 
-  async function refresh(): Promise<void> {
+  async function loadUsages(tag: string): Promise<void> {
+    const generation = usageGeneration
+    loadingTag.value = tag
     try {
-      const grouped: Record<string, UsageEntry[]> = {}
-      const seen: Record<string, Record<string, boolean>> = {}
-      const push = (tag: string, entry: UsageEntry): void => {
-        const seenFor = (seen[tag] ??= {})
-        if (entry.uuid && seenFor[entry.uuid]) return
-        if (entry.uuid) seenFor[entry.uuid] = true
-        ;(grouped[tag] ??= []).push(entry)
+      const entries: UsageEntry[] = []
+      const seen: Record<string, boolean> = {}
+      const push = (entry: UsageEntry): void => {
+        if (entry.uuid && seen[entry.uuid]) return
+        if (entry.uuid) seen[entry.uuid] = true
+        entries.push(entry)
       }
 
-      /* inline usage first: content blocks referencing the tag in their
-         text. Stored titles use the canonical #[[tag-uuid]] form, while
-         older or externally imported rows can still contain the literal
-         #name; accept both, exactly as the original's content filter
-         does. These blocks are always outliner children, so the
-         :block/page join is safe here — it only ever fails for tagged
-         pages themselves, which this query never matches. */
+      /* Expansion-time inline query: constrained to this one tag before
+         any block text crosses the bridge. Stored titles use the canonical
+         #[[tag-uuid]] form, while older or externally imported rows can
+         still contain the literal #name; accept both, exactly as the
+         original's content filter does. */
       const inlineRows = (await logseq.DB.q(
-        `[:find ?content ?t ?tuuid ?buuid ?pt
+        `[:find ?content ?tuuid ?buuid ?pt
+          :in $ ?tagname
           :where
+          [?tagent :block/title ?tagname]
           [?b :block/refs ?tagent]
           [?b :block/title ?content]
-          [?tagent :block/title ?t]
           [?tagent :block/uuid ?tuuid]
           [?b :block/uuid ?buuid]
           [?b :block/page ?p]
-          [?p :block/title ?pt]]`
+          [?p :block/title ?pt]]`,
+        tag
       )) as unknown
       if (Array.isArray(inlineRows)) {
         for (const row of inlineRows) {
@@ -121,50 +138,111 @@ void logseq.ready(async () => {
             Array.isArray(row) &&
             typeof row[0] === 'string' &&
             typeof row[1] === 'string' &&
-            typeof row[2] === 'string' &&
-            typeof row[3] === 'string'
+            typeof row[2] === 'string'
           ) {
             const content = row[0]
-            const tag = row[1]
-            const tagUuid = row[2]
+            const tagUuid = row[1]
             if (!inlineUsage(content, tag, tagUuid)) continue
-            push(tag, {
+            push({
               text: displayUsageText(content, tag, tagUuid),
-              page: typeof row[4] === 'string' ? row[4] : '',
-              uuid: row[3],
+              page: typeof row[3] === 'string' ? row[3] : '',
+              uuid: row[2],
               kind: 'block',
             })
           }
         }
       }
 
-      /* direct membership second — the original's rawPageTags query.
-         No :block/page join: the tagged entities are pages themselves. */
+      /* Direct membership — the original's rawPageTags query, likewise
+         constrained to the expanded tag. No :block/page join: tagged
+         entities are pages themselves. */
       const memberRows = (await logseq.DB.q(
-        `[:find ?t ?etitle ?euuid
+        `[:find ?etitle ?euuid
+          :in $ ?tagname
           :where
+          [?tagref :block/title ?tagname]
           [?e :block/tags ?tagref]
-          [?tagref :block/title ?t]
           [?e :block/title ?etitle]
-          [?e :block/uuid ?euuid]]`
+          [?e :block/uuid ?euuid]]`,
+        tag
       )) as unknown
       if (Array.isArray(memberRows)) {
         for (const row of memberRows) {
-          if (
-            Array.isArray(row) &&
-            typeof row[0] === 'string' &&
-            typeof row[1] === 'string' &&
-            typeof row[2] === 'string'
-          ) {
-            push(row[0], { text: row[1], page: '', uuid: row[2], kind: 'page' })
+          if (Array.isArray(row) && typeof row[0] === 'string' && typeof row[1] === 'string') {
+            push({ text: row[0], page: '', uuid: row[1], kind: 'page' })
           }
         }
       }
 
-      usagesByTag.value = grouped
-      tags.value = Object.entries(grouped).map(([name, entries]) => ({
+      if (generation === usageGeneration) {
+        usagesByTag.value = { ...usagesByTag.value, [tag]: entries }
+        /* The initial count is assembled from compact reference edges and
+           can include plain [[tag]] links that the original's content
+           filter rejects. Once the expanded tag's real entries are loaded,
+           replace it with the exact count. */
+        tags.value = tags.value.map((item) =>
+          item.name === tag ? { name: item.name, count: entries.length } : item
+        )
+        error.value = ''
+      }
+    } catch {
+      if (generation === usageGeneration) error.value = 'query failed'
+    } finally {
+      if (loadingTag.value === tag) loadingTag.value = ''
+    }
+  }
+
+  async function refresh(): Promise<void> {
+    try {
+      usageGeneration += 1
+      usagesByTag.value = {}
+      usagePages.value = {}
+      loadingTag.value = ''
+
+      /* Compact count refresh. These two queries deliberately omit block
+         text: 145 ordinary usage rows otherwise exceed the 64 KiB bridge
+         message budget before the first paint. Count union membership by
+         entity uuid; expansion replaces a tag's edge-derived count with
+         the exact content-filtered count after its lazy query. */
+      const usageIds: Record<string, Record<string, boolean>> = {}
+      const add = (tag: string, uuid: string): void => {
+        if (!uuid) return
+        ;(usageIds[tag] ??= {})[uuid] = true
+      }
+
+      const inlineRows = (await logseq.DB.q(
+        `[:find ?t ?buuid
+          :where
+          [?b :block/refs ?tagent]
+          [?tagent :block/title ?t]
+          [?b :block/uuid ?buuid]]`
+      )) as unknown
+      if (Array.isArray(inlineRows)) {
+        for (const row of inlineRows) {
+          if (Array.isArray(row) && typeof row[0] === 'string' && typeof row[1] === 'string') {
+            add(row[0], row[1])
+          }
+        }
+      }
+
+      const memberRows = (await logseq.DB.q(
+        `[:find ?t ?euuid
+          :where
+          [?e :block/tags ?tagref]
+          [?tagref :block/title ?t]
+          [?e :block/uuid ?euuid]]`
+      )) as unknown
+      if (Array.isArray(memberRows)) {
+        for (const row of memberRows) {
+          if (Array.isArray(row) && typeof row[0] === 'string' && typeof row[1] === 'string') {
+            add(row[0], row[1])
+          }
+        }
+      }
+
+      tags.value = Object.entries(usageIds).map(([name, ids]) => ({
         name,
-        count: entries.length,
+        count: Object.keys(ids).length,
       }))
       error.value = ''
     } catch {
@@ -251,7 +329,17 @@ void logseq.ready(async () => {
                 if (expandedTag.value === tag.name) {
                   const entries = usagesByTag.value[tag.name] ?? []
                   if (entries.length > 0) {
-                    for (const entry of entries.slice(0, 100)) {
+                    /* Paginate the rendered entries as well as their load
+                       trigger. A single broad tag can legitimately have a
+                       hundred usages; materializing every row as a button in
+                       one UI tree is itself enough to exhaust the serialized
+                       QuickJS invocation budget. Twenty rows matches the
+                       original popup's scannable first page while keeping
+                       expansion well inside the portable budget. */
+                    const page = usagePages.value[tag.name] ?? 0
+                    const pageStart = page * 20
+                    const pageEnd = Math.min(entries.length, pageStart + 20)
+                    for (const entry of entries.slice(pageStart, pageEnd)) {
                       const snippet = entry.text.length > 120 ? entry.text.slice(0, 120) + '\u2026' : entry.text
                       rows.push(
                         ui.button({
@@ -279,6 +367,41 @@ void logseq.ready(async () => {
                         })
                       )
                     }
+                    if (entries.length > 20) {
+                      const pageControls: unknown[] = []
+                      if (page > 0) {
+                        pageControls.push(
+                          ui.button({
+                            label: 'Previous 20',
+                            variant: 'outline',
+                            onPress: () => {
+                              usagePages.value = { ...usagePages.value, [tag.name]: page - 1 }
+                            },
+                          })
+                        )
+                      }
+                      pageControls.push(
+                        ui.text({
+                          content: `${pageStart + 1}–${pageEnd} of ${entries.length}`,
+                          size: 12,
+                          color: '#868e96',
+                        })
+                      )
+                      if (pageEnd < entries.length) {
+                        pageControls.push(
+                          ui.button({
+                            label: 'Next 20',
+                            variant: 'outline',
+                            onPress: () => {
+                              usagePages.value = { ...usagePages.value, [tag.name]: page + 1 }
+                            },
+                          })
+                        )
+                      }
+                      rows.push(ui.row({ gap: 6, cross: 'center' }, pageControls as never[]))
+                    }
+                  } else if (loadingTag.value === tag.name) {
+                    rows.push(ui.text({ content: 'Loading usage entries…', size: 12, color: '#868e96' }))
                   } else {
                     rows.push(ui.text({ content: 'No usage entries', size: 12, color: '#868e96' }))
                   }
