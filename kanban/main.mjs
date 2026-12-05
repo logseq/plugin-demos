@@ -445,7 +445,7 @@ function Z(e, t, r) {
   return typeof n.icon == "string" && (i.icon = n.icon), typeof n.binding == "string" && (i.binding = n.binding), l(
     (o) => o.registerChrome(
       y(i),
-      (s) => K(s, async () => (await r(), []))
+      (s, c) => K(s, async () => (await r(c), []))
     )
   );
 }
