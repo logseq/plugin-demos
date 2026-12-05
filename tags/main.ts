@@ -35,6 +35,61 @@ void logseq.ready(async () => {
   const filter = logseq.state('')
   const sortType = logseq.state<SortType>('name-asc')
   const error = logseq.state('')
+  /* expansion state: the original expands a row in place to reveal the
+     tag's usage entries — inline block references with their containing
+     page — instead of navigating away */
+  const expandedTag = logseq.state('')
+  const usages = logseq.state<Array<{ text: string; page: string; uuid: string }>>([])
+  const usagesFor = logseq.state('')
+
+  async function loadUsages(tag: string): Promise<void> {
+    try {
+      const rows = (await logseq.DB.q(
+        `[:find ?bt ?pt ?buuid ?tuuid
+          :in $ ?tname
+          :where
+          [?tag :block/title ?tname]
+          [?tag :block/uuid ?tuuid]
+          [?b :block/tags ?tag]
+          [?b :block/title ?bt]
+          [?b :block/page ?p]
+          [?p :block/title ?pt]
+          [?b :block/uuid ?buuid]]`,
+        tag
+      )) as unknown
+      const entries: Array<{ text: string; page: string; uuid: string }> = []
+      if (Array.isArray(rows)) {
+        for (const row of rows) {
+          if (Array.isArray(row) && typeof row[0] === 'string') {
+            /* stored titles reference tags by uuid — render the expanded
+               tag as its readable #name, matching the outliner's display */
+            let text = row[0]
+            if (typeof row[3] === 'string')
+              text = text.split(`#[[${row[3]}]]`).join(`#${tag}`)
+            entries.push({
+              text,
+              page: typeof row[1] === 'string' ? row[1] : '',
+              uuid: typeof row[2] === 'string' ? row[2] : '',
+            })
+          }
+        }
+      }
+      usages.value = entries
+      usagesFor.value = tag
+    } catch {
+      usages.value = []
+      usagesFor.value = tag
+    }
+  }
+
+  function toggleExpand(tag: string): void {
+    if (expandedTag.value === tag) {
+      expandedTag.value = ''
+    } else {
+      expandedTag.value = tag
+      void loadUsages(tag)
+    }
+  }
 
   async function reloadSettings(): Promise<void> {
     const settings = (await logseq.Settings.all()) as Record<string, unknown>
@@ -110,7 +165,7 @@ void logseq.ready(async () => {
         SORT_LABELS.map((option) =>
           ui.button({
             label: option.label,
-            variant: sortType.value === option.value ? 'primary' : 'default',
+            variant: sortType.value === option.value ? 'primary' : 'ghost',
             onPress: () => {
               sortType.value = option.value
               void logseq.Settings.set('sortType', option.value)
@@ -122,14 +177,64 @@ void logseq.ready(async () => {
         ? ui.text({ content: filter.value ? 'No matching tags' : 'No tags found', size: 12 })
         : ui.scroll(
             ui.column({ gap: 2 },
-              visible.slice(0, 200).map((tag) =>
-                ui.button({
-                  label: `#${tag.name}  ${tag.count}`,
-                  onPress: () => {
-                    void logseq.App.navigate({ kind: 'page', title: tag.name })
-                  },
-                })
-              )
+              visible.slice(0, 200).map((tag) => {
+                const rows: unknown[] = [
+                  ui.button({
+                    label: `#${tag.name}`,
+                    variant: 'ghost',
+                    onPress: () => toggleExpand(tag.name),
+                    children: [
+                      ui.row({ cross: 'center', gap: 6 }, [
+                        ui.text({
+                          content: expandedTag.value === tag.name ? '\u25be' : '\u25b8',
+                          size: 12,
+                          color: '#868e96',
+                        }),
+                        ui.text({ content: `#${tag.name}`, size: 14 }),
+                        ui.spacer({ fraction: 1 }),
+                        /* count badge: 12px on the original's elevation2
+                           chip; the portable approximation is muted small
+                           text aligned to the row's trailing edge */
+                        ui.text({ content: String(tag.count), size: 12, color: '#868e96' }),
+                      ]),
+                    ],
+                  }),
+                ]
+                if (expandedTag.value === tag.name) {
+                  if (usagesFor.value === tag.name && usages.value.length > 0) {
+                    for (const entry of usages.value.slice(0, 100)) {
+                      const snippet = entry.text.length > 120 ? entry.text.slice(0, 120) + '\u2026' : entry.text
+                      rows.push(
+                        ui.button({
+                          label: entry.text.slice(0, 60),
+                          variant: 'ghost',
+                          onPress: () => {
+                            if (entry.uuid) void logseq.App.navigate({ kind: 'block', uuid: entry.uuid })
+                          },
+                          children: [
+                            ui.row({ cross: 'center', gap: 6 }, [
+                              /* block usage badge: orange family like the
+                                 original's orange3/orange9 'B' chip */
+                              ui.text({ content: 'B', size: 12, weight: 700, color: '#d9480f' }),
+                              ui.column({ gap: 0 }, [
+                                ui.text({ content: snippet, size: 12 }),
+                                entry.page
+                                  ? ui.text({ content: entry.page, size: 12, color: '#868e96' })
+                                  : ui.text({ content: '', size: 12 }),
+                              ]),
+                            ]),
+                          ],
+                        })
+                      )
+                    }
+                  } else if (usagesFor.value === tag.name) {
+                    rows.push(ui.text({ content: 'No usage entries', size: 12, color: '#868e96' }))
+                  } else {
+                    rows.push(ui.text({ content: 'Loading\u2026', size: 12, color: '#868e96' }))
+                  }
+                }
+                return ui.column({ gap: 2 }, rows as never[])
+              })
             )
           ),
     ])
