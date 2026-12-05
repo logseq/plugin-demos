@@ -3,6 +3,8 @@
    threading natively and the plugin only supplies configuration. Settings keys
    match the original so user settings carry over. */
 
+import { logseq } from '@logseq/libs'
+
 const apply = async () => {
   const settings = (await logseq.Settings.all()) as Record<string, unknown>
   const width = typeof settings.width === 'number' ? settings.width : 2
