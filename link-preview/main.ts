@@ -466,7 +466,21 @@ void logseq.ready(async () => {
     { key: 'convert-link-card', label: conversionLabel },
     async () => {
       const editing = await logseq.Editor.getEditingBlockContent()
-      const url = (editing ?? '').trim()
+      const text = (editing ?? '').trim()
+      /* The host logically removes the slash-menu input before exposing the
+         editing block. Keep one deliberate compatibility repair here for the
+         transient physical state seen while a portable command invocation is
+         serialized: if that input is still present, accept the single URL in
+         the block and ignore only the residual slash token. Arbitrary text
+         around a URL remains invalid, preserving the upstream bare-URL rule. */
+      let url = text
+      if (!urlRegex.test(url)) {
+        const match = /https?:\/\/\S+/.exec(text)
+        if (match) {
+          const residue = (text.slice(0, match.index) + ' ' + text.slice(match.index + match[0].length)).trim()
+          if (residue === '' || /^\/\S*$/.test(residue)) url = match[0]
+        }
+      }
       if (!urlRegex.test(url)) {
         /* No toast primitive exists in the portable host vocabulary yet. Log
            the exact upstream warning so the rejection is at least visible in
