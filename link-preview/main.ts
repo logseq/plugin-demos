@@ -290,20 +290,26 @@ function buildMetadata(url: string, label: string, response: HtmlFetchResult): M
    never inside the invocation that started the fetch — so consumers must
    treat it as a continuation, not as a promise they can await. */
 const metadataCache = new Map<string, Metadata>()
-const inflight = new Map<string, Array<(metadata: Metadata) => void>>()
+const inflight = new Map<string, Array<(metadata: Metadata) => Promise<void> | void>>()
 
-function fetchMetadata(url: string, anchorText: string | undefined, fresh: boolean, callback: (metadata: Metadata) => Promise<void> | void): void {
+function fetchMetadata(url: string, anchorText: string | undefined, fresh: boolean, callback: (metadata: Metadata) => Promise<void> | void): Promise<void> | undefined {
   const label = anchorText === url ? '' : anchorText
   const deliver = (metadata: Metadata) => callback({ ...metadata, anchorText: label })
   if (!fresh && metadataCache.has(url)) {
-    deliver(metadataCache.get(url)!)
-    return
+    /* A cache hit completes inside the invocation that is merely asking for
+       metadata, not inside a later network event. The caller must be able to
+       keep that invocation open until the callback's tree push reaches the
+       host: serializing a card crosses many local microtasks before its first
+       host call, while the runtime only yields a small bounded number of
+       unowned microtasks before retiring an invocation. Returning the
+       synchronous completion is therefore part of the cache contract. */
+    return Promise.resolve(deliver(metadataCache.get(url)!)).then(() => {}, () => {})
   }
   if (!fresh && inflight.has(url)) {
     inflight.get(url)!.push(deliver)
-    return
+    return undefined
   }
-  const waiting: Array<(metadata: Metadata) => void> = [deliver]
+  const waiting: Array<(metadata: Metadata) => Promise<void> | void> = [deliver]
   if (!fresh) inflight.set(url, waiting)
   fetchHtmlMetadata(url, (response): Promise<void> => {
     const metadata = buildMetadata(url, label || (anchorText ?? ''), response)
@@ -383,7 +389,7 @@ async function showHover(payload: Record<string, unknown>): Promise<void> {
        invocation that delivers the stream result, after this hover
        invocation has retired. Awaiting it here would deadlock the
        serialized runtime and kill the plugin at the wall-clock budget. */
-    fetchMetadata(url, String(payload.text ?? ''), false, (metadata) => {
+    const cachedCompletion = fetchMetadata(url, String(payload.text ?? ''), false, (metadata) => {
       if (token === hoverToken && currentHoverUrl === url) {
         /* returned: the delivering event invocation awaits this chain, so
            the host object is still valid when the tree push executes */
@@ -397,6 +403,11 @@ async function showHover(payload: Record<string, unknown>): Promise<void> {
         }) as never).catch(() => {})
       }
     })
+    /* Network fetches stay fire-and-forget: awaiting their completion here
+       would deadlock the serialized runtime. A cache hit is different — it
+       completes synchronously in this invocation, so this hover invocation
+       itself must remain open until the final tree push reaches the host. */
+    if (cachedCompletion) await cachedCompletion
   } else if (phase === 'leave') {
     if (!cardHovered) {
       hoverToken += 1

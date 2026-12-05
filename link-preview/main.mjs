@@ -271,16 +271,16 @@ function Zu(u) {
     let s = 0, o = 0;
     for (; (o = a.indexOf("&", o)) >= 0; ) {
       e += a.slice(s, o), t.startEntity(r);
-      const b = t.write(
+      const l = t.write(
         a,
         // Skip the "&"
         o + 1
       );
-      if (b < 0) {
+      if (l < 0) {
         s = o + t.end();
         break;
       }
-      s = o + b, o = b === 0 ? s + 1 : s;
+      s = o + l, o = l === 0 ? s + 1 : s;
     }
     const f = e + a.slice(s);
     return e = "", f;
@@ -296,10 +296,10 @@ function se(u, e, t, i) {
   }
   let s = t, o = s + a - 1;
   for (; s <= o; ) {
-    const f = s + o >>> 1, b = u[f];
-    if (b < i)
+    const f = s + o >>> 1, l = u[f];
+    if (l < i)
       s = f + 1;
-    else if (b > i)
+    else if (l > i)
       o = f - 1;
     else
       return u[f + a];
@@ -308,22 +308,22 @@ function se(u, e, t, i) {
 }
 Zu($u);
 Zu(Gu);
-var l;
+var b;
 (function(u) {
   u[u.Tab = 9] = "Tab", u[u.NewLine = 10] = "NewLine", u[u.FormFeed = 12] = "FormFeed", u[u.CarriageReturn = 13] = "CarriageReturn", u[u.Space = 32] = "Space", u[u.ExclamationMark = 33] = "ExclamationMark", u[u.Number = 35] = "Number", u[u.Amp = 38] = "Amp", u[u.SingleQuote = 39] = "SingleQuote", u[u.DoubleQuote = 34] = "DoubleQuote", u[u.Dash = 45] = "Dash", u[u.Slash = 47] = "Slash", u[u.Zero = 48] = "Zero", u[u.Nine = 57] = "Nine", u[u.Semi = 59] = "Semi", u[u.Lt = 60] = "Lt", u[u.Eq = 61] = "Eq", u[u.Gt = 62] = "Gt", u[u.Questionmark = 63] = "Questionmark", u[u.UpperA = 65] = "UpperA", u[u.LowerA = 97] = "LowerA", u[u.UpperF = 70] = "UpperF", u[u.LowerF = 102] = "LowerF", u[u.UpperZ = 90] = "UpperZ", u[u.LowerZ = 122] = "LowerZ", u[u.LowerX = 120] = "LowerX", u[u.OpeningSquareBracket = 91] = "OpeningSquareBracket";
-})(l || (l = {}));
+})(b || (b = {}));
 var c;
 (function(u) {
   u[u.Text = 1] = "Text", u[u.BeforeTagName = 2] = "BeforeTagName", u[u.InTagName = 3] = "InTagName", u[u.InSelfClosingTag = 4] = "InSelfClosingTag", u[u.BeforeClosingTagName = 5] = "BeforeClosingTagName", u[u.InClosingTagName = 6] = "InClosingTagName", u[u.AfterClosingTagName = 7] = "AfterClosingTagName", u[u.BeforeAttributeName = 8] = "BeforeAttributeName", u[u.InAttributeName = 9] = "InAttributeName", u[u.AfterAttributeName = 10] = "AfterAttributeName", u[u.BeforeAttributeValue = 11] = "BeforeAttributeValue", u[u.InAttributeValueDq = 12] = "InAttributeValueDq", u[u.InAttributeValueSq = 13] = "InAttributeValueSq", u[u.InAttributeValueNq = 14] = "InAttributeValueNq", u[u.BeforeDeclaration = 15] = "BeforeDeclaration", u[u.InDeclaration = 16] = "InDeclaration", u[u.InProcessingInstruction = 17] = "InProcessingInstruction", u[u.BeforeComment = 18] = "BeforeComment", u[u.CDATASequence = 19] = "CDATASequence", u[u.InSpecialComment = 20] = "InSpecialComment", u[u.InCommentLike = 21] = "InCommentLike", u[u.BeforeSpecialS = 22] = "BeforeSpecialS", u[u.BeforeSpecialT = 23] = "BeforeSpecialT", u[u.SpecialStartSequence = 24] = "SpecialStartSequence", u[u.InSpecialTag = 25] = "InSpecialTag", u[u.InEntity = 26] = "InEntity";
 })(c || (c = {}));
 function O(u) {
-  return u === l.Space || u === l.NewLine || u === l.Tab || u === l.FormFeed || u === l.CarriageReturn;
+  return u === b.Space || u === b.NewLine || u === b.Tab || u === b.FormFeed || u === b.CarriageReturn;
 }
 function J(u) {
-  return u === l.Slash || u === l.Gt || O(u);
+  return u === b.Slash || u === b.Gt || O(u);
 }
 function ce(u) {
-  return u >= l.LowerA && u <= l.LowerZ || u >= l.UpperA && u <= l.UpperZ;
+  return u >= b.LowerA && u <= b.LowerZ || u >= b.UpperA && u <= b.UpperZ;
 }
 var P;
 (function(u) {
@@ -376,7 +376,7 @@ class oe {
     this.running = !0, this.index < this.buffer.length + this.offset && this.parse();
   }
   stateText(e) {
-    e === l.Lt || !this.decodeEntities && this.fastForwardTo(l.Lt) ? (this.index > this.sectionStart && this.cbs.ontext(this.sectionStart, this.index), this.state = c.BeforeTagName, this.sectionStart = this.index) : this.decodeEntities && e === l.Amp && this.startEntity();
+    e === b.Lt || !this.decodeEntities && this.fastForwardTo(b.Lt) ? (this.index > this.sectionStart && this.cbs.ontext(this.sectionStart, this.index), this.state = c.BeforeTagName, this.sectionStart = this.index) : this.decodeEntities && e === b.Amp && this.startEntity();
   }
   stateSpecialStartSequence(e) {
     const t = this.sequenceIndex === this.currentSequence.length;
@@ -397,7 +397,7 @@ class oe {
   /** Look for an end tag. For <title> tags, also decode entities. */
   stateInSpecialTag(e) {
     if (this.sequenceIndex === this.currentSequence.length) {
-      if (e === l.Gt || O(e)) {
+      if (e === b.Gt || O(e)) {
         const t = this.index - this.currentSequence.length;
         if (this.sectionStart < t) {
           const i = this.index;
@@ -408,7 +408,7 @@ class oe {
       }
       this.sequenceIndex = 0;
     }
-    (e | 32) === this.currentSequence[this.sequenceIndex] ? this.sequenceIndex += 1 : this.sequenceIndex === 0 ? this.currentSequence === _.TitleEnd ? this.decodeEntities && e === l.Amp && this.startEntity() : this.fastForwardTo(l.Lt) && (this.sequenceIndex = 1) : this.sequenceIndex = +(e === l.Lt);
+    (e | 32) === this.currentSequence[this.sequenceIndex] ? this.sequenceIndex += 1 : this.sequenceIndex === 0 ? this.currentSequence === _.TitleEnd ? this.decodeEntities && e === b.Amp && this.startEntity() : this.fastForwardTo(b.Lt) && (this.sequenceIndex = 1) : this.sequenceIndex = +(e === b.Lt);
   }
   stateCDATASequence(e) {
     e === _.Cdata[this.sequenceIndex] ? ++this.sequenceIndex === _.Cdata.length && (this.state = c.InCommentLike, this.currentSequence = _.CdataEnd, this.sequenceIndex = 0, this.sectionStart = this.index + 1) : (this.sequenceIndex = 0, this.state = c.InDeclaration, this.stateInDeclaration(e));
@@ -449,68 +449,68 @@ class oe {
     this.isSpecial = !0, this.currentSequence = e, this.sequenceIndex = t, this.state = c.SpecialStartSequence;
   }
   stateBeforeTagName(e) {
-    if (e === l.ExclamationMark)
+    if (e === b.ExclamationMark)
       this.state = c.BeforeDeclaration, this.sectionStart = this.index + 1;
-    else if (e === l.Questionmark)
+    else if (e === b.Questionmark)
       this.state = c.InProcessingInstruction, this.sectionStart = this.index + 1;
     else if (this.isTagStartChar(e)) {
       const t = e | 32;
       this.sectionStart = this.index, this.xmlMode ? this.state = c.InTagName : t === _.ScriptEnd[2] ? this.state = c.BeforeSpecialS : t === _.TitleEnd[2] ? this.state = c.BeforeSpecialT : this.state = c.InTagName;
-    } else e === l.Slash ? this.state = c.BeforeClosingTagName : (this.state = c.Text, this.stateText(e));
+    } else e === b.Slash ? this.state = c.BeforeClosingTagName : (this.state = c.Text, this.stateText(e));
   }
   stateInTagName(e) {
     J(e) && (this.cbs.onopentagname(this.sectionStart, this.index), this.sectionStart = -1, this.state = c.BeforeAttributeName, this.stateBeforeAttributeName(e));
   }
   stateBeforeClosingTagName(e) {
-    O(e) || (e === l.Gt ? this.state = c.Text : (this.state = this.isTagStartChar(e) ? c.InClosingTagName : c.InSpecialComment, this.sectionStart = this.index));
+    O(e) || (e === b.Gt ? this.state = c.Text : (this.state = this.isTagStartChar(e) ? c.InClosingTagName : c.InSpecialComment, this.sectionStart = this.index));
   }
   stateInClosingTagName(e) {
-    (e === l.Gt || O(e)) && (this.cbs.onclosetag(this.sectionStart, this.index), this.sectionStart = -1, this.state = c.AfterClosingTagName, this.stateAfterClosingTagName(e));
+    (e === b.Gt || O(e)) && (this.cbs.onclosetag(this.sectionStart, this.index), this.sectionStart = -1, this.state = c.AfterClosingTagName, this.stateAfterClosingTagName(e));
   }
   stateAfterClosingTagName(e) {
-    (e === l.Gt || this.fastForwardTo(l.Gt)) && (this.state = c.Text, this.sectionStart = this.index + 1);
+    (e === b.Gt || this.fastForwardTo(b.Gt)) && (this.state = c.Text, this.sectionStart = this.index + 1);
   }
   stateBeforeAttributeName(e) {
-    e === l.Gt ? (this.cbs.onopentagend(this.index), this.isSpecial ? (this.state = c.InSpecialTag, this.sequenceIndex = 0) : this.state = c.Text, this.sectionStart = this.index + 1) : e === l.Slash ? this.state = c.InSelfClosingTag : O(e) || (this.state = c.InAttributeName, this.sectionStart = this.index);
+    e === b.Gt ? (this.cbs.onopentagend(this.index), this.isSpecial ? (this.state = c.InSpecialTag, this.sequenceIndex = 0) : this.state = c.Text, this.sectionStart = this.index + 1) : e === b.Slash ? this.state = c.InSelfClosingTag : O(e) || (this.state = c.InAttributeName, this.sectionStart = this.index);
   }
   stateInSelfClosingTag(e) {
-    e === l.Gt ? (this.cbs.onselfclosingtag(this.index), this.state = c.Text, this.sectionStart = this.index + 1, this.isSpecial = !1) : O(e) || (this.state = c.BeforeAttributeName, this.stateBeforeAttributeName(e));
+    e === b.Gt ? (this.cbs.onselfclosingtag(this.index), this.state = c.Text, this.sectionStart = this.index + 1, this.isSpecial = !1) : O(e) || (this.state = c.BeforeAttributeName, this.stateBeforeAttributeName(e));
   }
   stateInAttributeName(e) {
-    (e === l.Eq || J(e)) && (this.cbs.onattribname(this.sectionStart, this.index), this.sectionStart = this.index, this.state = c.AfterAttributeName, this.stateAfterAttributeName(e));
+    (e === b.Eq || J(e)) && (this.cbs.onattribname(this.sectionStart, this.index), this.sectionStart = this.index, this.state = c.AfterAttributeName, this.stateAfterAttributeName(e));
   }
   stateAfterAttributeName(e) {
-    e === l.Eq ? this.state = c.BeforeAttributeValue : e === l.Slash || e === l.Gt ? (this.cbs.onattribend(P.NoValue, this.sectionStart), this.sectionStart = -1, this.state = c.BeforeAttributeName, this.stateBeforeAttributeName(e)) : O(e) || (this.cbs.onattribend(P.NoValue, this.sectionStart), this.state = c.InAttributeName, this.sectionStart = this.index);
+    e === b.Eq ? this.state = c.BeforeAttributeValue : e === b.Slash || e === b.Gt ? (this.cbs.onattribend(P.NoValue, this.sectionStart), this.sectionStart = -1, this.state = c.BeforeAttributeName, this.stateBeforeAttributeName(e)) : O(e) || (this.cbs.onattribend(P.NoValue, this.sectionStart), this.state = c.InAttributeName, this.sectionStart = this.index);
   }
   stateBeforeAttributeValue(e) {
-    e === l.DoubleQuote ? (this.state = c.InAttributeValueDq, this.sectionStart = this.index + 1) : e === l.SingleQuote ? (this.state = c.InAttributeValueSq, this.sectionStart = this.index + 1) : O(e) || (this.sectionStart = this.index, this.state = c.InAttributeValueNq, this.stateInAttributeValueNoQuotes(e));
+    e === b.DoubleQuote ? (this.state = c.InAttributeValueDq, this.sectionStart = this.index + 1) : e === b.SingleQuote ? (this.state = c.InAttributeValueSq, this.sectionStart = this.index + 1) : O(e) || (this.sectionStart = this.index, this.state = c.InAttributeValueNq, this.stateInAttributeValueNoQuotes(e));
   }
   handleInAttributeValue(e, t) {
-    e === t || !this.decodeEntities && this.fastForwardTo(t) ? (this.cbs.onattribdata(this.sectionStart, this.index), this.sectionStart = -1, this.cbs.onattribend(t === l.DoubleQuote ? P.Double : P.Single, this.index + 1), this.state = c.BeforeAttributeName) : this.decodeEntities && e === l.Amp && this.startEntity();
+    e === t || !this.decodeEntities && this.fastForwardTo(t) ? (this.cbs.onattribdata(this.sectionStart, this.index), this.sectionStart = -1, this.cbs.onattribend(t === b.DoubleQuote ? P.Double : P.Single, this.index + 1), this.state = c.BeforeAttributeName) : this.decodeEntities && e === b.Amp && this.startEntity();
   }
   stateInAttributeValueDoubleQuotes(e) {
-    this.handleInAttributeValue(e, l.DoubleQuote);
+    this.handleInAttributeValue(e, b.DoubleQuote);
   }
   stateInAttributeValueSingleQuotes(e) {
-    this.handleInAttributeValue(e, l.SingleQuote);
+    this.handleInAttributeValue(e, b.SingleQuote);
   }
   stateInAttributeValueNoQuotes(e) {
-    O(e) || e === l.Gt ? (this.cbs.onattribdata(this.sectionStart, this.index), this.sectionStart = -1, this.cbs.onattribend(P.Unquoted, this.index), this.state = c.BeforeAttributeName, this.stateBeforeAttributeName(e)) : this.decodeEntities && e === l.Amp && this.startEntity();
+    O(e) || e === b.Gt ? (this.cbs.onattribdata(this.sectionStart, this.index), this.sectionStart = -1, this.cbs.onattribend(P.Unquoted, this.index), this.state = c.BeforeAttributeName, this.stateBeforeAttributeName(e)) : this.decodeEntities && e === b.Amp && this.startEntity();
   }
   stateBeforeDeclaration(e) {
-    e === l.OpeningSquareBracket ? (this.state = c.CDATASequence, this.sequenceIndex = 0) : this.state = e === l.Dash ? c.BeforeComment : c.InDeclaration;
+    e === b.OpeningSquareBracket ? (this.state = c.CDATASequence, this.sequenceIndex = 0) : this.state = e === b.Dash ? c.BeforeComment : c.InDeclaration;
   }
   stateInDeclaration(e) {
-    (e === l.Gt || this.fastForwardTo(l.Gt)) && (this.cbs.ondeclaration(this.sectionStart, this.index), this.state = c.Text, this.sectionStart = this.index + 1);
+    (e === b.Gt || this.fastForwardTo(b.Gt)) && (this.cbs.ondeclaration(this.sectionStart, this.index), this.state = c.Text, this.sectionStart = this.index + 1);
   }
   stateInProcessingInstruction(e) {
-    (e === l.Gt || this.fastForwardTo(l.Gt)) && (this.cbs.onprocessinginstruction(this.sectionStart, this.index), this.state = c.Text, this.sectionStart = this.index + 1);
+    (e === b.Gt || this.fastForwardTo(b.Gt)) && (this.cbs.onprocessinginstruction(this.sectionStart, this.index), this.state = c.Text, this.sectionStart = this.index + 1);
   }
   stateBeforeComment(e) {
-    e === l.Dash ? (this.state = c.InCommentLike, this.currentSequence = _.CommentEnd, this.sequenceIndex = 2, this.sectionStart = this.index + 1) : this.state = c.InDeclaration;
+    e === b.Dash ? (this.state = c.InCommentLike, this.currentSequence = _.CommentEnd, this.sequenceIndex = 2, this.sectionStart = this.index + 1) : this.state = c.InDeclaration;
   }
   stateInSpecialComment(e) {
-    (e === l.Gt || this.fastForwardTo(l.Gt)) && (this.cbs.oncomment(this.sectionStart, this.index, 0), this.state = c.Text, this.sectionStart = this.index + 1);
+    (e === b.Gt || this.fastForwardTo(b.Gt)) && (this.cbs.oncomment(this.sectionStart, this.index, 0), this.state = c.Text, this.sectionStart = this.index + 1);
   }
   stateBeforeSpecialS(e) {
     const t = e | 32;
@@ -804,11 +804,11 @@ class be {
   }
   /** @internal */
   onclosetag(e, t) {
-    var i, a, r, s, o, f, b, h;
+    var i, a, r, s, o, f, l, h;
     this.endIndex = t;
     let g = this.getSlice(e, t);
     if (this.lowerCaseTagNames && (g = g.toLowerCase()), this.htmlMode && (Tu.has(g) || Nu.has(g)) && this.foreignContext.shift(), this.isVoidElement(g))
-      this.htmlMode && g === "br" && ((s = (r = this.cbs).onopentagname) === null || s === void 0 || s.call(r, "br"), (f = (o = this.cbs).onopentag) === null || f === void 0 || f.call(o, "br", {}, !0), (h = (b = this.cbs).onclosetag) === null || h === void 0 || h.call(b, "br", !1));
+      this.htmlMode && g === "br" && ((s = (r = this.cbs).onopentagname) === null || s === void 0 || s.call(r, "br"), (f = (o = this.cbs).onopentag) === null || f === void 0 || f.call(o, "br", {}, !0), (h = (l = this.cbs).onclosetag) === null || h === void 0 || h.call(l, "br", !1));
     else {
       const w = this.stack.indexOf(g);
       if (w !== -1)
@@ -880,10 +880,10 @@ class be {
   }
   /** @internal */
   oncdata(e, t, i) {
-    var a, r, s, o, f, b, h, g, w, A;
+    var a, r, s, o, f, l, h, g, w, A;
     this.endIndex = t;
     const E = this.getSlice(e, t - i);
-    !this.htmlMode || this.options.recognizeCDATA ? ((r = (a = this.cbs).oncdatastart) === null || r === void 0 || r.call(a), (o = (s = this.cbs).ontext) === null || o === void 0 || o.call(s, E), (b = (f = this.cbs).oncdataend) === null || b === void 0 || b.call(f)) : ((g = (h = this.cbs).oncomment) === null || g === void 0 || g.call(h, `[CDATA[${E}]]`), (A = (w = this.cbs).oncommentend) === null || A === void 0 || A.call(w)), this.startIndex = t + 1;
+    !this.htmlMode || this.options.recognizeCDATA ? ((r = (a = this.cbs).oncdatastart) === null || r === void 0 || r.call(a), (o = (s = this.cbs).ontext) === null || o === void 0 || o.call(s, E), (l = (f = this.cbs).oncdataend) === null || l === void 0 || l.call(f)) : ((g = (h = this.cbs).oncomment) === null || g === void 0 || g.call(h, `[CDATA[${E}]]`), (A = (w = this.cbs).oncommentend) === null || A === void 0 || A.call(w)), this.startIndex = t + 1;
   }
   /** @internal */
   onend() {
@@ -1028,8 +1028,8 @@ function p(u) {
     if (typeof s == "number")
       return Number.isFinite(s) || n("Invalid_request"), s;
     (typeof s != "object" || i.has(s)) && n("Invalid_request");
-    const f = Array.isArray(s), b = Object.getPrototypeOf(s);
-    (f ? b !== Array.prototype : b !== Object.prototype && b !== null) && n("Invalid_request"), i.add(s);
+    const f = Array.isArray(s), l = Object.getPrototypeOf(s);
+    (f ? l !== Array.prototype : l !== Object.prototype && l !== null) && n("Invalid_request"), i.add(s);
     try {
       const h = Object.getOwnPropertyDescriptors(s);
       if (Reflect.ownKeys(h).some((w) => typeof w != "string") && n("Invalid_request"), f)
@@ -1519,10 +1519,10 @@ function Vu(u) {
     const o = Object.entries(t.headers);
     o.length > 32 && n("Resource_limit");
     const f = /* @__PURE__ */ new Set();
-    for (const [b, h] of o) {
-      (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(b) || T(b) > 64 || typeof h != "string" || /[\u0000-\u001f\u007f]/.test(h)) && n("Invalid_request"), T(h) > 2048 && n("Resource_limit");
-      const g = b.toLowerCase();
-      (_e.has(g) || f.has(g)) && n("Invalid_request"), f.add(g), r[b] = h;
+    for (const [l, h] of o) {
+      (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(l) || T(l) > 64 || typeof h != "string" || /[\u0000-\u001f\u007f]/.test(h)) && n("Invalid_request"), T(h) > 2048 && n("Resource_limit");
+      const g = l.toLowerCase();
+      (_e.has(g) || f.has(g)) && n("Invalid_request"), f.add(g), r[l] = h;
     }
   }
   t.body !== void 0 && (typeof t.body != "string" && n("Invalid_request"), T(t.body) > 24 * 1024 && n("Resource_limit"));
@@ -1576,11 +1576,11 @@ function Ue() {
 async function Cu(u, e, t) {
   typeof t != "function" && n("Invalid_request");
   const i = p(e), a = ["key", "title", "width", "height", "chrome"];
-  (!i || typeof i != "object" || Array.isArray(i) || Object.keys(i).some((b) => !a.includes(b)) || typeof i.key != "string" || typeof i.title != "string" || !/^[a-zA-Z0-9_.-]+$/.test(i.key) || !i.title.length || i.width !== void 0 && (typeof i.width != "number" || i.width <= 0 || i.width > 1) || i.height !== void 0 && (typeof i.height != "number" || i.height <= 0 || i.height > 1) || i.chrome !== void 0 && i.chrome !== "framed" && i.chrome !== "frameless") && n("Invalid_request"), (T(i.key) > 64 || T(i.title) > 128) && n("Resource_limit");
+  (!i || typeof i != "object" || Array.isArray(i) || Object.keys(i).some((l) => !a.includes(l)) || typeof i.key != "string" || typeof i.title != "string" || !/^[a-zA-Z0-9_.-]+$/.test(i.key) || !i.title.length || i.width !== void 0 && (typeof i.width != "number" || i.width <= 0 || i.width > 1) || i.height !== void 0 && (typeof i.height != "number" || i.height <= 0 || i.height > 1) || i.chrome !== void 0 && i.chrome !== "framed" && i.chrome !== "frameless") && n("Invalid_request"), (T(i.key) > 64 || T(i.title) > 128) && n("Resource_limit");
   const r = i.key, s = { key: r, title: i.title, kind: u };
-  typeof i.width == "number" && (s.width = i.width), typeof i.height == "number" && (s.height = i.height), typeof i.chrome == "string" && (s.chrome = i.chrome), await d((b) => b.registerSurface(s)), vu.set(r, t);
+  typeof i.width == "number" && (s.width = i.width), typeof i.height == "number" && (s.height = i.height), typeof i.chrome == "string" && (s.chrome = i.chrome), await d((l) => l.registerSurface(s)), vu.set(r, t);
   const o = /* @__PURE__ */ new Map(), f = await z(await t(), 0, [r], o);
-  await d((b) => b.setUiTree(r, f)), ku(o);
+  await d((l) => l.setUiTree(r, f)), ku(o);
 }
 const m = N({
   ready: we,
@@ -1636,9 +1636,9 @@ const m = N({
     createBlock(u, e, t = {}) {
       const i = v(u), a = D(e), r = p(t);
       (!r || typeof r != "object" || Array.isArray(r)) && n("Invalid_request");
-      const { properties: s = {}, ...o } = r, f = W(s), b = su(o);
+      const { properties: s = {}, ...o } = r, f = W(s), l = su(o);
       return d(
-        (h) => h.createBlockWithProperties(i, a, b, f)
+        (h) => h.createBlockWithProperties(i, a, l, f)
       );
     },
     getCurrentPageBlocksTree() {
@@ -2079,8 +2079,8 @@ function F(u, e) {
   if (/^https?:\/\//i.test(t)) return fu(t) ? t : void 0;
   if (/^[a-z][a-z0-9+.-]*:/i.test(t)) return;
   if (t.startsWith("//")) {
-    const b = `${i.scheme}:${t}`;
-    return fu(b) ? b : void 0;
+    const l = `${i.scheme}:${t}`;
+    return fu(l) ? l : void 0;
   }
   if (t.startsWith("/")) return i.origin + Mu(t);
   const a = t.replace(/^#.*$/, ""), r = a.search(/[?#]/), s = r >= 0 ? a.slice(0, r) : a, o = r >= 0 ? a.slice(r) : "", f = i.path.replace(/\/[^/]*$/, "/");
@@ -2152,7 +2152,7 @@ function ze(u, e) {
 function We(u, e) {
   const t = Me(u);
   let i = 0, a = {}, r = !1, s;
-  const o = (b) => {
+  const o = (l) => {
     if (r) return Promise.resolve();
     r = !0, s && s.cancel().catch(() => {
     });
@@ -2160,17 +2160,17 @@ function We(u, e) {
       t.parser.end();
     } catch {
     }
-    return Promise.resolve(e(b ? { ok: !0, status: i, headers: a, metadata: t.result() } : { ok: !1 })).then(() => {
+    return Promise.resolve(e(l ? { ok: !0, status: i, headers: a, metadata: t.result() } : { ok: !1 })).then(() => {
     }, () => {
     });
   }, f = m.Network.fetchStream({ url: u, method: "GET" }, {
-    onResponse(b) {
-      i = b.status, a = $e(b);
+    onResponse(l) {
+      i = l.status, a = $e(l);
     },
-    onChunk(b) {
+    onChunk(l) {
       if (!t.complete() && !r)
         try {
-          if (t.parser.write(b), t.complete()) return o(!0);
+          if (t.parser.write(l), t.complete()) return o(!0);
         } catch {
           return o(!1);
         }
@@ -2182,8 +2182,8 @@ function We(u, e) {
       return o(!1);
     }
   });
-  f.then((b) => {
-    s = b, r && b.cancel().catch(() => {
+  f.then((l) => {
+    s = l, r && l.cancel().catch(() => {
     });
   }, () => {
   }), f.catch(() => o(!1));
@@ -2231,10 +2231,10 @@ function Ge(u, e, t) {
 const eu = /* @__PURE__ */ new Map(), X = /* @__PURE__ */ new Map();
 function Su(u, e, t, i) {
   const a = e === u ? "" : e, r = (o) => i({ ...o, anchorText: a });
-  if (!t && eu.has(u)) {
-    r(eu.get(u));
-    return;
-  }
+  if (!t && eu.has(u))
+    return Promise.resolve(r(eu.get(u))).then(() => {
+    }, () => {
+    });
   if (!t && X.has(u)) {
     X.get(u).push(r);
     return;
@@ -2242,7 +2242,7 @@ function Su(u, e, t, i) {
   const s = [r];
   t || X.set(u, s), ze(u, (o) => {
     const f = Ge(u, a || (e ?? ""), o);
-    return t || (X.delete(u), eu.set(u, f)), Promise.all(s.map((b) => b(f))).then(() => {
+    return t || (X.delete(u), eu.set(u, f)), Promise.all(s.map((l) => l(f))).then(() => {
     }, () => {
     });
   });
@@ -2257,8 +2257,8 @@ function tu(u, e = 72) {
 function wu(u, e = !1, t) {
   const [i, a] = Xu(u), r = u.title || u.anchorText || u.url, s = u.images[0], o = u.favicons[0], f = [];
   r && f.push(k.text({ content: tu(r, 120), size: 16, weight: 500, lineHeight: 26 })), u.description ? f.push(k.scroll(k.text({ content: tu(u.description, 1200), size: 12, lineHeight: 20 }))) : f.push(k.spacer(6));
-  const b = [];
-  o && b.push(k.image({ url: o, alt: "", width: 16, height: 16 })), b.push(k.link({ label: tu(u.url, 88), url: u.url })), f.push(k.row({ gap: 8, cross: "center" }, b));
+  const l = [];
+  o && l.push(k.image({ url: o, alt: "", width: 16, height: 16 })), l.push(k.link({ label: tu(u.url, 88), url: u.url })), f.push(k.row({ gap: 8, cross: "center" }, l));
   const h = s ? Math.max(150, Math.floor(i / 3)) : 0, g = k.row({ gap: 0, width: i, height: a, background: "#00000000", borderColor: "#8b949e66", borderWidth: 1, cornerRadius: 6 }, [
     /* The portable row/column contract intentionally exposes explicit
        dimensions and shrink, not flex-grow. The card width is fixed, so the
@@ -2285,14 +2285,16 @@ async function Fe(u) {
       width: Number(i.width ?? 0),
       height: Number(i.height ?? 0)
     };
-    await m.UI.setPopupAnchor("card", r), await m.UI.setTree("card", Yu(t)), await m.UI.setPopupVisible("card", !0), Su(t, String(u.text ?? ""), !1, (s) => {
+    await m.UI.setPopupAnchor("card", r), await m.UI.setTree("card", Yu(t)), await m.UI.setPopupVisible("card", !0);
+    const s = Su(t, String(u.text ?? ""), !1, (o) => {
       if (a === Y && hu === t)
-        return m.UI.setTree("card", wu(s, !1, (o) => {
-          const f = !!o.hovered;
-          bu = f, f || (Y += 1, m.UI.setPopupVisible("card", !1));
+        return m.UI.setTree("card", wu(o, !1, (f) => {
+          const l = !!f.hovered;
+          bu = l, l || (Y += 1, m.UI.setPopupVisible("card", !1));
         })).catch(() => {
         });
     });
+    s && await s;
   } else e === "leave" && (bu || (Y += 1, hu = "", await m.UI.setPopupVisible("card", !1)));
 }
 async function Ze(u) {
