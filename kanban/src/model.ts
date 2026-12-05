@@ -74,6 +74,7 @@ export interface MountedBoard {
   dropTarget?: DropTargetState
   lastModel?: BoardModel
   lastTree?: UiTree
+  sourceUuids?: Set<string>
 }
 
 export type ChildBlock = BlockEntity

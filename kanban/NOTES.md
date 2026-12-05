@@ -145,3 +145,7 @@ event and rereads after drops. Large boards can hit the bridge's 65,536-byte
 message, 32,768-byte string, 4,096-node and depth-16 budgets. Occurrence-scoped
 host invalidation and bounded projections would reduce this cost, but are not
 required for the host to understand kanban.
+
+## Round 6 occurrence-copy correction
+
+Copy Kanban HTML now uses the host-supplied macro occurrence identity/type when available and can reconstruct the invoked board directly from the source block when the block-context command runs in a separate plugin runtime. Without occurrence metadata it retains the deterministic legacy fallback. `board-<px>` is emitted as a maximum width, matching v3.8.1 semantics.

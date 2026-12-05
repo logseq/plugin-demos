@@ -64,6 +64,19 @@ async function pushTree(mount: MountedBoard, tree: UiTree): Promise<void> {
   }
 }
 
+function collectSourceUuids(root: unknown): Set<string> {
+  const result = new Set<string>()
+  const visit = (block: unknown): void => {
+    if (!block || typeof block !== 'object') return
+    const record = block as Record<string, unknown>
+    if (typeof record.uuid === 'string') result.add(record.uuid)
+    const children = record.children
+    if (Array.isArray(children)) for (const child of children) visit(child)
+  }
+  visit(root)
+  return result
+}
+
 async function renderStandardMount(slot: string, sourceBlockUuid: string): Promise<void> {
   const mount = mountFor(slot, sourceBlockUuid, 'standard')
 
@@ -86,6 +99,7 @@ async function renderStandardMount(slot: string, sourceBlockUuid: string): Promi
 
   const root = await readBlock(sourceBlockUuid, true)
   if (!root) return
+  mount.sourceUuids = collectSourceUuids(root)
   const rootChildren = childEntities(root)
   /* A newly inserted renderer macro legitimately has no source children yet.
      That is an empty board, not an invisible mount: the user must receive the
@@ -156,6 +170,7 @@ async function renderDndMount(slot: string, sourceBlockUuid: string): Promise<vo
   const mount = mountFor(slot, sourceBlockUuid, 'dnd')
   const root = await readBlock(sourceBlockUuid, true)
   if (!root) return
+  mount.sourceUuids = collectSourceUuids(root)
   const columnsInput = childEntities(root)
   if (!columnsInput) return
   const columns = await createDndBoard(columnsInput)
@@ -368,22 +383,69 @@ async function refreshMountedBoards(): Promise<void> {
 }
 
 function copyCandidates(blockUuid: string, occurrenceId?: string): MountedBoard[] {
-  const matching = [...mounts.values()].filter((mount) => mount.sourceBlockUuid === blockUuid && mount.lastModel)
+  const all = [...mounts.values()].filter((mount) => mount.lastModel)
+  /* occurrenceId is the host's invocation-site identity and is stronger than
+     the block uuid: several renderer macros may share one source block. When
+     it is present, trust it directly instead of intersecting it with a block
+     match that older hosts can report imprecisely. */
+  if (occurrenceId) {
+    const exact = all.filter((mount) => mount.slot === occurrenceId)
+    if (exact.length > 0) return exact
+  }
+  const matching = all.filter((mount) =>
+    mount.sourceBlockUuid === blockUuid || mount.sourceUuids?.has(blockUuid) === true)
   matching.sort((a, b) => {
-    if (a.slot === occurrenceId) return -1
-    if (b.slot === occurrenceId) return 1
     if (a.mode !== b.mode) return a.mode === 'dnd' ? -1 : 1
     return 0
   })
   return matching
 }
 
-async function copyKanbanHtml(event: { blockUuid?: string; uuid?: string; occurrenceId?: string }): Promise<void> {
+async function copyModelFromSource(sourceBlockUuid: string, occurrenceType?: string): Promise<BoardModel | undefined> {
+  const root = await readBlock(sourceBlockUuid, true)
+  if (!root) return undefined
+  if ((occurrenceType ?? '').startsWith(':kanbandnd_')) {
+    const columns = await createDndBoard(childEntities(root))
+    return { occurrenceId: '', sourceBlockUuid, mode: 'dnd', revision: 0, columns, cardWidth: 250, showRefresh: false }
+  }
+  const rootChildren = childEntities(root)
+  const paramsBlock = rootChildren?.[0]
+  const parameterChildren = paramsBlock ? childEntities(paramsBlock) : undefined
+  if (!paramsBlock || !parameterChildren) return undefined
+  const params = checkParams(blockText(paramsBlock))
+  const dataType = params.data_type ?? ''
+  let mode: BoardModel['mode'] = 'data'
+  let columns
+  if (dataType === 'tasks') {
+    mode = 'tasks'
+    const markers = parameterChildren.map((child) => effectiveMarker(child))
+    columns = markers.includes('TODO') || markers.includes('DOING')
+      ? await createTaskBoard('TODO', 'DOING', parameterChildren)
+      : await createTaskBoard('NOW', 'LATER', parameterChildren)
+  } else if (dataType === 'query-tasks') {
+    mode = 'query-tasks'
+    columns = await createQueryBoard(parameterChildren[0] ? blockText(parameterChildren[0]) : '', sourceBlockUuid)
+  } else if (dataType === 'query') {
+    mode = 'query'
+    columns = await createNormalBoardWithQuery(parameterChildren, sourceBlockUuid)
+  } else {
+    columns = await createNormalBoard(parameterChildren)
+  }
+  return {
+    occurrenceId: '', sourceBlockUuid, mode, revision: 0, columns,
+    cardWidth: positiveWidth(params.card_w) ?? 250,
+    ...(positiveWidth(params.board_w) === undefined ? {} : { boardMaxWidth: positiveWidth(params.board_w) }),
+    showRefresh: false,
+  }
+}
+
+async function copyKanbanHtml(event: { blockUuid?: string; uuid?: string; occurrenceId?: string; occurrenceType?: string }): Promise<void> {
   const blockUuid = event.blockUuid ?? event.uuid ?? ''
   if (!blockUuid) return
   const candidate = copyCandidates(blockUuid, event.occurrenceId)[0]
-  if (!candidate?.lastModel) return
-  const html = boardHtmlDocument(candidate.lastModel)
+  const model = candidate?.lastModel ?? await copyModelFromSource(blockUuid, event.occurrenceType)
+  if (!model) return
+  const html = boardHtmlDocument(model)
   if (!(await writeClipboardText(html))) return
   await notifyCopySuccess()
 }

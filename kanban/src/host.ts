@@ -209,7 +209,7 @@ export function standardBoardNode(model: BoardModel, onRefresh: () => unknown): 
     {
       gap: 4,
       padding: STANDARD_LAYOUT.boardPadding,
-      ...(model.boardMaxWidth === undefined ? {} : { width: model.boardMaxWidth }),
+      ...(model.boardMaxWidth === undefined ? {} : { maxWidth: model.boardMaxWidth }),
     },
     children
   ) as UiTree
