@@ -847,6 +847,19 @@ const g = x({
     }
   }),
   UI: x({
+    /* Write plain text to the host clipboard. The host owns clipboard
+       permission/policy; the plugin only supplies text. */
+    async writeClipboardText(e) {
+      typeof e != "string" && a("Invalid_request"), await l((t) => t.writeClipboardText(e));
+    },
+    /* Show a host notification and resolve with its notification key.
+       Severity is closed host vocabulary rather than arbitrary styling. */
+    async showMsg(e, t, r) {
+      const n = t === void 0 ? "success" : t;
+      (typeof e != "string" || !["success", "warning", "error"].includes(n)) && a("Invalid_request");
+      const i = await l((s) => s.showToast(e, n)), o = y(i);
+      return typeof o.key == "string" ? o.key : "";
+    },
     registerPanel(e) {
       if (!E) return Promise.reject(new q("Unsupported"));
       const t = y(e);
