@@ -1,0 +1,42 @@
+{
+  "id": "ai-assistant",
+  "name": "AI Assistant",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": [
+    "editor-command",
+    "editor-read",
+    "graph-read",
+    "network"
+  ],
+  "network": {
+    "domains": ["*"]
+  },
+  "description": "Chat with selected blocks or the current page through an OpenAI-compatible streaming API.",
+  "settings": [
+    {
+      "key": "apiKey",
+      "type": "string",
+      "title": "API key",
+      "description": "OpenAI-compatible API key. Stored as a plugin setting."
+    },
+    {
+      "key": "baseUrl",
+      "type": "string",
+      "title": "Base URL",
+      "default": "https://api.openai.com/v1"
+    },
+    {
+      "key": "model",
+      "type": "string",
+      "title": "Model",
+      "default": "gpt-4o-mini"
+    },
+    {
+      "key": "systemPrompt",
+      "type": "string",
+      "title": "System prompt",
+      "default": "You are a concise assistant embedded in Logseq. Answer using the supplied graph context; say when the context is insufficient."
+    }
+  ]
+}
