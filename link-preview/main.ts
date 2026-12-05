@@ -189,7 +189,15 @@ function fetchHtmlMetadata(url: string, done: (result: HtmlFetchResult) => Promi
     },
     onChunk(chunk) {
       if (!streaming.complete() && !settled) {
-        try { streaming.parser.write(chunk) } catch { finish(false) }
+        try {
+          streaming.parser.write(chunk)
+          // Metadata is complete at </head> (or once the body starts).
+          // Do not wait for large HTML bodies to drain through the
+          // serialized event runtime before rendering the card.
+          if (streaming.complete()) return finish(true)
+        } catch {
+          return finish(false)
+        }
       }
     },
     onDone() { return finish(true) },
