@@ -161,6 +161,7 @@ void logseq.ready(async () => {
   const input = logseq.state('')
   const busy = logseq.state(false)
   const contextLabel = logseq.state('Context: current page (not refreshed yet)')
+  let contextSnapshot: CapturedContext | null = null
   let nextMessageId = 1
 
   /* Keep the rendered transcript inside the bridge's 64 KiB tree envelope.
@@ -221,10 +222,11 @@ void logseq.ready(async () => {
     return { label, text: blocksText(tree) }
   }
 
-  async function refreshContextIndicator(): Promise<void> {
+  async function refreshContextSnapshot(): Promise<void> {
     try {
-      await captureContext()
+      contextSnapshot = await captureContext()
     } catch {
+      contextSnapshot = null
       contextLabel.value = 'Context: unavailable'
     }
   }
@@ -263,7 +265,12 @@ void logseq.ready(async () => {
       const baseUrl = settingString(settings, 'baseUrl', DEFAULT_BASE_URL).replace(/\/+$/, '')
       const model = settingString(settings, 'model', DEFAULT_MODEL)
       const systemPrompt = cap(settingString(settings, 'systemPrompt', DEFAULT_SYSTEM_PROMPT), 2000)
-      const context = await captureContext()
+      /* Submit uses the invocation-time snapshot. Selection is transient:
+         clicking or submitting the popup clears the live outliner selection,
+         so re-reading here would silently widen the question to the whole
+         page. Explicit Refresh or reopening the surface captures anew. */
+      const context = contextSnapshot ?? (await captureContext())
+      contextSnapshot = context
 
       const body = JSON.stringify({
         model,
@@ -408,7 +415,7 @@ void logseq.ready(async () => {
             label: 'Refresh context',
             variant: 'ghost',
             onPress: () => {
-              void refreshContextIndicator()
+              void refreshContextSnapshot()
             },
           }),
         ]),
@@ -445,12 +452,12 @@ void logseq.ready(async () => {
   await logseq.App.registerToolbarItem(
     { key: 'ai-assistant', label: 'Open AI Assistant', icon: 'message-circle' },
     async () => {
-      await refreshContextIndicator()
+      await refreshContextSnapshot()
     }
   )
 
   const openChat = async (): Promise<void> => {
-    await refreshContextIndicator()
+    await refreshContextSnapshot()
     await logseq.UI.setPopupVisible('main', true)
   }
 
@@ -462,8 +469,8 @@ void logseq.ready(async () => {
     { key: 'ai-assistant-palette', label: 'AI Assistant: open chat' },
     openChat
   )
-  await logseq.App.onGraphChanged(() => {
-    void refreshContextIndicator()
-  })
-  void refreshContextIndicator()
+  /* Graph edges intentionally do not recapture context: the popup's
+     snapshot semantics are what the user selected when opening it. The
+     Refresh context button (or reopening the surface) captures anew. */
+  void refreshContextSnapshot()
 })

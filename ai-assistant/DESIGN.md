@@ -3,7 +3,7 @@
 ## User-facing shape
 - Toolbar icon entry opens the chat surface: large popup/window surface (fractional sizing precedent from markmap: width/height 0.x viewport, frameless or framed).
 - Chat layout: scrolling message list (user right/plain, assistant left/markdown-ish), streaming assistant text updates in place, input box at bottom (Text_input with on_submit), multiline not needed v1.
-- Context behavior: on submit the plugin captures context:
+- Context behavior: opening the surface captures a context snapshot, and submit uses that snapshot (explicit Refresh recaptures):
   - if blocks are selected (Editor.selected_blocks read service exists) → those blocks' content become the context, user asks about them
   - else if a question references the graph broadly → current page blocks tree (getCurrentPageBlocksTree exists) as context
   - v1 scope decision: context = selected blocks OR current page. No full-graph search retrieval yet (no query service? check read services for a query/search capability — if exists, use it for "graph chat" properly)
