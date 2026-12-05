@@ -27,14 +27,46 @@ interface Metadata {
 
 const cache = new Map<string, Promise<Metadata>>()
 
+/* QuickJS is deliberately a bare ECMAScript runtime: it has no DOM URL
+   constructor. Keep resolution small and local instead of exposing a host
+   object or pulling in a spec polyfill many times the size of this plugin. */
+function splitHttpUrl(url: string): { scheme: string; origin: string; path: string } | undefined {
+  const match = /^(https?):\/\/([^/?#]*)((?:\/[^?#]*)?)(?:\?[^#]*)?(?:#.*)?$/i.exec(url)
+  if (!match) return undefined
+  return { scheme: match[1].toLowerCase(), origin: `${match[1].toLowerCase()}://${match[2]}`, path: match[3] || '/' }
+}
+
+function removeDotSegments(path: string): string {
+  const absolute = path.startsWith('/')
+  const trailing = path.endsWith('/')
+  const parts: string[] = []
+  for (const part of path.split('/')) {
+    if (part === '' || part === '.') continue
+    if (part === '..') parts.pop()
+    else parts.push(part)
+  }
+  return `${absolute ? '/' : ''}${parts.join('/')}${trailing && parts.length ? '/' : ''}` || (absolute ? '/' : '')
+}
+
 function absoluteUrl(value: string | undefined, base: string): string | undefined {
   if (!value) return undefined
-  try {
-    const resolved = new URL(value, base)
-    return resolved.protocol === 'http:' || resolved.protocol === 'https:' ? resolved.href : undefined
-  } catch {
-    return undefined
+  const input = value.trim()
+  if (!input || /[\u0000-\u0020]/.test(input)) return undefined
+  const parsedBase = splitHttpUrl(base)
+  if (!parsedBase) return undefined
+  if (/^https?:\/\//i.test(input)) return splitHttpUrl(input) ? input : undefined
+  if (/^[a-z][a-z0-9+.-]*:/i.test(input)) return undefined
+  if (input.startsWith('//')) {
+    const resolved = `${parsedBase.scheme}:${input}`
+    return splitHttpUrl(resolved) ? resolved : undefined
   }
+  if (input.startsWith('/')) return parsedBase.origin + removeDotSegments(input)
+  const withoutHash = input.replace(/^#.*$/, '')
+  const queryIndex = withoutHash.search(/[?#]/)
+  const relativePath = queryIndex >= 0 ? withoutHash.slice(0, queryIndex) : withoutHash
+  const suffix = queryIndex >= 0 ? withoutHash.slice(queryIndex) : ''
+  const directory = parsedBase.path.replace(/\/[^/]*$/, '/')
+  return parsedBase.origin + removeDotSegments(directory + relativePath) + suffix
 }
 
 function decodeEntities(text: string): string {
@@ -94,7 +126,7 @@ function parseHtmlMetadata(html: string, url: string): Pick<Metadata, 'title' | 
   const first = (key: string) => meta.get(key)?.[0]
   const imageValues = [...(meta.get('og:image') ?? []), ...(meta.get('og:image:url') ?? []), ...(meta.get('og:image:secure_url') ?? []), ...(meta.get('twitter:image') ?? []), ...(meta.get('twitter:image:src') ?? [])]
   const images = imageValues.map((value) => absoluteUrl(value, url)).filter((value): value is string => !!value)
-  const favicons = icons.length ? icons : [new URL('/favicon.ico', url).href]
+  const favicons = icons.length ? icons : [absoluteUrl('/favicon.ico', url) || '']
   return {
     title: firstDefined(first('og:title'), first('twitter:title'), titleText),
     description: firstDefined(first('og:description'), first('twitter:description'), first('description')),
@@ -138,11 +170,11 @@ async function fetchMetadata(url: string, anchorText?: string, fresh = false): P
           description: kind === 'image' ? '' : `Open ${kind} media`,
           contentType,
           images: kind === 'image' ? [url] : [],
-          favicons: [new URL('/favicon.ico', url).href],
+          favicons: [absoluteUrl('/favicon.ico', url) || ''],
         }
       }
       if (!contentType.startsWith('text/html') && !contentType.startsWith('application/xhtml')) {
-        return { url, title: label || url, description: failedMetadata, contentType, images: [], favicons: [new URL('/favicon.ico', url).href], error: true }
+        return { url, title: label || url, description: failedMetadata, contentType, images: [], favicons: [absoluteUrl('/favicon.ico', url) || ''], error: true }
       }
       const parsed = parseHtmlMetadata(response.body, url)
       return {
