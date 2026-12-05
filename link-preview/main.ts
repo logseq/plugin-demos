@@ -25,7 +25,6 @@ interface Metadata {
   error?: boolean
 }
 
-const cache = new Map<string, Promise<Metadata>>()
 
 /* QuickJS is deliberately a bare ECMAScript runtime: it has no DOM URL
    constructor. Keep resolution small and local instead of exposing a host
@@ -154,35 +153,48 @@ type HtmlFetchResult =
 
 /* fetchStream's 1 MiB progressive budget is the real metadata budget. It
    avoids the non-streaming bridge response cap (24 KiB), while the parser
-   consumes each small event chunk without requiring a complete document. */
-async function fetchHtmlMetadata(url: string): Promise<HtmlFetchResult> {
+   consumes each small event chunk without requiring a complete document.
+
+   Stream notifications arrive as LATER network event invocations, and only
+   after the initiating invocation retires: the QuickJS runtime serializes
+   all invocations, so an invocation that awaits stream completion deadlocks
+   against delivery of the very events that would complete it, and dies at
+   the 10 s wall-clock invocation budget as Resource_limit — which closes
+   the plugin runtime for the rest of the session. Every consumer is
+   therefore fire-and-forget: start the stream, retire the invocation, and
+   let the completion callback continue the work inside the network event
+   invocation that delivers it. */
+function fetchHtmlMetadata(url: string, done: (result: HtmlFetchResult) => Promise<void> | void): void {
   const streaming = createHtmlMetadataParser(url)
   let status = 0
   let headers: Record<string, string> = {}
-  return await new Promise<HtmlFetchResult>((resolve) => {
-    let settled = false
-    const finish = (ok: boolean) => {
-      if (settled) return
-      settled = true
-      try { streaming.parser.end() } catch { /* a partial prefix is still useful */ }
-      resolve(ok
-        ? { ok: true, status, headers, metadata: streaming.result() }
-        : { ok: false })
-    }
-    void logseq.Network.fetchStream({ url, method: 'GET' }, {
-      onResponse(response) {
-        status = response.status
-        headers = headersOf(response)
-      },
-      onChunk(chunk) {
-        if (!streaming.complete() && !settled) {
-          try { streaming.parser.write(chunk) } catch { finish(false) }
-        }
-      },
-      onDone() { finish(true) },
-      onError() { finish(false) },
-    }).catch(() => finish(false))
-  })
+  let settled = false
+  /* The completion promise is returned to the SDK's event dispatch, which
+     awaits it: the host object is only valid while the delivering network
+     event invocation is open, so every host call the continuation makes
+     must be chained into this promise. A floating continuation resumes
+     after the invocation retires and its host calls reject (or worse). */
+  const finish = (ok: boolean): Promise<void> => {
+    if (settled) return Promise.resolve()
+    settled = true
+    try { streaming.parser.end() } catch { /* a partial prefix is still useful */ }
+    return Promise.resolve(done(ok
+      ? { ok: true, status, headers, metadata: streaming.result() }
+      : { ok: false })).then(() => {}, () => {})
+  }
+  void logseq.Network.fetchStream({ url, method: 'GET' }, {
+    onResponse(response) {
+      status = response.status
+      headers = headersOf(response)
+    },
+    onChunk(chunk) {
+      if (!streaming.complete() && !settled) {
+        try { streaming.parser.write(chunk) } catch { finish(false) }
+      }
+    },
+    onDone() { return finish(true) },
+    onError() { return finish(false) },
+  }).catch(() => finish(false))
 }
 
 function headersOf(response: { headers?: Record<string, unknown> }): Record<string, string> {
@@ -198,51 +210,67 @@ function mediaKind(contentType: string): 'audio' | 'video' | 'image' | undefined
   return undefined
 }
 
-async function fetchMetadata(url: string, anchorText?: string, fresh = false): Promise<Metadata> {
-  const label = anchorText === url ? '' : anchorText
-  if (!fresh && cache.has(url)) {
-    const cached = await cache.get(url)!
-    return { ...cached, anchorText: label }
-  }
-  const promise = (async (): Promise<Metadata> => {
-    try {
-      const response = await fetchHtmlMetadata(url)
-      if (!response.ok) throw new Error('metadata fetch failed')
-      const headers = response.headers
-      const contentType = String(headers['content-type'] ?? 'text/html').split(';')[0].trim().toLowerCase() || 'text/html'
-      if (response.status < 200 || response.status >= 400) throw new Error(`HTTP ${response.status}`)
-      if (mediaKind(contentType)) {
-        const kind = mediaKind(contentType)!
-        return {
-          url,
-          title: label || url,
-          /* v1 portable simplification: direct media renders as a card and
-             clicks through instead of embedding audio/video playback. */
-          description: kind === 'image' ? '' : `Open ${kind} media`,
-          contentType,
-          images: kind === 'image' ? [url] : [],
-          favicons: [absoluteUrl('/favicon.ico', url) || ''],
-        }
-      }
-      if (!contentType.startsWith('text/html') && !contentType.startsWith('application/xhtml')) {
-        return { url, title: label || url, description: failedMetadata, contentType, images: [], favicons: [absoluteUrl('/favicon.ico', url) || ''], error: true }
-      }
-      const parsed = response.metadata
-      return {
-        url,
-        title: parsed.title || label || url,
-        description: parsed.description,
-        contentType,
-        images: parsed.images,
-        favicons: parsed.favicons,
-      }
-    } catch {
-      return { url, title: label || url, description: failedMetadata, contentType: 'text/html', images: [], favicons: [], error: true }
+function buildMetadata(url: string, label: string, response: HtmlFetchResult): Metadata {
+  const fallback: Metadata = { url, title: label || url, description: failedMetadata, contentType: 'text/html', images: [], favicons: [absoluteUrl('/favicon.ico', url) || ''], error: true }
+  if (!response.ok) return fallback
+  const headers = response.headers
+  const contentType = String(headers['content-type'] ?? 'text/html').split(';')[0].trim().toLowerCase() || 'text/html'
+  if (response.status < 200 || response.status >= 400) return fallback
+  if (mediaKind(contentType)) {
+    const kind = mediaKind(contentType)!
+    return {
+      url,
+      title: label || url,
+      /* v1 portable simplification: direct media renders as a card and
+         clicks through instead of embedding audio/video playback. */
+      description: kind === 'image' ? '' : `Open ${kind} media`,
+      contentType,
+      images: kind === 'image' ? [url] : [],
+      favicons: [absoluteUrl('/favicon.ico', url) || ''],
     }
-  })()
-  if (!fresh) cache.set(url, promise)
-  const value = await promise
-  return { ...value, anchorText: label }
+  }
+  if (!contentType.startsWith('text/html') && !contentType.startsWith('application/xhtml')) {
+    return { ...fallback, contentType }
+  }
+  const parsed = response.metadata
+  return {
+    url,
+    title: parsed.title || label || url,
+    description: parsed.description,
+    contentType,
+    images: parsed.images,
+    favicons: parsed.favicons,
+  }
+}
+
+/* Callback-based metadata fetch. The completion runs inside whichever
+   network event invocation delivers the stream's terminal notification —
+   never inside the invocation that started the fetch — so consumers must
+   treat it as a continuation, not as a promise they can await. */
+const metadataCache = new Map<string, Metadata>()
+const inflight = new Map<string, Array<(metadata: Metadata) => void>>()
+
+function fetchMetadata(url: string, anchorText: string | undefined, fresh: boolean, callback: (metadata: Metadata) => Promise<void> | void): void {
+  const label = anchorText === url ? '' : anchorText
+  const deliver = (metadata: Metadata) => callback({ ...metadata, anchorText: label })
+  if (!fresh && metadataCache.has(url)) {
+    deliver(metadataCache.get(url)!)
+    return
+  }
+  if (!fresh && inflight.has(url)) {
+    inflight.get(url)!.push(deliver)
+    return
+  }
+  const waiting: Array<(metadata: Metadata) => void> = [deliver]
+  if (!fresh) inflight.set(url, waiting)
+  fetchHtmlMetadata(url, (response): Promise<void> => {
+    const metadata = buildMetadata(url, label || (anchorText ?? ''), response)
+    if (!fresh) {
+      inflight.delete(url)
+      metadataCache.set(url, metadata)
+    }
+    return Promise.all(waiting.map((deliverWaiting) => deliverWaiting(metadata))).then(() => {}, () => {})
+  })
 }
 
 function getCardSize(data: Metadata): [number, number] {
@@ -305,17 +333,24 @@ async function showHover(payload: Record<string, unknown>): Promise<void> {
     await logseq.UI.setPopupAnchor('card', anchor)
     await logseq.UI.setTree('card', loadingTree(url) as never)
     await logseq.UI.setPopupVisible('card', true)
-    const metadata = await fetchMetadata(url, String(payload.text ?? ''))
-    if (token === hoverToken && currentHoverUrl === url) {
-      await logseq.UI.setTree('card', cardTree(metadata, false, (args) => {
-        const hovered = !!(args as { hovered?: unknown }).hovered
-        cardHovered = hovered
-        if (!hovered) {
-          hoverToken += 1
-          void logseq.UI.setPopupVisible('card', false)
-        }
-      }) as never)
-    }
+    /* Fire-and-forget: the completion continues inside the network event
+       invocation that delivers the stream result, after this hover
+       invocation has retired. Awaiting it here would deadlock the
+       serialized runtime and kill the plugin at the wall-clock budget. */
+    fetchMetadata(url, String(payload.text ?? ''), false, (metadata) => {
+      if (token === hoverToken && currentHoverUrl === url) {
+        /* returned: the delivering event invocation awaits this chain, so
+           the host object is still valid when the tree push executes */
+        return logseq.UI.setTree('card', cardTree(metadata, false, (args) => {
+          const hovered = !!(args as { hovered?: unknown }).hovered
+          cardHovered = hovered
+          if (!hovered) {
+            hoverToken += 1
+            void logseq.UI.setPopupVisible('card', false)
+          }
+        }) as never).catch(() => {})
+      }
+    })
   } else if (phase === 'leave') {
     if (!cardHovered) {
       hoverToken += 1
@@ -336,8 +371,12 @@ async function renderMacro(payload: Record<string, unknown>): Promise<void> {
     return
   }
   await logseq.UI.setTree(slot, loadingTree(url, 400) as never)
-  const metadata = await fetchMetadata(url)
-  await logseq.UI.setTree(slot, cardTree(metadata, true) as never)
+  /* Fire-and-forget for the same serialized-runtime reason as hover: the
+     final tree is pushed from the stream completion's own invocation. */
+  fetchMetadata(url, undefined, false, (metadata) =>
+    /* returned for the same in-invocation chaining reason as hover */
+    logseq.UI.setTree(slot, cardTree(metadata, true) as never).catch(() => {})
+  )
 }
 
 const promptValue = logseq.state('')
@@ -368,12 +407,19 @@ async function submitStaticUrl(url: string): Promise<void> {
     : await logseq.Editor.getCurrentBlock()
   const targetUuid = created && typeof created === 'object' && 'uuid' in created ? String((created as { uuid?: unknown }).uuid) : ''
   if (!targetUuid) return
-  const metadata = await fetchMetadata(url, undefined, true)
-  const current = await logseq.Editor.getBlock(targetUuid)
-  const content = current && typeof current === 'object' && 'content' in current ? String((current as { content?: unknown }).content ?? '') : ''
-  if (!content.includes(marker)) return
-  const replacement = metadata.error ? `Failed to get metadata for ${url}` : staticHiccup(metadata)
-  await logseq.Editor.updateBlock(targetUuid, content.replace(marker, replacement), {})
+  /* Fire-and-forget continuation: the marker replacement is a fresh editor
+     transaction issued from the stream completion's invocation, not a
+     write this invocation waits on. */
+  fetchMetadata(url, undefined, true, (metadata) =>
+    /* returned for the same in-invocation chaining reason as hover */
+    (async () => {
+      const current = await logseq.Editor.getBlock(targetUuid)
+      const content = current && typeof current === 'object' && 'content' in current ? String((current as { content?: unknown }).content ?? '') : ''
+      if (!content.includes(marker)) return
+      const replacement = metadata.error ? `Failed to get metadata for ${url}` : staticHiccup(metadata)
+      await logseq.Editor.updateBlock(targetUuid, content.replace(marker, replacement), {})
+    })().catch(() => {})
+  )
 }
 
 void logseq.ready(async () => {
