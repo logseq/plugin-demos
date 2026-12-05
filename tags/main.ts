@@ -3,9 +3,13 @@ import { logseq, ui } from '@logseq/libs'
 /* Portable port of gidongkwon/logseq-plugin-tags (db graphs only).
    Parity scope: searchable tag list with usage counts, four sort
    orders persisted in settings, click navigates to the tag page, live
-   refresh on graph changes. The original floats a popup positioned
-   under the toolbar; the portable form is a panel surface — same
-   content, host chrome owns positioning. */
+   refresh on graph changes. The original floats a panel below the
+   toolbar on the right; the portable form is a popup surface anchored
+   to the toolbar button — same content, host chrome owns positioning.
+   The toolbar entry mirrors the original's literal '#' text glyph at
+   20px inside the system chrome button. The popup keeps the host's
+   default anchored placement below the toolbar button, the portable
+   approximation of the original's fixed top-right floating panel. */
 
 type SortType = 'name-asc' | 'name-desc' | 'count-asc' | 'count-desc'
 
@@ -40,12 +44,15 @@ void logseq.ready(async () => {
 
   async function refresh(): Promise<void> {
     try {
+      /* count-distinct: the original's `:with ?b` per-block counting is
+         invalid Datalog (the variable already appears in :find), and a
+         block carries a tag at most once, so distinct counting is the
+         faithful semantics */
       const rows = (await logseq.DB.q(
-        `[:find ?t (count ?b)
+        `[:find ?t (count-distinct ?b)
           :where
           [?b :block/tags ?tag]
-          [?tag :block/title ?t]
-          :with ?b]`
+          [?tag :block/title ?t]]`
       )) as unknown
       const result: Array<{ name: string; count: number }> = []
       if (Array.isArray(rows)) {
@@ -83,7 +90,11 @@ void logseq.ready(async () => {
     return sorted
   }
 
-  await logseq.UI.panel({ key: 'main', title: 'Tags' }, () => {
+  await logseq.App.registerToolbarItem({ key: 'tags', label: 'Tags', text: '#' }, () => {
+    void refresh()
+  })
+
+  await logseq.UI.popup({ key: 'main', title: 'Tags' }, () => {
     if (error.value) return ui.text({ content: error.value, size: 12 })
 
     const visible = sortedTags()
@@ -99,7 +110,7 @@ void logseq.ready(async () => {
         SORT_LABELS.map((option) =>
           ui.button({
             label: option.label,
-            primary: sortType.value === option.value,
+            variant: sortType.value === option.value ? 'primary' : 'default',
             onPress: () => {
               sortType.value = option.value
               void logseq.Settings.set('sortType', option.value)

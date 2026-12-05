@@ -218,11 +218,16 @@ void logseq.ready(async () => {
         cells.push(
           ui.button({
             label: `day ${day}`,
-            variant: isToday ? 'primary' : 'ghost',
+            variant: 'ghost',
             onPress: () => openJournal(currentDay),
             children: [
               ui.column({ cross: 'center', gap: 0 }, [
-                ui.text({ content: String(day), size: 13, align: 'center' }),
+                /* v-calendar's today highlight is orange-family, not the
+                   host primary blue: the number carries the accent color
+                   and weight inside the quiet cell */
+                isToday
+                  ? ui.text({ content: String(day), size: 13, color: DOT_COLOR, weight: 700, align: 'center' })
+                  : ui.text({ content: String(day), size: 13, align: 'center' }),
                 hasJournal
                   ? ui.text({ content: '\u2022', size: 12, color: DOT_COLOR, align: 'center' })
                   : ui.text({ content: '', size: 12 }),
@@ -298,7 +303,7 @@ void logseq.ready(async () => {
      the calendar on the current month — it does not navigate the
      journal, mirroring the original's open-calendar button */
   await logseq.App.registerToolbarItem(
-    { key: 'open-calendar', label: 'Open calendar', icon: 'calendar' },
+    { key: 'open-calendar', label: 'Open calendar', icon: 'calendar-event' },
     () => {
       const now = new Date()
       year.value = now.getFullYear()
@@ -306,6 +311,17 @@ void logseq.ready(async () => {
       void refresh()
     }
   )
+  /* original parity: a second, default-visible toolbar item jumping to
+     today's journal, gated on the showTodayBtn setting (default true) */
+  const settingsNow = (await logseq.Settings.all()) as Record<string, unknown>
+  if (settingsNow.showTodayBtn !== false) {
+    await logseq.App.registerToolbarItem(
+      { key: 'goto-today', label: "Today's journal", icon: 'edit-circle' },
+      () => {
+        void jumpToToday()
+      }
+    )
+  }
   async function navigateJournalOffset(offsetDays: number): Promise<void> {
     /* parity with the original: relative to the open journal page, not
        today — pressing prev/next walks the journal you are reading */

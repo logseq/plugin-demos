@@ -653,8 +653,11 @@ void logseq.ready(async () => {
     fit()
   }
 
+  /* the original mirrors the tournament icon horizontally
+     (style="transform: scale(-1, 1)"); `flip` carries that intent
+     through the portable chrome contract */
   await logseq.App.registerToolbarItem(
-    { key: 'mark-map', label: 'Open mindmap mode', icon: 'tournament' },
+    { key: 'mark-map', label: 'Open mindmap mode', icon: 'tournament', flip: true },
     openMap
   )
 
