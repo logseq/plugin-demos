@@ -169,6 +169,7 @@ function fetchHtmlMetadata(url: string, done: (result: HtmlFetchResult) => Promi
   let status = 0
   let headers: Record<string, string> = {}
   let settled = false
+  let streamHandle: { cancel(): Promise<void> } | undefined
   /* The completion promise is returned to the SDK's event dispatch, which
      awaits it: the host object is only valid while the delivering network
      event invocation is open, so every host call the continuation makes
@@ -177,12 +178,13 @@ function fetchHtmlMetadata(url: string, done: (result: HtmlFetchResult) => Promi
   const finish = (ok: boolean): Promise<void> => {
     if (settled) return Promise.resolve()
     settled = true
+    if (streamHandle) void streamHandle.cancel().catch(() => {})
     try { streaming.parser.end() } catch { /* a partial prefix is still useful */ }
     return Promise.resolve(done(ok
       ? { ok: true, status, headers, metadata: streaming.result() }
       : { ok: false })).then(() => {}, () => {})
   }
-  void logseq.Network.fetchStream({ url, method: 'GET' }, {
+  const start = logseq.Network.fetchStream({ url, method: 'GET' }, {
     onResponse(response) {
       status = response.status
       headers = headersOf(response)
@@ -202,7 +204,12 @@ function fetchHtmlMetadata(url: string, done: (result: HtmlFetchResult) => Promi
     },
     onDone() { return finish(true) },
     onError() { return finish(false) },
-  }).catch(() => finish(false))
+  })
+  start.then((handle) => {
+    streamHandle = handle
+    if (settled) void handle.cancel().catch(() => {})
+  }, () => {})
+  start.catch(() => finish(false))
 }
 
 function headersOf(response: { headers?: Record<string, unknown> }): Record<string, string> {
