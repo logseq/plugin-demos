@@ -342,9 +342,13 @@ function cardTree(data: Metadata, inline = false, onHover?: (args: unknown) => u
   if (favicon) footerChildren.push(ui.image({ url: favicon, alt: '', width: 16, height: 16 }))
   footerChildren.push(ui.link({ label: ellipsize(data.url, 88), url: data.url }))
   textChildren.push(ui.row({ gap: 8, cross: 'center' }, footerChildren))
+  const coverWidth = cover ? Math.max(150, Math.floor(width / 3)) : 0
   const body = ui.row({ gap: 0, width, height, background: '#00000000', borderColor: '#8b949e66', borderWidth: 1, cornerRadius: 6 }, [
-    ui.column({ gap: 4, padding: 12, grow: 1 }, textChildren),
-    ...(cover ? [ui.image({ url: cover, alt: '', width: Math.max(150, Math.floor(width / 3)), height, minWidth: 150 })] : []),
+    /* The portable row/column contract intentionally exposes explicit
+       dimensions and shrink, not flex-grow. The card width is fixed, so the
+       text column's share is exact rather than a flexible pseudo-property. */
+    ui.column({ gap: 4, padding: 12, width: width - coverWidth, shrink: 1 }, textChildren),
+    ...(cover ? [ui.image({ url: cover, alt: '', width: coverWidth, height, minWidth: 150 })] : []),
   ])
   if (onHover) return ui.hoverable({ child: body, onHover })
   return inline ? ui.column({ width, height }, [body]) : body

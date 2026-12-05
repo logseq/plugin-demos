@@ -442,7 +442,7 @@ function V(e, t, r) {
     key: n.key,
     label: n.label
   };
-  return typeof n.icon == "string" && (i.icon = n.icon), typeof n.binding == "string" && (i.binding = n.binding), l(
+  return typeof n.icon == "string" && (i.icon = n.icon), typeof n.text == "string" && n.text.length > 0 && n.text.length <= 8 && (i.text = n.text), n.flip === !0 && (i.flip = !0), typeof n.binding == "string" && (i.binding = n.binding), l(
     (o) => o.registerChrome(
       y(i),
       (s, c) => Z(s, async () => (await r(c), []))
@@ -940,7 +940,10 @@ const g = x({
        lifecycle as editor commands: the callback slot is stashed by the
        host and fired when the toolbar item is clicked or the shortcut
        is pressed. Icons are semantic names from the host icon set, not
-       arbitrary assets; shortcut bindings follow the modifiers+key
+       arbitrary assets; `text` substitutes a short text glyph for the
+       vector icon (mutually exclusive with `icon`), and `flip` mirrors
+       the icon horizontally for contributions whose original asset was
+       CSS-flipped. Shortcut bindings follow the modifiers+key
        grammar and lose to host-reserved bindings. */
     registerToolbarItem(e, t) {
       return V("toolbar", e, t);

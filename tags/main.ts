@@ -13,6 +13,8 @@ import { logseq, ui } from '@logseq/libs'
 
 type SortType = 'name-asc' | 'name-desc' | 'count-asc' | 'count-desc'
 
+type UsageEntry = { text: string; page: string; uuid: string }
+
 const SORT_LABELS: Array<{ value: SortType; label: string }> = [
   { value: 'name-asc', label: 'A→Z' },
   { value: 'name-desc', label: 'Z→A' },
@@ -37,58 +39,35 @@ void logseq.ready(async () => {
   const error = logseq.state('')
   /* expansion state: the original expands a row in place to reveal the
      tag's usage entries — inline block references with their containing
-     page — instead of navigating away */
+     page — instead of navigating away. Usage rows are computed with the
+     tag list itself: block/tags is also the DB graph's type/class
+     membership edge, so counting it directly makes schema rows (Tag,
+     Property, Task, ...) look taggable while their expansion can never
+     produce content blocks. The original plugin instead starts from
+     block/refs and accepts only rows whose text really contains the
+     hashtag; mirroring that pipeline keeps the count and the expansion
+     on exactly the same usage set. */
   const expandedTag = logseq.state('')
-  const usages = logseq.state<Array<{ text: string; page: string; uuid: string }>>([])
-  const usagesFor = logseq.state('')
+  const usagesByTag = logseq.state<Record<string, UsageEntry[]>>({})
 
-  async function loadUsages(tag: string): Promise<void> {
-    try {
-      const rows = (await logseq.DB.q(
-        `[:find ?bt ?pt ?buuid ?tuuid
-          :in $ ?tname
-          :where
-          [?tag :block/title ?tname]
-          [?tag :block/uuid ?tuuid]
-          [?b :block/tags ?tag]
-          [?b :block/title ?bt]
-          [?b :block/page ?p]
-          [?p :block/title ?pt]
-          [?b :block/uuid ?buuid]]`,
-        tag
-      )) as unknown
-      const entries: Array<{ text: string; page: string; uuid: string }> = []
-      if (Array.isArray(rows)) {
-        for (const row of rows) {
-          if (Array.isArray(row) && typeof row[0] === 'string') {
-            /* stored titles reference tags by uuid — render the expanded
-               tag as its readable #name, matching the outliner's display */
-            let text = row[0]
-            if (typeof row[3] === 'string')
-              text = text.split(`#[[${row[3]}]]`).join(`#${tag}`)
-            entries.push({
-              text,
-              page: typeof row[1] === 'string' ? row[1] : '',
-              uuid: typeof row[2] === 'string' ? row[2] : '',
-            })
-          }
-        }
-      }
-      usages.value = entries
-      usagesFor.value = tag
-    } catch {
-      usages.value = []
-      usagesFor.value = tag
-    }
+  function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  }
+
+  function inlineUsage(content: string, tag: string, tagUuid: string): boolean {
+    const escaped = escapeRegExp(tag)
+    if (new RegExp(`#${escaped}|#\\[\\[${escaped}\\]\\]`, 'i').test(content)) return true
+    return tagUuid !== '' && content.toLowerCase().includes(`#[[${tagUuid.toLowerCase()}]]`)
+  }
+
+  function displayUsageText(content: string, tag: string, tagUuid: string): string {
+    let text = content
+    if (tagUuid) text = text.split(`#[[${tagUuid}]]`).join(`#${tag}`)
+    return text
   }
 
   function toggleExpand(tag: string): void {
-    if (expandedTag.value === tag) {
-      expandedTag.value = ''
-    } else {
-      expandedTag.value = tag
-      void loadUsages(tag)
-    }
+    expandedTag.value = expandedTag.value === tag ? '' : tag
   }
 
   async function reloadSettings(): Promise<void> {
@@ -99,25 +78,51 @@ void logseq.ready(async () => {
 
   async function refresh(): Promise<void> {
     try {
-      /* count-distinct: the original's `:with ?b` per-block counting is
-         invalid Datalog (the variable already appears in :find), and a
-         block carries a tag at most once, so distinct counting is the
-         faithful semantics */
+      /* Content blocks keep inline tag references in block/refs. Their
+         stored titles use the canonical #[[tag-uuid]] form, while older or
+         externally imported rows can still contain the literal #name;
+         accept both, exactly as the original plugin's content filter does.
+         Structural class edges do not contain the hashtag in the content
+         and therefore never enter either the count or the expansion. */
       const rows = (await logseq.DB.q(
-        `[:find ?t (count-distinct ?b)
+        `[:find ?content ?t ?tuuid ?buuid ?pt
           :where
-          [?b :block/tags ?tag]
-          [?tag :block/title ?t]]`
+          [?b :block/refs ?tagent]
+          [?b :block/title ?content]
+          [?tagent :block/title ?t]
+          [?tagent :block/uuid ?tuuid]
+          [?b :block/uuid ?buuid]
+          [?b :block/page ?p]
+          [?p :block/title ?pt]]`
       )) as unknown
-      const result: Array<{ name: string; count: number }> = []
+      const grouped: Record<string, UsageEntry[]> = {}
       if (Array.isArray(rows)) {
         for (const row of rows) {
-          if (Array.isArray(row) && typeof row[0] === 'string' && typeof row[1] === 'number') {
-            result.push({ name: row[0], count: row[1] })
+          if (
+            Array.isArray(row) &&
+            typeof row[0] === 'string' &&
+            typeof row[1] === 'string' &&
+            typeof row[2] === 'string' &&
+            typeof row[3] === 'string'
+          ) {
+            const content = row[0]
+            const tag = row[1]
+            const tagUuid = row[2]
+            if (!inlineUsage(content, tag, tagUuid)) continue
+            const entry = {
+              text: displayUsageText(content, tag, tagUuid),
+              page: typeof row[4] === 'string' ? row[4] : '',
+              uuid: row[3],
+            }
+            ;(grouped[tag] ??= []).push(entry)
           }
         }
       }
-      tags.value = result
+      usagesByTag.value = grouped
+      tags.value = Object.entries(grouped).map(([name, entries]) => ({
+        name,
+        count: entries.length,
+      }))
       error.value = ''
     } catch {
       error.value = 'query failed'
@@ -201,8 +206,9 @@ void logseq.ready(async () => {
                   }),
                 ]
                 if (expandedTag.value === tag.name) {
-                  if (usagesFor.value === tag.name && usages.value.length > 0) {
-                    for (const entry of usages.value.slice(0, 100)) {
+                  const entries = usagesByTag.value[tag.name] ?? []
+                  if (entries.length > 0) {
+                    for (const entry of entries.slice(0, 100)) {
                       const snippet = entry.text.length > 120 ? entry.text.slice(0, 120) + '\u2026' : entry.text
                       rows.push(
                         ui.button({
@@ -227,10 +233,8 @@ void logseq.ready(async () => {
                         })
                       )
                     }
-                  } else if (usagesFor.value === tag.name) {
-                    rows.push(ui.text({ content: 'No usage entries', size: 12, color: '#868e96' }))
                   } else {
-                    rows.push(ui.text({ content: 'Loading\u2026', size: 12, color: '#868e96' }))
+                    rows.push(ui.text({ content: 'No usage entries', size: 12, color: '#868e96' }))
                   }
                 }
                 return ui.column({ gap: 2 }, rows as never[])
