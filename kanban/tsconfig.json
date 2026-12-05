@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2020", "DOM"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@logseq/libs": ["../../../../../tmp/logseq-lp-work/libs/src/LSPlugin.quickjs.ts"]
+    }
+  },
+  "include": ["main.ts", "src/**/*.ts", "../../../../../tmp/logseq-lp-work/libs/src/LSPlugin.quickjs.ts"]
+}

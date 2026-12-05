@@ -1,0 +1,15 @@
+{
+  "id": "kanban",
+  "name": "Kanban",
+  "version": "3.8.1",
+  "main": "main.mjs",
+  "capabilities": [
+    "editor-command",
+    "editor-read",
+    "graph-read",
+    "db-query",
+    "graph-write"
+  ],
+  "renderers": [":kanban_", ":kanbandnd_"],
+  "description": "Portable parity port of benjypng/logseq-kanban-plugin v3.8.1: standard, query, task, query-task and drag-and-drop Kanban boards."
+}

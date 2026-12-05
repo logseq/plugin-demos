@@ -1,0 +1,9 @@
+{
+  "name": "logseq-portable-kanban-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}
