@@ -164,7 +164,34 @@ type HtmlFetchResult =
    therefore fire-and-forget: start the stream, retire the invocation, and
    let the completion callback continue the work inside the network event
    invocation that delivers it. */
+/* A journalful of renderer cards can legitimately activate together after
+   restart. Concurrent htmlparser2 instances are large enough to exhaust the
+   QuickJS runtime's fixed memory budget on real pages (GitHub reproducibly
+   dies before </head>), so serialize metadata streams plugin-side. Early
+   cancellation keeps each fetch short; correctness matters more here than
+   parallel metadata discovery. */
+const maxMetadataStreams = 1
+let activeMetadataStreams = 0
+const metadataStreamQueue: Array<() => void> = []
+
 function fetchHtmlMetadata(url: string, done: (result: HtmlFetchResult) => Promise<void> | void): void {
+  const startFetch = () => {
+    activeMetadataStreams += 1
+    fetchHtmlMetadataNow(url, (result) => {
+      activeMetadataStreams -= 1
+      const next = metadataStreamQueue.shift()
+      if (next) next()
+      return done(result)
+    })
+  }
+  if (activeMetadataStreams >= maxMetadataStreams) {
+    metadataStreamQueue.push(startFetch)
+    return
+  }
+  startFetch()
+}
+
+function fetchHtmlMetadataNow(url: string, done: (result: HtmlFetchResult) => Promise<void> | void): void {
   const streaming = createHtmlMetadataParser(url)
   let status = 0
   let headers: Record<string, string> = {}
