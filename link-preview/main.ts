@@ -370,6 +370,15 @@ async function renderMacro(payload: Record<string, unknown>): Promise<void> {
     await logseq.UI.setTree(slot, ui.text({ content: staticWarning, size: 12 }) as never)
     return
   }
+  const cached = metadataCache.get(url)
+  if (cached) {
+    /* Exiting edit mode refreshes and remounts the outliner row while the
+       first fetch is still in flight. Replaying the loading tree on every
+       remount would erase an already materialized card; cached metadata is
+       the stable representation for this macro occurrence. */
+    await logseq.UI.setTree(slot, cardTree(cached, true) as never)
+    return
+  }
   await logseq.UI.setTree(slot, loadingTree(url, 400) as never)
   /* Fire-and-forget for the same serialized-runtime reason as hover: the
      final tree is pushed from the stream completion's own invocation. */
