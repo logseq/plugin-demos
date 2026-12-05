@@ -10,4 +10,5 @@ Documented v1 simplifications and unavoidable portable-platform deltas:
 - Static cards use persistent Logseq hiccup markup rather than upstream executable raw HTML with inline event handlers. Executable HTML is outside the portable plugin security model.
 - QuickJS has no timer primitive. The host link-hover input event is therefore the debounced 200 ms hover-intent edge; composition and visibility state remain plugin-side.
 - There is no portable toast API yet. Invalid slash-command input logs the exact upstream warning rather than displaying a toast.
-- Fetch response size is bounded by the portable network bridge (24 KiB). Metadata is normally in the document head, but very late metadata can be missed.
+- Metadata uses the progressive `Network.fetchStream` path (1 MiB stream budget, 8 KiB event chunks) rather than the bounded one-shot bridge response (24 KiB). Extraction is truncation-tolerant and stops consuming input once the document head closes, so real-world pages with late OpenGraph tags (for example github.com) still parse.
+- Conversion uses the configured editor `replaceBlock` transaction rather than an imperative write to the active editing block; the slash trigger is host-reserved menu input: editing reads see it removed, while validation and replacement remain one coherent editor transaction.

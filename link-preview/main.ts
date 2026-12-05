@@ -87,12 +87,20 @@ function firstDefined(...values: Array<string | undefined>): string {
 
 /* Exact precedence used by link-preview-js for the fields cards consume:
    OpenGraph before Twitter before plain HTML metadata. Multiple og:image /
-   twitter:image values preserve document order; only the first is displayed. */
-function parseHtmlMetadata(html: string, url: string): Pick<Metadata, 'title' | 'description' | 'images' | 'favicons'> {
+   twitter:image values preserve document order; only the first is displayed.
+   The parser is incremental: network chunks can be written one at a time and
+   a truncated or head-only prefix still yields the metadata seen so far. */
+function createHtmlMetadataParser(url: string): {
+  parser: Parser
+  complete: () => boolean
+  result: () => Pick<Metadata, 'title' | 'description' | 'images' | 'favicons'>
+} {
   const meta = new Map<string, string[]>()
   const icons: string[] = []
   let inTitle = false
   let titleText = ''
+  let headClosed = false
+  let bodyStarted = false
   const put = (key: string, content: string | undefined) => {
     if (!content) return
     const existing = meta.get(key) ?? []
@@ -103,6 +111,7 @@ function parseHtmlMetadata(html: string, url: string): Pick<Metadata, 'title' | 
     onopentag(name, attrs) {
       const tag = name.toLowerCase()
       if (tag === 'title') inTitle = true
+      else if (tag === 'body') bodyStarted = true
       if (tag === 'meta') {
         const key = String(attrs.property ?? attrs.name ?? '').toLowerCase()
         if (key) put(key, attrs.content)
@@ -118,21 +127,62 @@ function parseHtmlMetadata(html: string, url: string): Pick<Metadata, 'title' | 
       if (inTitle) titleText += text
     },
     onclosetag(name) {
-      if (name.toLowerCase() === 'title') inTitle = false
+      const tag = name.toLowerCase()
+      if (tag === 'title') inTitle = false
+      else if (tag === 'head') headClosed = true
     },
   }, { decodeEntities: true })
-  parser.write(html)
-  parser.end()
-  const first = (key: string) => meta.get(key)?.[0]
-  const imageValues = [...(meta.get('og:image') ?? []), ...(meta.get('og:image:url') ?? []), ...(meta.get('og:image:secure_url') ?? []), ...(meta.get('twitter:image') ?? []), ...(meta.get('twitter:image:src') ?? [])]
-  const images = imageValues.map((value) => absoluteUrl(value, url)).filter((value): value is string => !!value)
-  const favicons = icons.length ? icons : [absoluteUrl('/favicon.ico', url) || '']
-  return {
-    title: firstDefined(first('og:title'), first('twitter:title'), titleText),
-    description: firstDefined(first('og:description'), first('twitter:description'), first('description')),
-    images,
-    favicons,
+  const result = () => {
+    const first = (key: string) => meta.get(key)?.[0]
+    const imageValues = [...(meta.get('og:image') ?? []), ...(meta.get('og:image:url') ?? []), ...(meta.get('og:image:secure_url') ?? []), ...(meta.get('twitter:image') ?? []), ...(meta.get('twitter:image:src') ?? [])]
+    const images = imageValues.map((value) => absoluteUrl(value, url)).filter((value): value is string => !!value)
+    const favicons = icons.length ? icons : [absoluteUrl('/favicon.ico', url) || '']
+    return {
+      title: firstDefined(first('og:title'), first('twitter:title'), titleText),
+      description: firstDefined(first('og:description'), first('twitter:description'), first('description')),
+      images,
+      favicons,
+    }
   }
+  return { parser, complete: () => headClosed || bodyStarted, result }
+}
+
+
+type HtmlFetchResult =
+  | { ok: true; status: number; headers: Record<string, string>; metadata: Pick<Metadata, 'title' | 'description' | 'images' | 'favicons'> }
+  | { ok: false }
+
+/* fetchStream's 1 MiB progressive budget is the real metadata budget. It
+   avoids the non-streaming bridge response cap (24 KiB), while the parser
+   consumes each small event chunk without requiring a complete document. */
+async function fetchHtmlMetadata(url: string): Promise<HtmlFetchResult> {
+  const streaming = createHtmlMetadataParser(url)
+  let status = 0
+  let headers: Record<string, string> = {}
+  return await new Promise<HtmlFetchResult>((resolve) => {
+    let settled = false
+    const finish = (ok: boolean) => {
+      if (settled) return
+      settled = true
+      try { streaming.parser.end() } catch { /* a partial prefix is still useful */ }
+      resolve(ok
+        ? { ok: true, status, headers, metadata: streaming.result() }
+        : { ok: false })
+    }
+    void logseq.Network.fetchStream({ url, method: 'GET' }, {
+      onResponse(response) {
+        status = response.status
+        headers = headersOf(response)
+      },
+      onChunk(chunk) {
+        if (!streaming.complete() && !settled) {
+          try { streaming.parser.write(chunk) } catch { finish(false) }
+        }
+      },
+      onDone() { finish(true) },
+      onError() { finish(false) },
+    }).catch(() => finish(false))
+  })
 }
 
 function headersOf(response: { headers?: Record<string, unknown> }): Record<string, string> {
@@ -156,8 +206,9 @@ async function fetchMetadata(url: string, anchorText?: string, fresh = false): P
   }
   const promise = (async (): Promise<Metadata> => {
     try {
-      const response = await logseq.Network.fetch({ url, method: 'GET' })
-      const headers = headersOf(response)
+      const response = await fetchHtmlMetadata(url)
+      if (!response.ok) throw new Error('metadata fetch failed')
+      const headers = response.headers
       const contentType = String(headers['content-type'] ?? 'text/html').split(';')[0].trim().toLowerCase() || 'text/html'
       if (response.status < 200 || response.status >= 400) throw new Error(`HTTP ${response.status}`)
       if (mediaKind(contentType)) {
@@ -176,7 +227,7 @@ async function fetchMetadata(url: string, anchorText?: string, fresh = false): P
       if (!contentType.startsWith('text/html') && !contentType.startsWith('application/xhtml')) {
         return { url, title: label || url, description: failedMetadata, contentType, images: [], favicons: [absoluteUrl('/favicon.ico', url) || ''], error: true }
       }
-      const parsed = parseHtmlMetadata(response.body, url)
+      const parsed = response.metadata
       return {
         url,
         title: parsed.title || label || url,
@@ -361,8 +412,10 @@ void logseq.ready(async () => {
         console.warn(conversionWarning)
         return []
       }
-      await logseq.Editor.updateBlock(String((block as { uuid?: unknown }).uuid), `{{renderer :linkpreview,${url}}}`, {})
-      return []
+      return [
+        { kind: 'replaceBlock', text: `{{renderer :linkpreview,${url}}}` },
+        { kind: 'exitEditing' },
+      ]
     }
   )
 
@@ -370,11 +423,17 @@ void logseq.ready(async () => {
     { key: 'insert-static-link-card', label: staticLabel },
     async () => {
       const block = await logseq.Editor.getCurrentBlock()
+      const editing = await logseq.Editor.getEditingBlockContent()
       promptSourceBlock = block && typeof block === 'object' && 'uuid' in block ? String((block as { uuid?: unknown }).uuid) : ''
       promptValue.value = ''
       await logseq.UI.setPopupAnchor('prompt', null)
       await logseq.UI.setPopupVisible('prompt', true)
-      return [{ kind: 'exitEditing' }]
+      return [
+        /* Preserve the logical block content while consuming the physical
+           slash trigger in the same validated editor transaction. */
+        { kind: 'replaceBlock', text: editing ?? '' },
+        { kind: 'exitEditing' },
+      ]
     }
   )
 })
