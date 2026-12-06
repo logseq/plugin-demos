@@ -90,7 +90,11 @@ export function richTextNode(runs: InlineRun[]): UiTree {
 }
 
 function cardBody(runs: InlineRun[]): UiTree {
-  return richTextNode(runs)
+  /* Inline macro slots host plugin trees in a static native surface. Keep card
+     content in the primitive text path so query results are guaranteed to
+     materialize there; image runs contribute their alt text, matching the
+     readable plain-text content of the upstream card. */
+  return text(runs.map((run) => run.kind === 'image' ? run.alt : run.text).join(''))
 }
 
 /* Exact v3.8.1 logical-pixel metrics. The board is now composed exclusively
