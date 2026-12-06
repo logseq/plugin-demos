@@ -221,13 +221,17 @@ void logseq.ready(async () => {
             variant: 'ghost',
             onPress: () => openJournal(currentDay),
             children: [
-              ui.column({ cross: 'center', gap: 0 }, [
-                /* v-calendar's today highlight is orange-family, not the
-                   host primary blue: the number carries the accent color
-                   and weight inside the quiet cell */
+              ui.column({ cross: 'center', gap: 0, width: 28, height: 28 }, [
+                /* v-calendar day content is a 28×28px, line-height 28,
+                   fully rounded hit target. The declarative vocabulary has
+                   no min-height, so the inner content supplies the exact
+                   28px metrics and the button contributes the surrounding
+                   cell slack. */
                 isToday
-                  ? ui.text({ content: String(day), size: 13, color: DOT_COLOR, weight: 700, align: 'center' })
-                  : ui.text({ content: String(day), size: 13, align: 'center' }),
+                  ? ui.row({ width: 28, height: 28, cornerRadius: 14, background: DOT_COLOR }, [
+                      ui.text({ content: String(day), size: 14, lineHeight: 28, color: '#ffffff', weight: 500, align: 'center' }),
+                    ])
+                  : ui.text({ content: String(day), size: 14, lineHeight: 28, weight: 500, align: 'center' }),
                 hasJournal
                   ? ui.text({ content: '\u2022', size: 12, color: DOT_COLOR, align: 'center' })
                   : ui.text({ content: '', size: 12 }),
@@ -238,8 +242,16 @@ void logseq.ready(async () => {
       }
     }
 
-    return ui.column({ gap: 4, padding: 4 }, [
-      ui.row({ cross: 'center', gap: 4 }, [
+    /* v-calendar geometry: pane min-width 250px and weeks min-width
+       232px are approximated by a fixed 250px pane (the vocabulary has
+       width but no min-width); six-pixel outer padding matches the
+       original weeks padding. The host-owned toolbar popup remains free
+       to choose its own chrome around this content. */
+    return ui.column({ gap: 4, padding: 6, width: 250 }, [
+      /* v-calendar's header is height 30 with margin-top 10. There is no
+         margin property, so the spacer contributes the top separation. */
+      ui.spacer(10),
+      ui.row({ cross: 'center', gap: 4, height: 30 }, [
         ui.button({
           label: 'previous month',
           icon: 'chevron-left',

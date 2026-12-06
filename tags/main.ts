@@ -13,7 +13,15 @@ import { logseq, ui } from '@logseq/libs'
 
 type SortType = 'name-asc' | 'name-desc' | 'count-asc' | 'count-desc'
 
-type UsageEntry = { text: string; page: string; uuid: string; kind: 'block' | 'page' }
+type UsageEntry = {
+  text: string
+  page: string
+  uuid: string
+  kind: 'block' | 'page'
+  parentUuid: string
+  pageUuid: string
+  parentPath: string[]
+}
 
 const SORT_LABELS: Array<{ value: SortType; label: string }> = [
   { value: 'name-asc', label: 'A→Z' },
@@ -85,6 +93,23 @@ void logseq.ready(async () => {
     return text
   }
 
+  /* The original renders matching hashtags through a yellow <mark>. The
+     portable rich-text run carries the same semantic distinction as a
+     background-colored inline run rather than as markup injected into text. */
+  function highlightedUsageRuns(text: string, tag: string): unknown[] {
+    const escaped = escapeRegExp(tag)
+    const pattern = new RegExp(`#${escaped}|#\\[\\[${escaped}\\]\\]`, 'gi')
+    const runs: unknown[] = []
+    let offset = 0
+    for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
+      if (match.index > offset) runs.push({ kind: 'text', text: text.slice(offset, match.index) })
+      runs.push({ kind: 'text', text: match[0], background: '#fff8c5' })
+      offset = match.index + match[0].length
+    }
+    if (offset < text.length || runs.length === 0) runs.push({ kind: 'text', text: text.slice(offset) })
+    return runs
+  }
+
   function toggleExpand(tag: string): void {
     if (expandedTag.value === tag) {
       expandedTag.value = ''
@@ -120,7 +145,7 @@ void logseq.ready(async () => {
          still contain the literal #name; accept both, exactly as the
          original's content filter does. */
       const inlineRows = (await logseq.DB.q(
-        `[:find ?content ?tuuid ?buuid ?pt
+        `[:find ?content ?tuuid ?buuid ?pt ?parentuuid ?puuid ?parenttitle
           :in $ ?tagname
           :where
           [?tagent :block/title ?tagname]
@@ -129,7 +154,11 @@ void logseq.ready(async () => {
           [?tagent :block/uuid ?tuuid]
           [?b :block/uuid ?buuid]
           [?b :block/page ?p]
-          [?p :block/title ?pt]]`,
+          [?p :block/title ?pt]
+          [?b :block/parent ?parent]
+          [?parent :block/uuid ?parentuuid]
+          [?parent :block/title ?parenttitle]
+          [?p :block/uuid ?puuid]]`,
         tag
       )) as unknown
       if (Array.isArray(inlineRows)) {
@@ -148,6 +177,9 @@ void logseq.ready(async () => {
               page: typeof row[3] === 'string' ? row[3] : '',
               uuid: row[2],
               kind: 'block',
+              parentUuid: typeof row[4] === 'string' ? row[4] : '',
+              pageUuid: typeof row[5] === 'string' ? row[5] : '',
+              parentPath: typeof row[6] === 'string' && typeof row[4] === 'string' && row[4] !== row[5] ? [row[6]] : [],
             })
           }
         }
@@ -169,7 +201,7 @@ void logseq.ready(async () => {
       if (Array.isArray(memberRows)) {
         for (const row of memberRows) {
           if (Array.isArray(row) && typeof row[0] === 'string' && typeof row[1] === 'string') {
-            push({ text: row[0], page: '', uuid: row[1], kind: 'page' })
+            push({ text: row[0], page: '', uuid: row[1], kind: 'page', parentUuid: '', pageUuid: '', parentPath: [] })
           }
         }
       }
@@ -339,34 +371,53 @@ void logseq.ready(async () => {
                     const page = usagePages.value[tag.name] ?? 0
                     const pageStart = page * 20
                     const pageEnd = Math.min(entries.length, pageStart + 20)
+                    const entryNodes: unknown[] = []
                     for (const entry of entries.slice(pageStart, pageEnd)) {
                       const snippet = entry.text.length > 120 ? entry.text.slice(0, 120) + '\u2026' : entry.text
-                      rows.push(
+                      const contextText = entry.kind === 'block'
+                        ? [entry.page, ...entry.parentPath].filter(Boolean).join(' ➤ ')
+                        : ''
+                      entryNodes.push(
                         ui.button({
                           label: entry.text.slice(0, 60),
                           variant: 'ghost',
                           onPress: () => {
-                            if (entry.uuid) void logseq.App.navigate({ kind: 'block', uuid: entry.uuid })
+                            if (entry.kind === 'page') void logseq.App.navigate({ kind: 'page', title: entry.text })
+                            else if (entry.uuid) void logseq.App.navigate({ kind: 'block', uuid: entry.uuid })
                           },
                           children: [
-                            ui.row({ cross: 'center', gap: 6 }, [
+                            /* Original usage entries are padded rounded rows
+                               (padding 8, radius 6) separated by 12px. */
+                            ui.row({ cross: 'center', gap: 6, padding: 8, cornerRadius: 6 }, [
                               /* usage badge: the original's orange 'B'
                                  chip for block usages, blue 'P' for page
                                  usages */
                               entry.kind === 'page'
-                                ? ui.text({ content: 'P', size: 12, weight: 700, color: '#1971c2' })
-                                : ui.text({ content: 'B', size: 12, weight: 700, color: '#d9480f' }),
-                              ui.column({ gap: 0 }, [
-                                ui.text({ content: snippet, size: 12 }),
-                                entry.page
-                                  ? ui.text({ content: entry.page, size: 12, color: '#868e96' })
-                                  : ui.text({ content: '', size: 12 }),
-                              ]),
+                                ? ui.row({ padding: 4, cornerRadius: 4, background: '#e7f1fb' }, [
+                                    ui.text({ content: 'P', size: 12, weight: 700, color: '#1971c2' }),
+                                  ])
+                                : ui.row({ padding: 4, cornerRadius: 4, background: '#fff0e4' }, [
+                                    ui.text({ content: 'B', size: 12, weight: 700, color: '#d9480f' }),
+                                  ]),
+                              ui.richText({
+                                runs: [
+                                  ...(contextText ? [{ kind: 'text', text: contextText + ' — ' }] : []),
+                                  ...(highlightedUsageRuns(snippet, tag.name) as never[]),
+                                ],
+                              }),
                             ]),
                           ],
                         })
                       )
                     }
+                    entryNodes.forEach((node, index) => {
+                      /* The surrounding tag-list column already contributes gap6 on both
+                         sides of this spacer, yielding the original entries' visual gap12
+                         without another nested column (which would exceed the portable
+                         serializer depth budget for long usage lists). */
+                      if (index > 0) rows.push(ui.spacer(6))
+                      rows.push(node)
+                    })
                     if (entries.length > 20) {
                       const pageControls: unknown[] = []
                       if (page > 0) {

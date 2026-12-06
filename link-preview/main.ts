@@ -215,6 +215,11 @@ function fetchHtmlMetadataNow(url: string, done: (result: HtmlFetchResult) => Pr
     onResponse(response) {
       status = response.status
       headers = headersOf(response)
+      /* Binary audio/video bytes are not HTML input. Once the response
+         headers establish a direct media type, stop feeding the progressive
+         parser; the terminal metadata builder uses those headers to choose
+         the original plugin's embedded-media path. */
+      if (mediaKind(String(headers['content-type'] ?? '').split(';')[0].trim().toLowerCase())) return finish(true)
     },
     onChunk(chunk) {
       if (!streaming.complete() && !settled) {
@@ -263,9 +268,12 @@ function buildMetadata(url: string, label: string, response: HtmlFetchResult): M
     return {
       url,
       title: label || url,
-      /* v1 portable simplification: direct media renders as a card and
-         clicks through instead of embedding audio/video playback. */
-      description: kind === 'image' ? '' : `Open ${kind} media`,
+      /* Direct audio/video mirror the original: the media element itself
+         occupies the description region, so there is no separate textual
+         description or click-through placeholder. OpenGraph audio/video
+         metadata is not embedded upstream either: link-preview-js exposes
+         those fields, but the original card never consumes them. */
+      description: '',
       contentType,
       images: kind === 'image' ? [url] : [],
       favicons: [absoluteUrl('/favicon.ico', url) || ''],
@@ -342,7 +350,19 @@ function cardTree(data: Metadata, inline = false, onHover?: (args: unknown) => u
   const favicon = data.favicons[0]
   const textChildren: unknown[] = []
   if (title) textChildren.push(ui.text({ content: ellipsize(title, 120), size: 16, weight: 500, lineHeight: 26 }))
-  if (data.description) textChildren.push(ui.scroll(ui.text({ content: ellipsize(data.description, 1200), size: 12, lineHeight: 20 })))
+  const embeddedKind = mediaKind(data.contentType)
+  if (embeddedKind === 'audio' || embeddedKind === 'video') {
+    /* Fit inside the exact outer dimensions produced by getCardSize while
+       preserving a 16:9-ish video surface and the original's compact audio
+       transport. Host controls live inside this media element. */
+    textChildren.push(ui.media({
+      kind: embeddedKind,
+      url: data.url,
+      width: width - 24,
+      height: embeddedKind === 'audio' ? 40 : Math.max(120, height - 104),
+    }))
+  }
+  else if (data.description) textChildren.push(ui.scroll(ui.text({ content: ellipsize(data.description, 1200), size: 12, lineHeight: 20 })))
   else textChildren.push(ui.spacer(6))
   const footerChildren: unknown[] = []
   if (favicon) footerChildren.push(ui.image({ url: favicon, alt: '', width: 16, height: 16 }))
