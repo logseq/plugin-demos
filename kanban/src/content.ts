@@ -181,11 +181,21 @@ export async function formatCardContent(content: string): Promise<InlineRun[]> {
   const tokens = tokenize(stripped)
   const referenceTexts = new Map<string, string | null>()
   const referenceUuids = tokens.filter((token) => token.kind === 'block-ref').map((token) => token.groups[0]!)
-  await Promise.all(
-    [...new Set(referenceUuids)].map(async (uuid) => {
+  const pageUuidTokens = tokens.filter((token) => token.kind === 'page' && new RegExp(`^${UUID_RE}$`).test(token.groups[0] ?? ''))
+  await Promise.all([
+    ...[...new Set(referenceUuids)].map(async (uuid) => {
       referenceTexts.set(uuid, await resolveBlockReference(uuid))
-    })
-  )
+    }),
+    ...[...new Set(pageUuidTokens.map((token) => token.groups[0]!))].map(async (uuid) => {
+      try {
+        const block = await readBlock(uuid)
+        const title = String((block as { title?: unknown } | null)?.title ?? (block as { content?: unknown } | null)?.content ?? '')
+        referenceTexts.set(`page:${uuid}`, title || null)
+      } catch {
+        referenceTexts.set(`page:${uuid}`, null)
+      }
+    }),
+  ])
 
   const runs: InlineRun[] = []
   let cursor = 0
@@ -201,7 +211,9 @@ export async function formatCardContent(content: string): Promise<InlineRun[]> {
     } else if (token.kind === 'italic') {
       runs.push(...plain(token.groups[1] ?? '', false, true))
     } else if (token.kind === 'page') {
-      const name = token.groups[0] ?? ''
+      const rawName = token.groups[0] ?? ''
+      const resolved = referenceTexts.get(`page:${rawName}`)
+      const name = resolved ?? rawName
       runs.push({ kind: 'link', text: name, target: { kind: 'page', name } })
     } else if (token.kind === 'tag') {
       const name = token.groups[0] ?? token.groups[1] ?? ''

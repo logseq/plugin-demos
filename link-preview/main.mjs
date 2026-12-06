@@ -1216,7 +1216,7 @@ function ku(u) {
 }
 async function z(u, e, t, i) {
   if (e > 64 && n("Resource_limit"), u !== null && typeof u == "object" && Au.has(u))
-    return z(u.value, e, t, i);
+    return await z(u.value, e, t, i);
   if (typeof u == "function")
     return { slot: await Ae(t.join("/"), u, i) };
   if (u === null || typeof u == "boolean") return u;

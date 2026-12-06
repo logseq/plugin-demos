@@ -233,7 +233,7 @@ function K(e) {
 }
 async function j(e, t, r, n) {
   if (t > 64 && i("Resource_limit"), e !== null && typeof e == "object" && G.has(e))
-    return j(e.value, t, r, n);
+    return await j(e.value, t, r, n);
   if (typeof e == "function")
     return { slot: await ke(r.join("/"), e, n) };
   if (e === null || typeof e == "boolean") return e;

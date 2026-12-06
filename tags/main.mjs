@@ -233,7 +233,7 @@ function oe(e) {
 }
 async function D(e, t, r, n) {
   if (t > 64 && i("Resource_limit"), e !== null && typeof e == "object" && se.has(e))
-    return D(e.value, t, r, n);
+    return await D(e.value, t, r, n);
   if (typeof e == "function")
     return { slot: await Ue(r.join("/"), e, n) };
   if (e === null || typeof e == "boolean") return e;

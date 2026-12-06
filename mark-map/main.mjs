@@ -233,7 +233,7 @@ function mt(e) {
 }
 async function ke(e, t, n, i) {
   if (t > 64 && c("Resource_limit"), e !== null && typeof e == "object" && vt.has(e))
-    return ke(e.value, t, n, i);
+    return await ke(e.value, t, n, i);
   if (typeof e == "function")
     return { slot: await ni(n.join("/"), e, i) };
   if (e === null || typeof e == "boolean") return e;

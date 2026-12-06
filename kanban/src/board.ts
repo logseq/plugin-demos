@@ -41,18 +41,20 @@ const LEGACY_MARKERS = new Set(['TODO', 'NOW', 'WAIT', 'DOING', 'LATER', 'WAITIN
    rows may carry typed status refs in a few projected shapes. Recognized
    identifiers collapse to the documented legacy aliases, while custom labels
    remain visible as their own query-task lane instead of disappearing. */
-export function effectiveMarker(row: Record<string, unknown> | BlockEntity | SimpleQueryRow): string | undefined {
-  const record = row as Record<string, unknown>
-  let value = scalar(record.marker) ?? scalar(record.status)
-  if (!value && record.properties && typeof record.properties === 'object') {
-    for (const [key, entry] of Object.entries(record.properties as Record<string, unknown>)) {
+function findNamespaced(record: Record<string, unknown>, name: 'status' | 'priority'): unknown {
+  for (const source of [record, record.properties]) {
+    if (!source || typeof source !== 'object') continue
+    for (const [key, entry] of Object.entries(source as Record<string, unknown>)) {
       const lowered = key.toLowerCase()
-      if (lowered === 'status' || lowered.endsWith('/status') || lowered.endsWith('.status')) {
-        value = scalar(entry)
-        if (value) break
-      }
+      if (lowered === name || lowered.endsWith(`/${name}`) || lowered.endsWith(`.${name}`)) return entry
     }
   }
+  return undefined
+}
+
+export function effectiveMarker(row: Record<string, unknown> | BlockEntity | SimpleQueryRow): string | undefined {
+  const record = row as Record<string, unknown>
+  let value = scalar(record.marker) ?? scalar(record.status) ?? scalar(findNamespaced(record, 'status'))
   if (!value) return undefined
   let text = value.trim()
   if (text.startsWith(':')) text = text.slice(1)
@@ -65,13 +67,7 @@ export function effectiveMarker(row: Record<string, unknown> | BlockEntity | Sim
 function priorityOf(row: Record<string, unknown> | SimpleQueryRow): unknown {
   const record = row as Record<string, unknown>
   if ('priority' in record) return record.priority
-  if (record.properties && typeof record.properties === 'object') {
-    for (const [key, entry] of Object.entries(record.properties as Record<string, unknown>)) {
-      const lowered = key.toLowerCase()
-      if (lowered === 'priority' || lowered.endsWith('/priority') || lowered.endsWith('.priority')) return entry
-    }
-  }
-  return undefined
+  return findNamespaced(record, 'priority')
 }
 
 function numericPriority(value: unknown): number {

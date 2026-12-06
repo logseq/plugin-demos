@@ -233,7 +233,7 @@ function ce(e) {
 }
 async function z(e, t, r, n) {
   if (t > 64 && o("Resource_limit"), e !== null && typeof e == "object" && ue.has(e))
-    return z(e.value, t, r, n);
+    return await z(e.value, t, r, n);
   if (typeof e == "function")
     return { slot: await Ye(r.join("/"), e, n) };
   if (e === null || typeof e == "boolean") return e;
