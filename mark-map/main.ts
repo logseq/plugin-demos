@@ -293,8 +293,11 @@ interface SizedNode {
    estimates with real laid-out sizes when that capability lands — the
    layout pipeline already treats sizes as data so nothing else changes */
 function measure(title: string, imageUrl: string | null, mathTex: string | null): { width: number; height: number } {
-  const width = Math.min(320, Math.max(40, title.length * 8 + 18, imageUrl ? 116 : 0, mathTex ? 90 : 0))
-  return { width, height: 32 + (imageUrl ? 108 : 0) + (mathTex ? 34 : 0) }
+  /* estimate the content box, not the host button chrome: markmap measures
+     the inner HTML node and then adds its own horizontal padding */
+  const textWidth = Array.from(title).reduce((sum, char) => sum + (char === ' ' ? 4 : 8), 0)
+  const width = Math.min(320, Math.max(1, textWidth, imageUrl ? 100 : 0, mathTex ? 90 : 0))
+  return { width, height: 20 + (imageUrl ? 108 : 0) + (mathTex ? 34 : 0) }
 }
 
 /* measurement feedback: real sizes keyed by the positioned child's key
@@ -325,22 +328,33 @@ function sizeTree(node: MapNode, depth: number, branch: number, sizes: Measureme
   }
 }
 
-const VERTICAL_SPACING = 12
-const HORIZONTAL_SPACING = 60
+/* exact markmap-view defaults: paddingX 8, spacingHorizontal 80,
+   spacingVertical 5, and lineWidth 1 + 3 / 2^depth where markmap's
+   state.depth starts at 1 for the root (SizedNode.depth starts at 0). */
+const PADDING_X = 8
+const VERTICAL_SPACING = 5
+const HORIZONTAL_SPACING = 80
+const NATIVE_BUTTON_PADDING_X = 16
+const NATIVE_BUTTON_PADDING_Y = 8
+
+const lineWidth = (depth: number): number => 1 + 3 / Math.pow(2, depth + 1)
 
 interface PlacedNode {
   node: SizedNode
-  cx: number /* horizontal pixel position of the node's left edge */
-  cy: number /* vertical pixel position of the node's vertical center */
+  cx: number /* horizontal pixel position of the padded markmap rect's left edge */
+  cy: number /* vertical pixel position of the content rect's vertical center */
+  rectWidth: number /* content width plus markmap horizontal padding, without depth spacing */
 }
 
 function layout(rootData: SizedNode): { nodes: PlacedNode[]; width: number; height: number } {
   const layout = flextree<SizedNode>({
-    /* main-axis size carries the depth spacing so children sit one
-       HORIZONTAL_SPACING past the parent's right edge — otherwise the
-       connector endpoints coincide and linkHorizontal degenerates */
-    nodeSize: (node) => [node.data.height + VERTICAL_SPACING, node.data.width + HORIZONTAL_SPACING],
-    spacing: (a, b) => (a.parent === b.parent ? 0 : HORIZONTAL_SPACING / 2),
+    /* markmap-view: [height, width + paddingX * 2 + spacingHorizontal]. */
+    nodeSize: (node) => [
+      node.data.height,
+      node.data.width + (node.data.width ? PADDING_X * 2 : 0) + HORIZONTAL_SPACING,
+    ],
+    spacing: (a, b) =>
+      (a.parent === b.parent ? VERTICAL_SPACING : VERTICAL_SPACING * 2) + lineWidth(a.data.depth),
   })
   const root = layout.hierarchy(rootData)
   layout(root)
@@ -349,14 +363,17 @@ function layout(rootData: SizedNode): { nodes: PlacedNode[]; width: number; heig
   let maxX = -Infinity
   let maxY = -Infinity
   root.each((descendant) => {
-    /* flextree in horizontal orientation: x is the cross (vertical) axis,
-       y the main (horizontal/depth) axis; both are node-center relative */
+    /* markmap-view rect projection: y is the horizontal left edge; x is
+       the center of the cross axis, so subtract xSize / 2 for the top. */
+    const rectWidth = descendant.ySize - HORIZONTAL_SPACING
+    const rectHeight = descendant.xSize
     const cx = descendant.y
-    const cy = descendant.x
-    nodes.push({ node: descendant.data, cx, cy })
-    minX = Math.min(minX, cy - (descendant.data.height + VERTICAL_SPACING) / 2)
-    maxX = Math.max(maxX, cy + (descendant.data.height + VERTICAL_SPACING) / 2)
-    maxY = Math.max(maxY, cx + descendant.data.width)
+    const rectY = descendant.x - rectHeight / 2
+    const cy = rectY + rectHeight / 2
+    nodes.push({ node: descendant.data, cx, cy, rectWidth })
+    minX = Math.min(minX, rectY)
+    maxX = Math.max(maxX, rectY + rectHeight)
+    maxY = Math.max(maxY, cx + rectWidth)
   })
   return { nodes, width: maxY, height: maxX - minX }
 }
@@ -1270,52 +1287,66 @@ void logseq.ready(async () => {
     const children = []
     for (const placed of nodes) {
       const color = BRANCH_COLORS[placed.node.branch % BRANCH_COLORS.length]
-      const x = placed.cx + xOffset
-      const y = placed.cy + yOffset
+      const rectX = placed.cx + xOffset
+      const rectY = placed.cy + yOffset - placed.node.height / 2
+      const rectWidth = placed.rectWidth
+      const nodeLineWidth = lineWidth(placed.node.depth)
+      const underlineY = rectY + placed.node.height + nodeLineWidth / 2
 
-      /* connector from each parent's right edge to this node's left edge */
+      /* markmap-view edge endpoints: from the parent's padded right edge
+         at its underline center to the child's padded left edge at the
+         child's underline center. The stroke width is the target node's
+         depth-dependent markmap line width, not a constant. */
       const parent = parentOf.get(placed.node)
       if (parent) {
-        const sx = parent.cx + xOffset + parent.node.width
-        const sy = parent.cy + yOffset
-        const tx = placed.cx + xOffset
-        const ty = placed.cy + yOffset
+        const parentRectX = parent.cx + xOffset
+        const parentRectY = parent.cy + yOffset - parent.node.height / 2
+        const parentLineWidth = lineWidth(parent.node.depth)
+        const sx = parentRectX + parent.rectWidth
+        const sy = parentRectY + parent.node.height + parentLineWidth / 2
+        const tx = rectX
+        const ty = underlineY
         const commands = connector(sx, sy, tx, ty)
         if (commands.length > 0) {
           children.push(
             ui.path({
-              key: `edge-${placed.cx}-${placed.cy}`,
+              key: `edge-${placed.node.key}`,
               x: sx,
               y: sy,
               commands,
               stroke: color,
-              strokeWidth: 1.5,
+              strokeWidth: nodeLineWidth,
             })
           )
         }
       }
 
-      /* the reference draws a branch-colored underline below every node,
-         starting one pixel before the text and ending two pixels after it */
+      /* markmap-view underline: x1=-1, x2=rect.width+2, y=rect.height +
+         lineWidth/2 in node-local coordinates. */
       children.push(
         ui.path({
           key: `underline-${placed.node.key}`,
-          x: placed.cx + xOffset - 1,
-          y: placed.cy + yOffset + placed.node.height / 2 - 2,
+          x: rectX - 1,
+          y: underlineY,
           commands: [
             { type: 'move', x: 0, y: 0 },
-            { type: 'line', x: placed.node.width + 3, y: 0 },
+            { type: 'line', x: rectWidth + 3, y: 0 },
           ],
           stroke: color,
-          strokeWidth: 1.5,
+          strokeWidth: nodeLineWidth,
         })
       )
 
+      /* The original foreignObject content starts paddingX inside the
+         padded rect. The portable node is a host ghost button whose own
+         content padding is 16px horizontal and 8px vertical, so position
+         its outer frame compensation-wise to land the content at the same
+         markmap content point. */
       children.push(
         ui.positioned({
           key: `node-${placed.node.key}`,
-          x: placed.cx + xOffset,
-          y: placed.cy + yOffset - placed.node.height / 2,
+          x: rectX + PADDING_X - NATIVE_BUTTON_PADDING_X / viewport.scale,
+          y: rectY - NATIVE_BUTTON_PADDING_Y / viewport.scale,
           measure: true,
           child: ui.button({
             label: placed.node.title,
@@ -1354,30 +1385,41 @@ void logseq.ready(async () => {
         })
       )
 
-      /* collapse toggle at the node's right edge — the original's 12px
-         circle is open white while expanded and branch-filled while
-         collapsed. The vector circle primitive keeps the same geometry. */
+      /* markmap-view collapse dot: r=6, stroke-width 1.5, center exactly
+         at (rect.width, rect.height + lineWidth/2). Paint the vector circle
+         directly so button chrome cannot inflate or offset the visible dot;
+         keep a transparent host button underneath for the toggle gesture. */
       const childCount = childCounts.get(placed.node.key) || 0
       if (childCount > 0) {
         const nodeKey = placed.node.key
         const isCollapsed = collapsedNow[nodeKey] === true
+        const centerX = rectX + rectWidth
+        const centerY = underlineY
         children.push(
           ui.positioned({
-            key: `toggle-${nodeKey}`,
-            x: placed.cx + xOffset + placed.node.width + 2,
-            y: placed.cy + yOffset - 9,
+            key: `toggle-hit-${nodeKey}`,
+            x: centerX - 18,
+            y: centerY - 18,
             child: ui.button({
-              label: '',
+              label: 'Toggle collapse',
               variant: 'ghost',
-              children: [ui.circle({
-                diameter: 12,
-                fill: isCollapsed ? color : '#ffffff',
-                stroke: color,
-                strokeWidth: 1.5,
-              })],
+              children: [ui.spacer(12)],
               onPress: () => {
                 collapsed.value = { ...collapsed.value, [nodeKey]: !isCollapsed }
               },
+            }),
+          })
+        )
+        children.push(
+          ui.positioned({
+            key: `toggle-${nodeKey}`,
+            x: centerX - 6,
+            y: centerY - 6,
+            child: ui.circle({
+              diameter: 12,
+              fill: isCollapsed ? color : '#ffffff',
+              stroke: color,
+              strokeWidth: 1.5,
             }),
           })
         )
@@ -1541,7 +1583,6 @@ void logseq.ready(async () => {
             width: 32,
             height: 32,
             padding: 0,
-            main: 'center',
             cross: 'center',
             cornerRadius: 4,
             ...(background ? { background } : {}),
@@ -1572,20 +1613,15 @@ void logseq.ready(async () => {
        vertical padding, and sit 2px apart. Active and hovered pen buttons
        use the reference's translucent gray rounded affordance. */
     const penToolbar = ui.row({
-      widthViewport: 1,
       padding: 0,
-      main: 'center',
       cross: 'center',
       background: '#11182733',
     }, [
       ui.row({
         gap: 2,
         padding: 0,
-        paddingHorizontal: 24,
-        paddingVertical: 8,
-        main: 'center',
+        padding: 8,
         cross: 'center',
-        flexWrap: true,
       }, [
         penControl('undo', penGlyph('\u21a9'), undoPen, false, penUndoStack.length > 0),
         penControl('redo', penGlyph('\u21aa'), redoPen, false, penRedoStack.length > 0),
@@ -1687,8 +1723,14 @@ void logseq.ready(async () => {
           if (!value || typeof value.width !== 'number') continue
           const layoutKey = key.startsWith('node-') ? key.slice(5) : key
           const existing = measurements[layoutKey]
-          if (!existing || Math.abs(existing.width - value.width) > 0.5 || Math.abs(existing.height - value.height) > 0.5) {
-            measurements[layoutKey] = { width: value.width, height: value.height }
+          /* measured frames are in screen pixels at the current canvas
+             zoom, while the layout is authored in unzoomed markmap world
+             units. Native button padding itself is private chrome and does
+             not zoom, so subtract it before dividing by the scale. */
+          const width = Math.max(1, (value.width - NATIVE_BUTTON_PADDING_X * 2) / viewport.scale)
+          const height = Math.max(1, (value.height - NATIVE_BUTTON_PADDING_Y * 2) / viewport.scale)
+          if (!existing || Math.abs(existing.width - width) > 0.5 || Math.abs(existing.height - height) > 0.5) {
+            measurements[layoutKey] = { width, height }
             changed = true
           }
         }
