@@ -369,7 +369,7 @@ function cardTree(data: Metadata, inline = false, onHover?: (args: unknown) => u
   footerChildren.push(ui.link({ label: ellipsize(data.url, 88), url: data.url }))
   textChildren.push(ui.row({ gap: 8, cross: 'center' }, footerChildren))
   const coverWidth = cover ? Math.max(150, Math.floor(width / 3)) : 0
-  const body = ui.row({ gap: 0, width, height, background: '#00000000', borderColor: '#8b949e66', borderWidth: 1, cornerRadius: 6 }, [
+  const body = ui.row({ gap: 0, width, height, background: '#00000000', borderColor: 'border', borderWidth: 1, cornerRadius: 6 }, [
     /* The portable row/column contract intentionally exposes explicit
        dimensions and shrink, not flex-grow. The card width is fixed, so the
        text column's share is exact rather than a flexible pseudo-property. */
@@ -381,7 +381,7 @@ function cardTree(data: Metadata, inline = false, onHover?: (args: unknown) => u
 }
 
 function loadingTree(url: string, width = 400): unknown {
-  return ui.row({ width, height: 80, padding: 12, borderColor: '#8b949e66', borderWidth: 1, cornerRadius: 6 }, [
+  return ui.row({ width, height: 80, padding: 12, borderColor: 'border', borderWidth: 1, cornerRadius: 6 }, [
     ui.text({ content: `${loadingText} ${ellipsize(url, 64)}`, size: 12 }),
   ])
 }

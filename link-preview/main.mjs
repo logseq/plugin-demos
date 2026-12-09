@@ -2275,7 +2275,7 @@ function Iu(u, e = !1, t) {
   })) : u.description ? f.push(k.scroll(k.text({ content: tu(u.description, 1200), size: 12, lineHeight: 20 }))) : f.push(k.spacer(6));
   const h = [];
   o && h.push(k.image({ url: o, alt: "", width: 16, height: 16 })), h.push(k.link({ label: tu(u.url, 88), url: u.url })), f.push(k.row({ gap: 8, cross: "center" }, h));
-  const p = s ? Math.max(150, Math.floor(i / 3)) : 0, v = k.row({ gap: 0, width: i, height: a, background: "#00000000", borderColor: "#8b949e66", borderWidth: 1, cornerRadius: 6 }, [
+  const p = s ? Math.max(150, Math.floor(i / 3)) : 0, v = k.row({ gap: 0, width: i, height: a, background: "#00000000", borderColor: "border", borderWidth: 1, cornerRadius: 6 }, [
     /* The portable row/column contract intentionally exposes explicit
        dimensions and shrink, not flex-grow. The card width is fixed, so the
        text column's share is exact rather than a flexible pseudo-property. */
@@ -2285,7 +2285,7 @@ function Iu(u, e = !1, t) {
   return t ? k.hoverable({ child: v, onHover: t }) : e ? k.column({ width: i, height: a }, [v]) : v;
 }
 function Yu(u, e = 400) {
-  return k.row({ width: e, height: 80, padding: 12, borderColor: "#8b949e66", borderWidth: 1, cornerRadius: 6 }, [
+  return k.row({ width: e, height: 80, padding: 12, borderColor: "border", borderWidth: 1, cornerRadius: 6 }, [
     k.text({ content: `${Ve} ${tu(u, 64)}`, size: 12 })
   ]);
 }
