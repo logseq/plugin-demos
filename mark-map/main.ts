@@ -490,21 +490,14 @@ void logseq.ready(async () => {
   /* exact drauu palette from the reference toolbar */
   const PEN_COLORS = ['#000000', '#ed153d', '#ed9a26', '#ede215', '#30bd20', '#2656bf', '#c24aed', '#bf6b26']
   const penActive = logseq.state(false)
-  /* panEnabled lands with the measurement-feedback integration; probe
-     the SDK validator once so the plugin keeps working against hosts
-     that predate it */
-  let panEnabledSupported = true
-  try {
-    ui.canvas({ panEnabled: true, children: [] })
-  } catch {
-    panEnabledSupported = false
-  }
   const penMode = logseq.state<PenStroke['mode']>('stylus')
   const penColorIdx = logseq.state(3)
   const penSize = logseq.state(5)
   const penLineStyle = logseq.state<PenStroke['lineStyle']>('solid')
   const penBackground = logseq.state<'white' | 'black' | null>(null)
   const penStrokes = logseq.state<PenStroke[]>([])
+  const penHoverVersion = logseq.state(0)
+  const penHover: Record<string, boolean> = {}
   const penUndoStack: PenAction[] = []
   const penRedoStack: PenAction[] = []
   let penEraseEntries: Array<{ index: number; stroke: PenStroke }> = []
@@ -1108,11 +1101,11 @@ void logseq.ready(async () => {
       return
     }
     if (penActive.value && mod && !event.alt && key === '9') {
-      penBackground.value = 'white'
+      penBackground.value = penBackground.value === 'white' ? null : 'white'
       return
     }
     if (penActive.value && mod && !event.alt && key === '0') {
-      penBackground.value = 'black'
+      penBackground.value = penBackground.value === 'black' ? null : 'black'
       return
     }
 
@@ -1527,76 +1520,141 @@ void logseq.ready(async () => {
       }, theme.fg, 16),
     ])
 
-    const penToolButton = (label: string, mode: PenStroke['mode']) =>
-      controlButton(label, () => {
-        penMode.value = mode
-      }, penMode.value === mode ? '#ed153d' : theme.fg, 18)
-
-    /* full-width translucent bottom toolbar, matching the reference's
-       control order even though the portable row cannot yet wrap. */
-    const penToolbar = ui.row({ gap: 3, padding: 8, background: '#1f293755' }, [
-      controlButton('\u21a9', undoPen, penUndoStack.length > 0 ? theme.fg : '#777777', 18),
-      controlButton('\u21aa', redoPen, penRedoStack.length > 0 ? theme.fg : '#777777', 18),
-      controlButton('\u232b', clearPen, theme.fg, 18),
-      penToolButton('\u2197', 'arrow'),
-      penToolButton('\u270d', 'stylus'),
-      penToolButton('\u270f', 'draw'),
-      penToolButton('\u2571', 'line'),
-      penToolButton('\u25ad', 'rectangle'),
-      penToolButton('\u25ef', 'ellipse'),
-      penToolButton('\u2718', 'eraser'),
-      ...PEN_COLORS.map((color, index) =>
-        ui.button({
+    void penHoverVersion.value /* reactive dependency: per-control hover chrome */
+    const penGlyph = (content: string, size = 18) =>
+      ui.text({ content, color: theme.fg, size, lineHeight: size + 2 })
+    const penControl = (
+      id: string,
+      child: unknown,
+      onPress: () => void,
+      active = false,
+      enabled = true,
+    ) => {
+      const hovered = penHover[id] === true
+      const background = active ? '#6b728080' : hovered ? '#9ca3af80' : null
+      return ui.hoverable({
+        opacity: enabled ? 1 : 0.35,
+        child: ui.button({
           label: '',
           variant: 'ghost',
-          children: [ui.circle({
-            diameter: index === penColorIdx.value ? 14 : 11,
-            fill: color,
-            stroke: index === penColorIdx.value ? theme.fg : color,
-            strokeWidth: 1,
-          })],
-          onPress: () => {
-            penColorIdx.value = index
-          },
-        })
-      ),
-      controlButton('W', () => {
-        penBackground.value = 'white'
-      }, penBackground.value === 'white' ? '#ed153d' : theme.fg, 12),
-      controlButton('B', () => {
-        penBackground.value = 'black'
-      }, penBackground.value === 'black' ? '#ed153d' : theme.fg, 12),
-      controlButton('\u2212', () => {
-        penSize.value = Math.max(1, penSize.value - 0.5)
-      }, '#2656bf', 18),
-      ui.slider({
-        value: (penSize.value - 1) / 9,
-        label: 'width',
-        onChange: (args) => {
-          const event = args as { value?: number }
-          if (typeof event.value === 'number') penSize.value = Math.max(1, Math.min(10, Math.round((1 + event.value * 9) * 2) / 2))
+          children: [ui.row({
+            width: 32,
+            height: 32,
+            padding: 0,
+            main: 'center',
+            cross: 'center',
+            cornerRadius: 4,
+            ...(background ? { background } : {}),
+          }, [child])],
+          onPress,
+        }),
+        onHover: (args) => {
+          const event = args as { hovered?: boolean }
+          const next = event.hovered === true
+          if (penHover[id] !== next) {
+            penHover[id] = next
+            penHoverVersion.value += 1
+          }
         },
-      }),
-      controlButton('+', () => {
-        penSize.value = Math.min(10, penSize.value + 0.5)
-      }, '#2656bf', 18),
-      controlButton('\u2014', () => {
-        penLineStyle.value = 'solid'
-      }, penLineStyle.value === 'solid' ? '#ed153d' : theme.fg, 14),
-      controlButton('\u254c', () => {
-        penLineStyle.value = 'dashed'
-      }, penLineStyle.value === 'dashed' ? '#ed153d' : theme.fg, 14),
-      controlButton('\u2026', () => {
-        penLineStyle.value = 'dotted'
-      }, penLineStyle.value === 'dotted' ? '#ed153d' : theme.fg, 14),
-      controlButton('\u00d7', () => {
-        penActive.value = false
-      }, theme.fg, 16),
+      })
+    }
+    const penToolButton = (label: string, mode: PenStroke['mode'], size = 18) =>
+      penControl(`tool-${mode}`, penGlyph(label, size), () => {
+        penMode.value = mode
+      }, penMode.value === mode)
+    const penSeparator = () => ui.text({ content: '/', color: theme.fg, size: 13 })
+    const togglePenBackground = (target: 'white' | 'black'): void => {
+      penBackground.value = penBackground.value === target ? null : target
+    }
+
+    /* Reference toolbar: a full-width translucent bottom bar whose inner
+       controls are centered, wrap, use 24px horizontal padding / 8px
+       vertical padding, and sit 2px apart. Active and hovered pen buttons
+       use the reference's translucent gray rounded affordance. */
+    const penToolbar = ui.row({
+      widthViewport: 1,
+      padding: 0,
+      main: 'center',
+      cross: 'center',
+      background: '#11182733',
+    }, [
+      ui.row({
+        gap: 2,
+        padding: 0,
+        paddingHorizontal: 24,
+        paddingVertical: 8,
+        main: 'center',
+        cross: 'center',
+        flexWrap: true,
+      }, [
+        penControl('undo', penGlyph('\u21a9'), undoPen, false, penUndoStack.length > 0),
+        penControl('redo', penGlyph('\u21aa'), redoPen, false, penRedoStack.length > 0),
+        penControl('clear', penGlyph('\u{1f5d1}'), clearPen),
+        penSeparator(),
+        penToolButton('\u2197', 'arrow'),
+        penToolButton('\u270d', 'stylus'),
+        penToolButton('\u270f', 'draw'),
+        penToolButton('\u2044', 'line', 22),
+        penToolButton('\u20de', 'rectangle', 20),
+        penToolButton('\u20dd', 'ellipse', 20),
+        penToolButton('\u{1f9f9}', 'eraser'),
+        penSeparator(),
+        ...PEN_COLORS.map((color, index) =>
+          penControl(`color-${index}`, ui.circle({
+            diameter: 14,
+            fill: color,
+            stroke: color,
+            strokeWidth: 1,
+          }), () => {
+            penColorIdx.value = index
+          }, index === penColorIdx.value)
+        ),
+        penSeparator(),
+        penControl('bg-white', ui.row({
+          width: 14,
+          height: 14,
+          padding: 0,
+          background: '#ffffff',
+          borderColor: '#9ca3af',
+          borderWidth: 1,
+        }, []), () => togglePenBackground('white'), penBackground.value === 'white'),
+        penControl('bg-black', ui.row({
+          width: 14,
+          height: 14,
+          padding: 0,
+          background: '#111111',
+          borderColor: '#9ca3af',
+          borderWidth: 1,
+        }, []), () => togglePenBackground('black'), penBackground.value === 'black'),
+        penSeparator(),
+        ui.slider({
+          value: (penSize.value - 1) / 9,
+          label: 'Size',
+          onChange: (args) => {
+            const event = args as { value?: number }
+            if (typeof event.value === 'number') penSize.value = Math.max(1, Math.min(10, Math.round((1 + event.value * 9) * 2) / 2))
+          },
+        }),
+        penSeparator(),
+        penControl('line-solid', penGlyph('\u2014', 16), () => {
+          penLineStyle.value = 'solid'
+        }, penLineStyle.value === 'solid'),
+        penControl('line-dashed', penGlyph('\u2505', 16), () => {
+          penLineStyle.value = 'dashed'
+        }, penLineStyle.value === 'dashed'),
+        penControl('line-dotted', penGlyph('\u22ef', 16), () => {
+          penLineStyle.value = 'dotted'
+        }, penLineStyle.value === 'dotted'),
+        penSeparator(),
+        penControl('close', penGlyph('\u274c', 14), () => {
+          penActive.value = false
+        }),
+      ]),
     ])
 
     const canvasProps: Record<string, unknown> = {
       children,
-      background: penBackground.value ?? theme.bg,
+      background: penBackground.value === 'white' ? '#e5e7eb' : penBackground.value === 'black' ? '#374151' : theme.bg,
       offsetX: viewport.offsetX,
       offsetY: viewport.offsetY,
       scale: viewport.scale,
@@ -1646,8 +1704,9 @@ void logseq.ready(async () => {
           },
     }
     /* pen mode disables host drag-pan so strokes don't fight the pan
-       gesture; only include the prop when the SDK knows it */
-    if (panEnabledSupported) canvasProps.panEnabled = !penActive.value
+       gesture, and switches the canvas to the host-owned pencil cursor. */
+    canvasProps.panEnabled = !penActive.value
+    if (penActive.value) canvasProps.cursor = 'pencil'
 
     /* The portable surface vocabulary has no modal scrim layer. While
        help is toggled the popup content becomes the keybinding panel —
