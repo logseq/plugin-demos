@@ -82,7 +82,7 @@ function title(agent: Agent) {
 
 class Session {
   readonly seen = new Set<string>()
-  readonly pending = new Map<string, string>()
+  readonly pending = new Map<string, { root: string; area: string }>()
   readonly queue: Message[] = []
   readonly started = Date.now()
   page = ''
@@ -203,7 +203,7 @@ class Session {
       if (!agent || time < this.started || this.seen.has(id) || !text.trim())
         continue
       this.seen.add(id)
-      this.pending.set(id, area)
+      this.pending.set(id, { root, area })
       this.queue.push({
         id,
         address: agent.address,
@@ -213,11 +213,12 @@ class Session {
     }
     if (reply) {
       const [id, text] = reply
-      const area = this.pending.get(id)
+      const thread = this.pending.get(id)
       if (
-        area &&
+        thread &&
         comments.some(
-          (row) => row[1] === area && row[2] === id && leads.has(row[0]),
+          (row) =>
+            row[0] === thread.root && row[1] === thread.area && row[2] === id,
         )
       ) {
         // The native comments view treats every direct child as a reply.
@@ -231,10 +232,14 @@ class Session {
           hash.slice(20, 32),
         ].join('-')
         if (!(await logseq.Editor.getBlock(uuid))) {
-          await logseq.Editor.insertBlock(area, 'Lead · ' + plain(text), {
-            end: true,
-            customUUID: uuid,
-          })
+          await logseq.Editor.insertBlock(
+            thread.area,
+            'Lead · ' + plain(text),
+            {
+              end: true,
+              customUUID: uuid,
+            },
+          )
         }
       }
       this.pending.delete(id)

@@ -51,15 +51,15 @@ function h(e) {
       const p = Object.getOwnPropertyDescriptors(a);
       if (Reflect.ownKeys(p).some((_) => typeof _ != "string") && o("Invalid_request"), d)
         return a.length > 4096 && o("Resource_limit"), Object.keys(p).length !== a.length + 1 && o("Invalid_request"), Array.from({ length: a.length }, (_, x) => {
-          const f = p[String(x)];
-          return (!f || !("value" in f)) && o("Invalid_request"), i(f.value, c + 1);
+          const l = p[String(x)];
+          return (!l || !("value" in l)) && o("Invalid_request"), i(l.value, c + 1);
         });
-      const l = /* @__PURE__ */ Object.create(null);
+      const f = /* @__PURE__ */ Object.create(null);
       for (const _ of Object.keys(p)) {
         const x = p[_];
-        "value" in x || o("Invalid_request"), l[s(_)] = i(x.value, c + 1);
+        "value" in x || o("Invalid_request"), f[s(_)] = i(x.value, c + 1);
       }
-      return l;
+      return f;
     } finally {
       n.delete(a);
     }
@@ -84,7 +84,7 @@ function $e(e) {
   const t = e.startsWith(":") ? e.slice(1) : e;
   return /^[^\u0000-\u0020\u007f:/]+\/[^\u0000-\u0020\u007f:/]+$/u.test(t) || o("Invalid_request"), t;
 }
-function A(e) {
+function q(e) {
   return new Proxy(Object.freeze(e), {
     get(t, r, n) {
       if (r !== "then")
@@ -158,7 +158,7 @@ function Ge(e, t, r = !1) {
 }
 function Ze(e) {
   const t = e.grantedCapabilities;
-  return Array.isArray(t) || o("Unsupported"), (typeof e.id != "string" || e.runtime !== "quickjs" || t.length > me.length || t.some((r) => !me.includes(r)) || new Set(t).size !== t.length) && o("Invalid_request"), A({
+  return Array.isArray(t) || o("Unsupported"), (typeof e.id != "string" || e.runtime !== "quickjs" || t.length > me.length || t.some((r) => !me.includes(r)) || new Set(t).size !== t.length) && o("Invalid_request"), q({
     id: e.id,
     runtime: e.runtime,
     grantedCapabilities: Object.freeze([...t])
@@ -308,7 +308,7 @@ function k(e, t, r) {
 function g(e, t) {
   return Object.freeze({ type: e, ...t });
 }
-const E = A({
+const E = q({
   text(e) {
     return typeof e == "string" ? g("text", { content: e }) : (k(e, ["content", "size", "weight", "lineHeight", "color", "mono", "align"], "text"), g("text", e));
   },
@@ -546,8 +546,8 @@ function qe(e) {
     const d = /* @__PURE__ */ new Set();
     for (const [y, p] of c) {
       (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(y) || I(y) > 64 || typeof p != "string" || /[\u0000-\u001f\u007f]/.test(p)) && o("Invalid_request"), I(p) > 2048 && o("Resource_limit");
-      const l = y.toLowerCase();
-      (nt.has(l) || d.has(l)) && o("Invalid_request"), d.add(l), i[y] = p;
+      const f = y.toLowerCase();
+      (nt.has(f) || d.has(f)) && o("Invalid_request"), d.add(f), i[y] = p;
     }
   }
   r.body !== void 0 && (typeof r.body != "string" && o("Invalid_request"), I(r.body) > 24 * 1024 && o("Resource_limit"));
@@ -558,7 +558,7 @@ function ot(e) {
   const t = h(e);
   (!t || typeof t != "object" || Array.isArray(t)) && o("Invalid_request");
   const r = t;
-  return (typeof r.status != "number" || !Number.isInteger(r.status) || !r.headers || typeof r.headers != "object" || Array.isArray(r.headers) || typeof r.body != "string") && o("Invalid_request"), A({
+  return (typeof r.status != "number" || !Number.isInteger(r.status) || !r.headers || typeof r.headers != "object" || Array.isArray(r.headers) || typeof r.body != "string") && o("Invalid_request"), q({
     status: r.status,
     headers: Se(r.headers),
     body: r.body
@@ -607,12 +607,12 @@ async function je(e, t, r) {
   const c = /* @__PURE__ */ new Map(), d = await z(await r(), 0, [i], c);
   await u((y) => y.setUiTree(i, d)), pe(c);
 }
-const m = A({
+const m = q({
   ready: Je,
   get baseInfo() {
     return Q || o("Invalid_request"), Q;
   },
-  Editor: A({
+  Editor: q({
     /* Inline macro renderer occurrence input. Payload: slot, name,
        arguments, blockUuid. The plugin responds by pushing a declarative
        tree to the supplied slot key. */
@@ -793,7 +793,7 @@ const m = A({
       return Z("block-context-menu", e, t);
     }
   }),
-  DB: A({
+  DB: q({
     q: ve,
     datascriptQuery: ve,
     querySimple: Qe
@@ -809,7 +809,7 @@ const m = A({
     });
     return u((r) => r.useSettingsSchema(t));
   },
-  Settings: A({
+  Settings: q({
     async all() {
       const e = await u((t) => t.getSettings());
       return (!e || typeof e != "object" || Array.isArray(e)) && o("Invalid_request"), e;
@@ -826,7 +826,7 @@ const m = A({
       return typeof r != "boolean" && typeof r != "number" && typeof r != "string" && o("Unsupported"), u((n) => n.updateSetting(e, r));
     }
   }),
-  Network: A({
+  Network: q({
     /* Host-mediated non-streaming fetch. The request is performed inside the
        current invocation and is therefore intentionally short-timeout and
        small-response; use fetchStream for LLM-length or incremental output. */
@@ -846,7 +846,7 @@ const m = A({
         s.streamId
       )) && o("Invalid_request");
       const i = s.streamId;
-      return $.set(i, n), A({
+      return $.set(i, n), q({
         streamId: i,
         async cancel() {
           $.delete(i), await u((a) => a.networkCancelStream(i));
@@ -854,7 +854,7 @@ const m = A({
       });
     }
   }),
-  UI: A({
+  UI: q({
     /* Write plain text to the host clipboard. The host owns clipboard
        permission/policy; the plugin only supplies text. */
     async writeClipboardText(e) {
@@ -929,7 +929,7 @@ const m = A({
       return D("key", e);
     }
   }),
-  App: A({
+  App: q({
     navigate(e) {
       return u((t) => t.navigate(_e(e)));
     },
@@ -993,7 +993,7 @@ const m = A({
       return (!e || typeof e != "object" || Array.isArray(e)) && o("Invalid_request"), e;
     }
   }),
-  Commands: A({
+  Commands: q({
     registerEditorCommand(e, t) {
       if (!R) return Promise.reject(new B("Unsupported"));
       typeof t != "function" && o("Invalid_request");
@@ -1017,7 +1017,7 @@ const m = A({
 });
 Object.defineProperty(globalThis, "logseq", { value: m });
 Object.defineProperty(globalThis, "console", {
-  value: A({
+  value: q({
     log: (...e) => T("info", e),
     info: (...e) => T("info", e),
     warn: (...e) => T("warn", e),
@@ -1251,8 +1251,8 @@ class wt extends De {
     const { buffer: r, view: n, blockLen: s, isLE: i } = this;
     let { pos: a } = this;
     r[a++] = 128, te(this.buffer.subarray(a)), this.padOffset > s - a && (this.process(n, 0), a = 0);
-    for (let l = a; l < s; l++)
-      r[l] = 0;
+    for (let f = a; f < s; f++)
+      r[f] = 0;
     pt(n, s - 8, BigInt(this.length * 8), i), this.process(n, 0);
     const c = ae(t), d = this.outputLen;
     if (d % 4)
@@ -1260,8 +1260,8 @@ class wt extends De {
     const y = d / 4, p = this.get();
     if (y > p.length)
       throw new Error("_sha2: outputLen bigger than state");
-    for (let l = 0; l < y; l++)
-      c.setUint32(4 * l, p[l], i);
+    for (let f = 0; f < y; f++)
+      c.setUint32(4 * f, p[f], i);
   }
   digest() {
     const { buffer: t, outputLen: r } = this;
@@ -1366,15 +1366,15 @@ class vt extends wt {
     this.A = t | 0, this.B = r | 0, this.C = n | 0, this.D = s | 0, this.E = i | 0, this.F = a | 0, this.G = c | 0, this.H = d | 0;
   }
   process(t, r) {
-    for (let l = 0; l < 16; l++, r += 4)
-      C[l] = t.getUint32(r, !1);
-    for (let l = 16; l < 64; l++) {
-      const _ = C[l - 15], x = C[l - 2], f = P(_, 7) ^ P(_, 18) ^ _ >>> 3, v = P(x, 17) ^ P(x, 19) ^ x >>> 10;
-      C[l] = v + C[l - 7] + f + C[l - 16] | 0;
+    for (let f = 0; f < 16; f++, r += 4)
+      C[f] = t.getUint32(r, !1);
+    for (let f = 16; f < 64; f++) {
+      const _ = C[f - 15], x = C[f - 2], l = P(_, 7) ^ P(_, 18) ^ _ >>> 3, v = P(x, 17) ^ P(x, 19) ^ x >>> 10;
+      C[f] = v + C[f - 7] + l + C[f - 16] | 0;
     }
     let { A: n, B: s, C: i, D: a, E: c, F: d, G: y, H: p } = this;
-    for (let l = 0; l < 64; l++) {
-      const _ = P(c, 6) ^ P(c, 11) ^ P(c, 25), x = p + _ + bt(c, d, y) + kt[l] + C[l] | 0, v = (P(n, 2) ^ P(n, 13) ^ P(n, 22)) + mt(n, s, i) | 0;
+    for (let f = 0; f < 64; f++) {
+      const _ = P(c, 6) ^ P(c, 11) ^ P(c, 25), x = p + _ + bt(c, d, y) + kt[f] + C[f] | 0, v = (P(n, 2) ^ P(n, 13) ^ P(n, 22)) + mt(n, s, i) | 0;
       p = y, y = d, d = c, c = a + x | 0, a = i, i = s, s = n, n = x + v | 0;
     }
     n = n + this.A | 0, s = s + this.B | 0, i = i + this.C | 0, a = a + this.D | 0, c = c + this.E | 0, d = d + this.F | 0, y = y + this.G | 0, p = p + this.H | 0, this.set(n, s, i, a, c, d, y, p);
@@ -1424,8 +1424,8 @@ class xt {
   async sync(t, r) {
     if (await ye() !== this.graph) throw Error("Graph changed");
     if (!this.page) {
-      const f = await m.Editor.getPage(K) || await m.Editor.createPage(K);
-      return this.page = f.uuid, m.App.navigate({ kind: "page", uuid: this.page });
+      const l = await m.Editor.getPage(K) || await m.Editor.createPage(K);
+      return this.page = l.uuid, m.App.navigate({ kind: "page", uuid: this.page });
     }
     const n = await m.DB.q(
       `[:find ?uuid ?title ?parent
@@ -1443,29 +1443,29 @@ class xt {
         K.toLowerCase()
       )
     ), i = new Map(
-      n.filter((f) => f[0].startsWith("68657264-")).map((f) => [f[0], f])
-    ), a = new Map(t.map((f) => [f.address, f])), c = /* @__PURE__ */ new Map(), d = /* @__PURE__ */ new Map(), y = await m.Editor.checkEditing(), p = /* @__PURE__ */ new Set();
-    let l = 12;
+      n.filter((l) => l[0].startsWith("68657264-")).map((l) => [l[0], l])
+    ), a = new Map(t.map((l) => [l.address, l])), c = /* @__PURE__ */ new Map(), d = /* @__PURE__ */ new Map(), y = await m.Editor.checkEditing(), p = /* @__PURE__ */ new Set();
+    let f = 12;
     this.tags = [];
-    const _ = async (f) => {
-      if (c.has(f.address) || !l) return;
-      if (p.has(f.address)) throw Error("Invalid parent cycle");
-      p.add(f.address);
-      const v = f.parent && a.get(f.parent);
-      if (v && await _(v), !l) return;
-      const q = v ? c.get(v.address) : this.page, w = _t(this.page, f), S = i.get(w);
-      S ? y !== w && (S[2] !== q && (await m.Editor.moveBlock(w, q, { children: !0 }), l--), l && S[1] !== ue(f) && (await m.Editor.updateBlock(w, ue(f)), l--)) : (await m.Editor.createBlock(q, ue(f), {
+    const _ = async (l) => {
+      if (c.has(l.address) || !f) return;
+      if (p.has(l.address)) throw Error("Invalid parent cycle");
+      p.add(l.address);
+      const v = l.parent && a.get(l.parent);
+      if (v && await _(v), !f) return;
+      const A = v ? c.get(v.address) : this.page, w = _t(this.page, l), S = i.get(w);
+      S ? y !== w && (S[2] !== A && (await m.Editor.moveBlock(w, A, { children: !0 }), f--), f && S[1] !== ue(l) && (await m.Editor.updateBlock(w, ue(l)), f--)) : (await m.Editor.createBlock(A, ue(l), {
         end: !0,
         customUUID: w
-      }), l--), s.has(w) || this.tags.push(w), i.delete(w), c.set(f.address, w), f.lead && !f.parent && d.set(w, f);
+      }), f--), s.has(w) || this.tags.push(w), i.delete(w), c.set(l.address, w), l.lead && !l.parent && d.set(w, l);
     };
-    for (const f of t) await _(f);
-    for (const [f, v] of i.values()) {
-      if (!l) break;
-      f === y || v.endsWith(" · offline") || !v.includes(" · ") || (await m.Editor.updateBlock(
-        f,
+    for (const l of t) await _(l);
+    for (const [l, v] of i.values()) {
+      if (!f) break;
+      l === y || v.endsWith(" · offline") || !v.includes(" · ") || (await m.Editor.updateBlock(
+        l,
         v.slice(0, v.lastIndexOf(" · ")) + " · offline"
-      ), l--);
+      ), f--);
     }
     const x = await m.DB.q(
       `[:find ?root ?area ?id ?text ?time
@@ -1480,35 +1480,39 @@ class xt {
         [(missing? $ ?comment :logseq.property/deleted-at)]]`,
       this.started
     );
-    for (const [f, v, q, w, S] of x.sort(
+    for (const [l, v, A, w, S] of x.sort(
       (N, Me) => N[4] - Me[4]
     )) {
-      const N = d.get(f);
-      !N || S < this.started || this.seen.has(q) || !w.trim() || (this.seen.add(q), this.pending.set(q, v), this.queue.push({
-        id: q,
+      const N = d.get(l);
+      !N || S < this.started || this.seen.has(A) || !w.trim() || (this.seen.add(A), this.pending.set(A, { root: l, area: v }), this.queue.push({
+        id: A,
         address: N.address,
         created: N.created,
         message: w
       }));
     }
     if (r) {
-      const [f, v] = r, q = this.pending.get(f);
-      if (q && x.some(
-        (w) => w[1] === q && w[2] === f && d.has(w[0])
+      const [l, v] = r, A = this.pending.get(l);
+      if (A && x.some(
+        (w) => w[0] === A.root && w[1] === A.area && w[2] === l
       )) {
-        const w = ce(this.key, "reply:" + f), S = [
+        const w = ce(this.key, "reply:" + l), S = [
           w.slice(0, 8),
           w.slice(8, 12),
           "4" + w.slice(13, 16),
           "a" + w.slice(17, 20),
           w.slice(20, 32)
         ].join("-");
-        await m.Editor.getBlock(S) || await m.Editor.insertBlock(q, "Lead · " + Ne(v), {
-          end: !0,
-          customUUID: S
-        });
+        await m.Editor.getBlock(S) || await m.Editor.insertBlock(
+          A.area,
+          "Lead · " + Ne(v),
+          {
+            end: !0,
+            customUUID: S
+          }
+        );
       }
-      this.pending.delete(f), this.ack = f;
+      this.pending.delete(l), this.ack = l;
     }
   }
   stop(t) {
@@ -1556,8 +1560,8 @@ class xt {
                 const { payload: d, proof: y } = JSON.parse(s);
                 if (ce(this.key, n + d) !== y) return a();
                 this.queue.shift(), this.ack = void 0, this.tags = [];
-                const { rows: p, reply: l } = JSON.parse(d);
-                await this.sync(p, l);
+                const { rows: p, reply: f } = JSON.parse(d);
+                await this.sync(p, f);
               } catch (d) {
                 if (d?.code !== "Stale_context")
                   return this.stop("Herdr sync failed: " + String(d));
