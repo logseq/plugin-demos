@@ -1,0 +1,368 @@
+import { logseq, ui } from '@logseq/libs'
+import { hmac } from '@noble/hashes/hmac'
+import { sha256 } from '@noble/hashes/sha256'
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils'
+
+interface Agent {
+  address: string
+  created: number
+  parent?: string
+  name: string
+  role?: string
+  status: string
+  lead: boolean
+}
+
+type BlockRow = [uuid: string, title: string, parent: string]
+type Comment = [string, string, string, string, number]
+type Message = Pick<Agent, 'address' | 'created'> & {
+  id: string
+  message: string
+}
+
+const pageName = 'Herdr Agents'
+const pairing = logseq.state('')
+const status = logseq.state('')
+let active: Session | undefined
+
+function utf8(text: string) {
+  // QuickJS has no TextEncoder.
+  const bytes = encodeURIComponent(text).replace(/%([0-9A-F]{2})/g, (_, hex) =>
+    String.fromCharCode(parseInt(hex, 16)),
+  )
+  return Uint8Array.from(bytes, (c) => c.charCodeAt(0))
+}
+
+function sign(key: Uint8Array, text: string) {
+  return bytesToHex(hmac(sha256, key, utf8(text)))
+}
+
+// Reserve a prefix to distinguish plugin blocks from user notes on the page.
+// Include the terminal incarnation so address reuse keeps old threads separate.
+function blockId(page: string, agent: Agent) {
+  const hash = bytesToHex(
+    sha256(utf8(page + ':' + agent.address + ':' + agent.created)),
+  )
+  return (
+    '68657264-' +
+    hash.slice(0, 4) +
+    '-8' +
+    hash.slice(4, 7) +
+    '-a' +
+    hash.slice(7, 10) +
+    '-' +
+    hash.slice(10, 22)
+  )
+}
+
+async function graphName() {
+  const { graph } = await logseq.App.getHostInfo()
+  return (graph as { name: string }).name
+}
+
+function plain(text: string) {
+  // Terminal output must not create tags, page references or renderers.
+  return text
+    .replace(/#/g, '＃')
+    .replace(/\[\[/g, '［［')
+    .replace(/\{\{/g, '｛｛')
+}
+
+function title(agent: Agent) {
+  const role = agent.lead ? 'Lead' : agent.role
+  return plain(
+    agent.name +
+      (role ? ' (' + role + ')' : '') +
+      ' · ' +
+      agent.address +
+      ' · ' +
+      agent.status,
+  )
+}
+
+class Session {
+  readonly seen = new Set<string>()
+  readonly pending = new Map<string, string>()
+  readonly queue: Message[] = []
+  readonly started = Date.now()
+  page = ''
+  ack?: string
+  tags: string[] = []
+  generation = 0
+  lastPoll = 0
+  stream?: { cancel(): Promise<void> }
+
+  constructor(
+    readonly key: Uint8Array,
+    readonly graph: string,
+  ) {}
+
+  async sync(rows: Agent[], reply?: [string, string]) {
+    if ((await graphName()) !== this.graph) throw Error('Graph changed')
+    if (!this.page) {
+      const page =
+        (await logseq.Editor.getPage(pageName)) ||
+        (await logseq.Editor.createPage(pageName))
+      this.page = page.uuid
+      // Navigation invalidates the current write context. Populate on the next poll.
+      return logseq.App.navigate({ kind: 'page', uuid: this.page })
+    }
+    const blocks = await logseq.DB.q<BlockRow[]>(
+      `[:find ?uuid ?title ?parent
+      :in $ ?page
+      :where [?p :block/name ?page] [?b :block/page ?p]
+        [?b :block/uuid ?uuid] [?b :block/title ?title]
+        [?b :block/parent ?parentId] [?parentId :block/uuid ?parent]
+        [(missing? $ ?b :logseq.property/deleted-at)]]`,
+      pageName.toLowerCase(),
+    )
+    const tagged = new Set(
+      await logseq.DB.q<string[]>(
+        `[:find [?u ...]
+      :in $ ?page :where [?p :block/name ?page] [?b :block/page ?p]
+      [?b :block/tags ?t] [?t :block/title "Agent"] [?b :block/uuid ?u]]`,
+        pageName.toLowerCase(),
+      ),
+    )
+    const existing = new Map(
+      blocks
+        .filter((row) => row[0].startsWith('68657264-'))
+        .map((row) => [row[0], row]),
+    )
+    const byAddress = new Map(rows.map((row) => [row.address, row]))
+    const ids = new Map<string, string>()
+    const leads = new Map<string, Agent>()
+    const editing = await logseq.Editor.checkEditing()
+    const visiting = new Set<string>()
+    let budget = 12
+    this.tags = []
+    const visit = async (agent: Agent): Promise<void> => {
+      if (ids.has(agent.address) || !budget) return
+      if (visiting.has(agent.address)) throw Error('Invalid parent cycle')
+      visiting.add(agent.address)
+      const parent = agent.parent && byAddress.get(agent.parent)
+      if (parent) await visit(parent)
+      if (!budget) return
+      const target = parent ? ids.get(parent.address)! : this.page
+      const uuid = blockId(this.page, agent)
+      const block = existing.get(uuid)
+      if (!block) {
+        await logseq.Editor.createBlock(target, title(agent), {
+          end: true,
+          customUUID: uuid,
+        })
+        budget--
+      } else if (editing !== uuid) {
+        if (block[2] !== target) {
+          await logseq.Editor.moveBlock(uuid, target, { children: true })
+          budget--
+        }
+        if (budget && block[1] !== title(agent)) {
+          await logseq.Editor.updateBlock(uuid, title(agent))
+          budget--
+        }
+      }
+      if (!tagged.has(uuid)) this.tags.push(uuid)
+      existing.delete(uuid)
+      ids.set(agent.address, uuid)
+      if (agent.lead && !agent.parent) leads.set(uuid, agent)
+    }
+    for (const agent of rows) await visit(agent)
+    for (const [uuid, old] of existing.values()) {
+      if (!budget) break
+      if (
+        uuid === editing ||
+        old.endsWith(' · offline') ||
+        !old.includes(' · ')
+      )
+        continue
+      await logseq.Editor.updateBlock(
+        uuid,
+        old.slice(0, old.lastIndexOf(' · ')) + ' · offline',
+      )
+      budget--
+    }
+
+    const comments = await logseq.DB.q<Comment[]>(
+      `[:find ?root ?area ?id ?text ?time
+      :in $ ?since
+      :where [?p :block/name "herdr agents"] [?agent :block/page ?p]
+        [?agent :block/uuid ?root] [?thread :block/parent ?agent]
+        [?thread :block/tags :logseq.class/Comments] [?thread :block/uuid ?area]
+        [?comment :block/parent ?thread] [?comment :block/tags :logseq.class/Comment]
+        [?comment :block/uuid ?id] [?comment :block/title ?text]
+        [?comment :block/created-at ?time] [(>= ?time ?since)]
+        [(missing? $ ?thread :logseq.property/deleted-at)]
+        [(missing? $ ?comment :logseq.property/deleted-at)]]`,
+      this.started,
+    )
+    for (const [root, area, id, text, time] of comments.sort(
+      (a, b) => a[4] - b[4],
+    )) {
+      const agent = leads.get(root)
+      if (!agent || time < this.started || this.seen.has(id) || !text.trim())
+        continue
+      this.seen.add(id)
+      this.pending.set(id, area)
+      this.queue.push({
+        id,
+        address: agent.address,
+        created: agent.created,
+        message: text,
+      })
+    }
+    if (reply) {
+      const [id, text] = reply
+      const area = this.pending.get(id)
+      if (
+        area &&
+        comments.some(
+          (row) => row[1] === area && row[2] === id && leads.has(row[0]),
+        )
+      ) {
+        // The native comments view treats every direct child as a reply.
+        // Only user-submitted comments carry the Comment tag we watch above.
+        const hash = sign(this.key, 'reply:' + id)
+        const uuid = [
+          hash.slice(0, 8),
+          hash.slice(8, 12),
+          '4' + hash.slice(13, 16),
+          'a' + hash.slice(17, 20),
+          hash.slice(20, 32),
+        ].join('-')
+        if (!(await logseq.Editor.getBlock(uuid))) {
+          await logseq.Editor.insertBlock(area, 'Lead · ' + plain(text), {
+            end: true,
+            customUUID: uuid,
+          })
+        }
+      }
+      this.pending.delete(id)
+      this.ack = id
+    }
+  }
+
+  stop(reason: string) {
+    if (active !== this) return
+    active = undefined
+    status.value = reason
+    void this.stream?.cancel().catch(() => {})
+    if (reason) return logseq.UI.showMsg(reason, 'error')
+  }
+
+  async poll() {
+    if (active !== this) return
+    if ((await graphName()) !== this.graph) {
+      this.stop('Graph changed. Reconnect Herdr to the intended graph.')
+      return
+    }
+    const generation = ++this.generation
+    this.lastPoll = Date.now()
+    const body = JSON.stringify({
+      time: Date.now(),
+      message: this.queue[0],
+      ack: this.ack,
+      graph: this.graph,
+      tags: this.tags,
+    })
+    const signature = sign(this.key, body)
+    let response = ''
+    let code = 0
+    const failed = () =>
+      generation === this.generation &&
+      this.stop(
+        code === 503
+          ? 'Herdr tagging failed. Check the Logseq CLI and graph directory.'
+          : 'Herdr disconnected. Check the bridge and reconnect.',
+      )
+    try {
+      this.stream = await logseq.Network.fetchStream(
+        {
+          url: 'http://127.0.0.1:17371/sync',
+          method: 'POST',
+          body,
+          headers: { 'x-herdr-signature': signature },
+        },
+        {
+          onResponse(info) {
+            code = info.status
+          },
+          // A page refresh can invalidate a network callback midway through
+          // a graph write. The later end event gets a fresh host context.
+          onChunk: async (chunk) => {
+            if (active !== this || this.generation !== generation) return
+            response += chunk
+            if (!response.endsWith('\n')) return
+            try {
+              const { payload, proof } = JSON.parse(response)
+              if (sign(this.key, signature + payload) !== proof) return failed()
+              this.queue.shift()
+              this.ack = undefined
+              this.tags = []
+              const { rows, reply } = JSON.parse(payload)
+              await this.sync(rows, reply)
+            } catch (error) {
+              // A selection or route change can invalidate an in-flight write.
+              // Re-read committed blocks on the next tick before retrying.
+              if ((error as { code?: string })?.code !== 'Stale_context')
+                return this.stop('Herdr sync failed: ' + String(error))
+            }
+          },
+          onError: failed,
+          onDone: async ({ truncated }) => {
+            if (active !== this || this.generation !== generation) return
+            this.stream = undefined
+            if (truncated || (code && code !== 200)) return failed()
+            await this.poll()
+          },
+        },
+      )
+    } catch {
+      await failed()
+    }
+  }
+}
+
+async function connect() {
+  const graph = await graphName()
+  if (!graph || !/^[0-9a-f]{64}$/.test(pairing.value.trim())) {
+    status.value = 'Open a graph and paste the 64-character bridge key.'
+    return
+  }
+  active = new Session(hexToBytes(pairing.value.trim()), graph)
+  pairing.value = ''
+  status.value = 'Connected to ' + graph
+  await logseq.UI.setPopupVisible('connect', false)
+  await active.poll()
+}
+
+void logseq.ready(async () => {
+  await logseq.App.onGraphChanged(async () => {
+    if (active && Date.now() - active.lastPoll > 1500) await active.poll()
+  })
+  await logseq.App.registerToolbarItem(
+    { key: 'connect', label: 'Herdr Agents', text: 'H' },
+    () => {},
+  )
+  await logseq.UI.popup({ key: 'connect', title: 'Herdr Agents' }, () =>
+    ui.column({ gap: 8 }, [
+      ui.text(status.value),
+      ...(active
+        ? [ui.button({ label: 'Disconnect', onPress: () => active?.stop('') })]
+        : [
+            ui.text(
+              'Use a private graph. New Lead comments will be sent to Herdr.',
+            ),
+            ui.input({
+              value: pairing,
+              placeholder: 'Bridge key',
+              onChange(args) {
+                pairing.value = String((args as { value: string }).value)
+              },
+              onSubmit: connect,
+            }),
+            ui.button({ label: 'Connect this graph', onPress: connect }),
+          ]),
+    ]),
+  )
+})

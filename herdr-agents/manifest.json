@@ -1,0 +1,9 @@
+{
+  "id": "herdr-agents",
+  "name": "Herdr Agents",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": ["editor-command", "editor-read", "graph-read", "db-query", "graph-write", "network"],
+  "network": { "domains": ["127.0.0.1"], "privateNetwork": true },
+  "description": "Live #Agent blocks and Lead conversations in Logseq comments."
+}
