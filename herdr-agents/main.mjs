@@ -1466,21 +1466,7 @@ class qt {
         v.slice(0, v.lastIndexOf(" · ")) + " · offline"
       ), l--);
     }
-    const A = await b.DB.q(
-      `[:find ?root ?area ?id ?time ?updated
-      :in $ ?since ?page
-      :where [?agent :block/page ?page]
-        [?agent :block/uuid ?root] [?thread :block/parent ?agent]
-        [?thread :block/tags :logseq.class/Comments] [?thread :block/uuid ?area]
-        [?comment :block/parent ?thread] [?comment :block/tags :logseq.class/Comment]
-        [?comment :block/uuid ?id]
-        [?comment :block/created-at ?time] [(>= ?time ?since)]
-        [(get-else $ ?comment :block/updated-at 0) ?updated]
-        [(missing? $ ?thread :logseq.property/deleted-at)]
-        [(missing? $ ?comment :logseq.property/deleted-at)]]`,
-      this.started,
-      this.pageId
-    );
+    const A = await this.comments();
     for (const [f, v, _, k, O] of A.sort(
       (M, J) => M[3] - J[3]
     )) {
@@ -1533,6 +1519,34 @@ class qt {
         );
       }
       this.pending.delete(f), this.ack = f;
+    }
+  }
+  // Partition only oversized results. Entity IDs also distinguish comments
+  // with identical timestamps and stay stable when a comment is edited.
+  async comments(t = 1, r = 0) {
+    try {
+      return await b.DB.q(
+        `[:find ?root ?area ?id ?time ?updated
+      :in $ ?since ?page ?parts ?part
+      :where [?agent :block/page ?page]
+        [?agent :block/uuid ?root] [?thread :block/parent ?agent]
+        [?thread :block/tags :logseq.class/Comments] [?thread :block/uuid ?area]
+        [?comment :block/parent ?thread] [?comment :block/tags :logseq.class/Comment]
+        [(mod ?comment ?parts) ?bucket] [(= ?bucket ?part)]
+        [?comment :block/uuid ?id]
+        [?comment :block/created-at ?time] [(>= ?time ?since)]
+        [(get-else $ ?comment :block/updated-at 0) ?updated]
+        [(missing? $ ?thread :logseq.property/deleted-at)]
+        [(missing? $ ?comment :logseq.property/deleted-at)]]`,
+        this.started,
+        this.pageId,
+        t,
+        r
+      );
+    } catch (n) {
+      if (n?.code !== "Resource_limit" || t >= 64)
+        throw n;
+      return (await this.comments(t * 2, r)).concat(await this.comments(t * 2, r + t));
     }
   }
   stop(t) {

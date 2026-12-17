@@ -189,21 +189,7 @@ class Session {
       budget--
     }
 
-    const comments = await logseq.DB.q<Comment[]>(
-      `[:find ?root ?area ?id ?time ?updated
-      :in $ ?since ?page
-      :where [?agent :block/page ?page]
-        [?agent :block/uuid ?root] [?thread :block/parent ?agent]
-        [?thread :block/tags :logseq.class/Comments] [?thread :block/uuid ?area]
-        [?comment :block/parent ?thread] [?comment :block/tags :logseq.class/Comment]
-        [?comment :block/uuid ?id]
-        [?comment :block/created-at ?time] [(>= ?time ?since)]
-        [(get-else $ ?comment :block/updated-at 0) ?updated]
-        [(missing? $ ?thread :logseq.property/deleted-at)]
-        [(missing? $ ?comment :logseq.property/deleted-at)]]`,
-      this.started,
-      this.pageId,
-    )
+    const comments = await this.comments()
     for (const [root, area, id, time, updated] of comments.sort(
       (a, b) => a[3] - b[3],
     )) {
@@ -282,6 +268,39 @@ class Session {
       }
       this.pending.delete(id)
       this.ack = id
+    }
+  }
+
+  // Partition only oversized results. Entity IDs also distinguish comments
+  // with identical timestamps and stay stable when a comment is edited.
+  async comments(parts = 1, part = 0): Promise<Comment[]> {
+    try {
+      return await logseq.DB.q<Comment[]>(
+        `[:find ?root ?area ?id ?time ?updated
+      :in $ ?since ?page ?parts ?part
+      :where [?agent :block/page ?page]
+        [?agent :block/uuid ?root] [?thread :block/parent ?agent]
+        [?thread :block/tags :logseq.class/Comments] [?thread :block/uuid ?area]
+        [?comment :block/parent ?thread] [?comment :block/tags :logseq.class/Comment]
+        [(mod ?comment ?parts) ?bucket] [(= ?bucket ?part)]
+        [?comment :block/uuid ?id]
+        [?comment :block/created-at ?time] [(>= ?time ?since)]
+        [(get-else $ ?comment :block/updated-at 0) ?updated]
+        [(missing? $ ?thread :logseq.property/deleted-at)]
+        [(missing? $ ?comment :logseq.property/deleted-at)]]`,
+        this.started,
+        this.pageId,
+        parts,
+        part,
+      )
+    } catch (error) {
+      if (
+        (error as { code?: string })?.code !== 'Resource_limit' ||
+        parts >= 64
+      )
+        throw error
+      const left = await this.comments(parts * 2, part)
+      return left.concat(await this.comments(parts * 2, part + parts))
     }
   }
 
