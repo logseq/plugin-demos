@@ -14,7 +14,13 @@ interface Agent {
 }
 
 type BlockRow = [uuid: string, title: string, parent: string]
-type Comment = [root: string, area: string, id: string, created: number]
+type Comment = [
+  root: string,
+  area: string,
+  id: string,
+  created: number,
+  updated: number,
+]
 type Message = Pick<Agent, 'address' | 'created'> & {
   id: string
   message: string
@@ -81,7 +87,8 @@ function title(agent: Agent) {
 }
 
 class Session {
-  readonly seen = new Set<string>()
+  // A rejected revision can be edited. Once queued, all revisions are final.
+  readonly seen = new Map<string, number | 'queued'>()
   readonly pending = new Map<string, { root: string; area: string }>()
   readonly queue: Message[] = []
   readonly started = Date.now()
@@ -183,7 +190,7 @@ class Session {
     }
 
     const comments = await logseq.DB.q<Comment[]>(
-      `[:find ?root ?area ?id ?time
+      `[:find ?root ?area ?id ?time ?updated
       :in $ ?since ?page
       :where [?agent :block/page ?page]
         [?agent :block/uuid ?root] [?thread :block/parent ?agent]
@@ -191,14 +198,24 @@ class Session {
         [?comment :block/parent ?thread] [?comment :block/tags :logseq.class/Comment]
         [?comment :block/uuid ?id]
         [?comment :block/created-at ?time] [(>= ?time ?since)]
+        [(get-else $ ?comment :block/updated-at 0) ?updated]
         [(missing? $ ?thread :logseq.property/deleted-at)]
         [(missing? $ ?comment :logseq.property/deleted-at)]]`,
       this.started,
       this.pageId,
     )
-    for (const [root, area, id, time] of comments.sort((a, b) => a[3] - b[3])) {
+    for (const [root, area, id, time, updated] of comments.sort(
+      (a, b) => a[3] - b[3],
+    )) {
       const agent = leads.get(root)
-      if (!agent || time < this.started || this.seen.has(id)) continue
+      const seen = this.seen.get(id)
+      if (
+        !agent ||
+        time < this.started ||
+        seen === 'queued' ||
+        seen === updated
+      )
+        continue
       // Fetch one new Lead comment at a time so a large paste cannot
       // exhaust the result budget for every subsequent sync.
       let text = ''
@@ -209,19 +226,20 @@ class Session {
       } catch (error) {
         if ((error as { code?: string })?.code !== 'Resource_limit') throw error
       }
-      this.seen.add(id)
       // Reserve 4 KiB of the 24 KiB request for metadata and tag IDs.
       if (
         !text ||
         /[\x00-\x09\x0b-\x1f\x7f]/.test(text) ||
         utf8(JSON.stringify(text)).length > 20 * 1024
       ) {
+        this.seen.set(id, updated)
         await logseq.UI.showMsg(
           'Lead comment kept locally. Remove control characters or shorten the message.',
           'warning',
         )
         continue
       }
+      this.seen.set(id, 'queued')
       this.pending.set(id, { root, area })
       this.queue.push({
         id,
