@@ -65,6 +65,7 @@ serving both files.
 
 ## Plugins
 
+- [`herdr-agents`](herdr-agents/) — live `#Agent` blocks with nested children and Lead conversations through native comments.
 - `hello-panel` — exercises the full vertical slice: panel surface,
   declarative tree with live updates, editor command, settings schema
   with typed reads/writes.
