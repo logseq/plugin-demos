@@ -1,10 +1,10 @@
 # Herdr Agents
 
-Connect a private Logseq graph to [Herdr Core](https://github.com/herdrdev/herdr-core) on the same computer. The portable plugin runs in QuickJS. The separate Node.js process reads Herdr Core JSON-RPC snapshots over `hc connect`, submits turns with `hc send`, and uses the Logseq CLI to add the native Agent tag. Tested with the native desktop host on `refactor/lui` and hc 0.1.23.
+Connect a private Logseq graph to [Herdr Core](https://github.com/herdrdev/herdr-core) on the same computer. The portable plugin runs in QuickJS. The separate Node.js process reads Herdr Core JSON-RPC snapshots over `hc connect` and submits turns with `hc send`. QuickJS assigns the native Agent tag and watches graph transactions for comment changes. Tested with the native desktop host on `refactor/lui` and hc 0.1.23.
 
 ## Connect
 
-1. Install Node.js, `hc` and the Logseq CLI from `refactor/lui` on PATH. Check that `logseq server list --output json` shows the open desktop graph. If you use a custom desktop root, export `LOGSEQ_ROOT_DIR` for the bridge and pass the same path to the CLI with `--root-dir`. Load this directory as an unpacked plugin. Grant graph reads, queries, writes and local network access.
+1. Use a Logseq desktop build with QuickJS `Editor.addBlockTag` and `DB.onChanged`. Load this directory as an unpacked plugin. Grant graph reads, queries, writes and local network access.
 2. Run `hc --json ls`. Choose a live root running the assistant that should receive messages. A shell would execute submitted text as commands. Use only a trusted assistant and a graph whose writers you trust. New Lead comments are forwarded automatically, including comments synced from other devices. Terminal output becomes graph content.
 3. From this directory, start a bridge with Node.js and `hc` on PATH. Replace `t1` with the chosen address. List multiple roots separated by spaces or omit all addresses for observation only. This example uses the macOS clipboard.
 

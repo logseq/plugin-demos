@@ -95,7 +95,9 @@ class Session {
   page = ''
   pageId = 0
   ack?: string
-  tags: string[] = []
+  tag = ''
+  commentsDirty = true
+  lastCommentCheck = 0
   generation = 0
   lastPoll = 0
   stream?: { cancel(): Promise<void> }
@@ -115,6 +117,12 @@ class Session {
       this.pageId = page.id
       // Navigation invalidates the current write context. Populate on the next poll.
       return logseq.App.navigate({ kind: 'page', uuid: this.page })
+    }
+    if (!this.tag) {
+      const tag =
+        (await logseq.Editor.getTag('Agent')) ??
+        (await logseq.Editor.createTag('Agent'))
+      this.tag = tag.uuid
     }
     const blocks = await logseq.DB.q<BlockRow[]>(
       `[:find ?uuid ?title ?parent
@@ -141,7 +149,6 @@ class Session {
     const editing = await logseq.Editor.checkEditing()
     const visiting = new Set<string>()
     let budget = 12
-    this.tags = []
     const visit = async (agent: Agent): Promise<void> => {
       if (ids.has(agent.address) || !budget) return
       if (visiting.has(agent.address)) throw Error('Invalid parent cycle')
@@ -168,7 +175,10 @@ class Session {
           budget--
         }
       }
-      if (this.tags.length < 12 && !tagged.has(uuid)) this.tags.push(uuid)
+      if (budget && !tagged.has(uuid)) {
+        await logseq.Editor.addBlockTag(uuid, this.tag)
+        budget--
+      }
       existing.delete(uuid)
       ids.set(agent.address, uuid)
       if (agent.lead && !agent.parent) leads.set(uuid, agent)
@@ -189,7 +199,16 @@ class Session {
       budget--
     }
 
+    // A low-frequency catch-up covers lost events during navigation.
+    if (
+      !reply &&
+      !this.commentsDirty &&
+      Date.now() - this.lastCommentCheck < 30000
+    )
+      return
     const comments = await this.comments()
+    this.lastCommentCheck = Date.now()
+    this.commentsDirty = false
     for (const [root, area, id, time, updated] of comments.sort(
       (a, b) => a[3] - b[3],
     )) {
@@ -225,6 +244,7 @@ class Session {
         )
         continue
       }
+      this.commentsDirty = true
       this.seen.set(id, 'queued')
       this.pending.set(id, { root, area })
       this.queue.push({
@@ -324,19 +344,13 @@ class Session {
       time: Date.now(),
       message: this.queue[0],
       ack: this.ack,
-      graph: this.graph,
-      tags: this.tags,
     })
     const signature = sign(this.key, body)
     let response = ''
     let code = 0
     const failed = () =>
       generation === this.generation &&
-      this.stop(
-        code === 503
-          ? 'Herdr tagging failed. Check the Logseq CLI and graph directory.'
-          : 'Herdr disconnected. Check the bridge and reconnect.',
-      )
+      this.stop('Herdr disconnected. Check the bridge and reconnect.')
     try {
       this.stream = await logseq.Network.fetchStream(
         {
@@ -360,7 +374,6 @@ class Session {
               if (sign(this.key, signature + payload) !== proof) return failed()
               this.queue.shift()
               this.ack = undefined
-              this.tags = []
               const { rows, reply } = JSON.parse(payload)
               await this.sync(rows, reply)
             } catch (error) {
@@ -399,6 +412,19 @@ async function connect() {
 }
 
 void logseq.ready(async () => {
+  logseq.DB.onChanged(({ txData, truncated }) => {
+    if (!active) return
+    if (
+      truncated ||
+      txData.some(
+        ([, attr]) =>
+          attr === ':block/title' ||
+          attr === ':block/parent' ||
+          attr === ':block/tags',
+      )
+    )
+      active.commentsDirty = true
+  })
   await logseq.App.onGraphChanged(async () => {
     if (active && Date.now() - active.lastPoll > 1500) await active.poll()
   })

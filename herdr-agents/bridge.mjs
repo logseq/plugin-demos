@@ -133,39 +133,6 @@ async function enqueue(item) {
   )
 }
 
-// QuickJS currently exposes inline tags only. Use the CLI to add class
-// membership to the exact blocks in the already running desktop graph.
-async function tagAgents(repo, uuids) {
-  const root = process.env.LOGSEQ_ROOT_DIR
-  const args = ['--output', 'json']
-  if (root) args.push('--root-dir', root)
-  const { stdout } = await run('logseq', ['server', 'list', ...args], {
-    timeout: 10000,
-  })
-  const server = JSON.parse(stdout).data.servers.find(
-    (s) => s.repo === repo && s.status === 'ready',
-  )
-  if (!server || server.host !== '127.0.0.1' || !Number.isInteger(server.port))
-    throw Error('Open the target graph in Logseq first')
-  const env = {
-    ...process.env,
-    LOGSEQ_CLI_BASE_URL: 'http://127.0.0.1:' + server.port,
-  }
-  async function upsert(...options) {
-    const result = await run(
-      'logseq',
-      ['upsert', ...options, '--graph', server.graph, ...args],
-      { env, timeout: 15000 },
-    )
-    if (JSON.parse(result.stdout).status !== 'ok') throw Error('Tagging failed')
-  }
-  await upsert('tag', '--name', 'Agent')
-  for (const uuid of uuids) {
-    if (!/^68657264-[0-9a-f-]{27}$/.test(uuid)) throw Error('Invalid block')
-    await upsert('block', '--uuid', uuid, '--update-tags', '["Agent"]')
-  }
-}
-
 function sign(text) {
   return createHmac('sha256', Buffer.from(key, 'hex'))
     .update(text)
@@ -195,7 +162,7 @@ const server = createServer(async (req, res) => {
       !timingSafeEqual(Buffer.from(signature), Buffer.from(sign(body)))
     )
       return res.writeHead(403).end()
-    const { time, message, ack, graph, tags } = JSON.parse(body)
+    const { time, message, ack } = JSON.parse(body)
     if (
       !Number.isSafeInteger(time) ||
       Math.abs(Date.now() - time) > 30000 ||
@@ -203,13 +170,6 @@ const server = createServer(async (req, res) => {
     )
       return res.writeHead(409).end()
     lastRequest = time
-    if (tags?.length) {
-      try {
-        await tagAgents(graph, tags)
-      } catch {
-        return res.writeHead(503).end()
-      }
-    }
     if (ack) replies.delete(ack)
     if (message) await enqueue(message)
     const payload = JSON.stringify({
