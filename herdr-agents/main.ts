@@ -86,6 +86,7 @@ class Session {
   readonly queue: Message[] = []
   readonly started = Date.now()
   page = ''
+  pageId = 0
   ack?: string
   tags: string[] = []
   generation = 0
@@ -104,25 +105,26 @@ class Session {
         (await logseq.Editor.getPage(pageName)) ||
         (await logseq.Editor.createPage(pageName))
       this.page = page.uuid
+      this.pageId = page.id
       // Navigation invalidates the current write context. Populate on the next poll.
       return logseq.App.navigate({ kind: 'page', uuid: this.page })
     }
     const blocks = await logseq.DB.q<BlockRow[]>(
       `[:find ?uuid ?title ?parent
       :in $ ?page
-      :where [?p :block/name ?page] [?b :block/page ?p]
+      :where [?b :block/page ?page]
         [?b :block/uuid ?uuid] [(str ?uuid) ?key]
         [(clojure.string/starts-with? ?key "68657264-")] [?b :block/title ?title]
         [?b :block/parent ?parentId] [?parentId :block/uuid ?parent]
         [(missing? $ ?b :logseq.property/deleted-at)]]`,
-      pageName.toLowerCase(),
+      this.pageId,
     )
     const tagged = new Set(
       await logseq.DB.q<string[]>(
         `[:find [?u ...]
-      :in $ ?page :where [?p :block/name ?page] [?b :block/page ?p]
+      :in $ ?page :where [?b :block/page ?page]
       [?b :block/tags ?t] [?t :block/title "Agent"] [?b :block/uuid ?u]]`,
-        pageName.toLowerCase(),
+        this.pageId,
       ),
     )
     const existing = new Map(blocks.map((row) => [row[0], row]))
@@ -182,8 +184,8 @@ class Session {
 
     const comments = await logseq.DB.q<Comment[]>(
       `[:find ?root ?area ?id ?time
-      :in $ ?since
-      :where [?p :block/name "herdr agents"] [?agent :block/page ?p]
+      :in $ ?since ?page
+      :where [?agent :block/page ?page]
         [?agent :block/uuid ?root] [?thread :block/parent ?agent]
         [?thread :block/tags :logseq.class/Comments] [?thread :block/uuid ?area]
         [?comment :block/parent ?thread] [?comment :block/tags :logseq.class/Comment]
@@ -192,6 +194,7 @@ class Session {
         [(missing? $ ?thread :logseq.property/deleted-at)]
         [(missing? $ ?comment :logseq.property/deleted-at)]]`,
       this.started,
+      this.pageId,
     )
     for (const [root, area, id, time] of comments.sort((a, b) => a[3] - b[3])) {
       const agent = leads.get(root)
