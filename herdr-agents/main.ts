@@ -14,7 +14,7 @@ interface Agent {
 }
 
 type BlockRow = [uuid: string, title: string, parent: string]
-type Comment = [string, string, string, string, number]
+type Comment = [root: string, area: string, id: string, created: number]
 type Message = Pick<Agent, 'address' | 'created'> & {
   id: string
   message: string
@@ -111,7 +111,8 @@ class Session {
       `[:find ?uuid ?title ?parent
       :in $ ?page
       :where [?p :block/name ?page] [?b :block/page ?p]
-        [?b :block/uuid ?uuid] [?b :block/title ?title]
+        [?b :block/uuid ?uuid] [(str ?uuid) ?key]
+        [(clojure.string/starts-with? ?key "68657264-")] [?b :block/title ?title]
         [?b :block/parent ?parentId] [?parentId :block/uuid ?parent]
         [(missing? $ ?b :logseq.property/deleted-at)]]`,
       pageName.toLowerCase(),
@@ -124,11 +125,7 @@ class Session {
         pageName.toLowerCase(),
       ),
     )
-    const existing = new Map(
-      blocks
-        .filter((row) => row[0].startsWith('68657264-'))
-        .map((row) => [row[0], row]),
-    )
+    const existing = new Map(blocks.map((row) => [row[0], row]))
     const byAddress = new Map(rows.map((row) => [row.address, row]))
     const ids = new Map<string, string>()
     const leads = new Map<string, Agent>()
@@ -162,7 +159,7 @@ class Session {
           budget--
         }
       }
-      if (!tagged.has(uuid)) this.tags.push(uuid)
+      if (this.tags.length < 12 && !tagged.has(uuid)) this.tags.push(uuid)
       existing.delete(uuid)
       ids.set(agent.address, uuid)
       if (agent.lead && !agent.parent) leads.set(uuid, agent)
@@ -184,25 +181,44 @@ class Session {
     }
 
     const comments = await logseq.DB.q<Comment[]>(
-      `[:find ?root ?area ?id ?text ?time
+      `[:find ?root ?area ?id ?time
       :in $ ?since
       :where [?p :block/name "herdr agents"] [?agent :block/page ?p]
         [?agent :block/uuid ?root] [?thread :block/parent ?agent]
         [?thread :block/tags :logseq.class/Comments] [?thread :block/uuid ?area]
         [?comment :block/parent ?thread] [?comment :block/tags :logseq.class/Comment]
-        [?comment :block/uuid ?id] [?comment :block/title ?text]
+        [?comment :block/uuid ?id]
         [?comment :block/created-at ?time] [(>= ?time ?since)]
         [(missing? $ ?thread :logseq.property/deleted-at)]
         [(missing? $ ?comment :logseq.property/deleted-at)]]`,
       this.started,
     )
-    for (const [root, area, id, text, time] of comments.sort(
-      (a, b) => a[4] - b[4],
-    )) {
+    for (const [root, area, id, time] of comments.sort((a, b) => a[3] - b[3])) {
       const agent = leads.get(root)
-      if (!agent || time < this.started || this.seen.has(id) || !text.trim())
-        continue
+      if (!agent || time < this.started || this.seen.has(id)) continue
+      // Fetch one new Lead comment at a time so a large paste cannot
+      // exhaust the result budget for every subsequent sync.
+      let text = ''
+      try {
+        const comment = await logseq.Editor.getBlock(id)
+        if (!comment?.title.trim()) continue
+        text = comment.title.replace(/\r\n?/g, '\n').replace(/\t/g, '    ')
+      } catch (error) {
+        if ((error as { code?: string })?.code !== 'Resource_limit') throw error
+      }
       this.seen.add(id)
+      // Reserve 4 KiB of the 24 KiB request for metadata and tag IDs.
+      if (
+        !text ||
+        /[\x00-\x09\x0b-\x1f\x7f]/.test(text) ||
+        utf8(JSON.stringify(text)).length > 20 * 1024
+      ) {
+        await logseq.UI.showMsg(
+          'Lead comment kept locally. Remove control characters or shorten the message.',
+          'warning',
+        )
+        continue
+      }
       this.pending.set(id, { root, area })
       this.queue.push({
         id,
@@ -210,6 +226,7 @@ class Session {
         created: agent.created,
         message: text,
       })
+      break
     }
     if (reply) {
       const [id, text] = reply
