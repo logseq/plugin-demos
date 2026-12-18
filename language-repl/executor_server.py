@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlparse
 
 MAX_CODE_BYTES = 8 * 1024
+MAX_REQUEST_BYTES = 24 * 1024
 TIMEOUT_SECONDS = 5
 RESPONSE_BUDGET_BYTES = 20 * 1024
 TOKEN = os.environ.get('LANGUAGE_REPL_TOKEN', '')
@@ -132,7 +133,7 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get('content-length') or 0)
         except ValueError:
             length = 0
-        if length <= 0 or length > MAX_CODE_BYTES + 4096:
+        if length <= 0 or length > MAX_REQUEST_BYTES:
             self.send_json({'ok': False, 'error': 'invalid request size'}, 413)
             return
         try:
