@@ -49,15 +49,15 @@ function g(e) {
     (w ? I !== Array.prototype : I !== Object.prototype && I !== null) && i("Invalid_request"), n.add(a);
     try {
       const _ = Object.getOwnPropertyDescriptors(a);
-      if (Reflect.ownKeys(_).some((T) => typeof T != "string") && i("Invalid_request"), w)
-        return a.length > 4096 && i("Resource_limit"), Object.keys(_).length !== a.length + 1 && i("Invalid_request"), Array.from({ length: a.length }, (T, z) => {
+      if (Reflect.ownKeys(_).some((O) => typeof O != "string") && i("Invalid_request"), w)
+        return a.length > 4096 && i("Resource_limit"), Object.keys(_).length !== a.length + 1 && i("Invalid_request"), Array.from({ length: a.length }, (O, z) => {
           const W = _[String(z)];
           return (!W || !("value" in W)) && i("Invalid_request"), s(W.value, f + 1);
         });
       const E = /* @__PURE__ */ Object.create(null);
-      for (const T of Object.keys(_)) {
-        const z = _[T];
-        "value" in z || i("Invalid_request"), z.value !== void 0 && (E[o(T)] = s(z.value, f + 1));
+      for (const O of Object.keys(_)) {
+        const z = _[O];
+        "value" in z || i("Invalid_request"), z.value !== void 0 && (E[o(O)] = s(z.value, f + 1));
       }
       return E;
     } finally {
@@ -167,7 +167,7 @@ function gt(e) {
 let K = null, J = null, Pe = !1, F = !1;
 const Z = /* @__PURE__ */ new Set(), qe = [], re = [];
 let je = 0;
-function Be(e) {
+function xe(e) {
   return Z.add(e), Promise.prototype.then.call(
     e,
     () => Z.delete(e),
@@ -176,7 +176,7 @@ function Be(e) {
 }
 class yt extends Promise {
   then(t, r) {
-    return Be(super.then(t, r));
+    return xe(super.then(t, r));
   }
 }
 function l(e) {
@@ -184,7 +184,7 @@ function l(e) {
   const t = e(K).catch((r) => {
     throw typeof r == "string" && ct.has(r) ? new C(r) : r;
   });
-  return Be(t);
+  return xe(t);
 }
 function pt(e) {
   return e !== void 0 && typeof e != "function" ? Promise.reject(new C("Unsupported")) : Pe ? e === void 0 ? Promise.resolve() : Promise.reject(new C("Unsupported")) : new yt(
@@ -245,7 +245,7 @@ function wt(e) {
   for (const r of Object.keys(t)) r !== "text" && i("Unsupported");
   return l((r) => r.querySimple(t));
 }
-const xe = /* @__PURE__ */ new Map(), pe = /* @__PURE__ */ new Map(), ge = /* @__PURE__ */ new Map();
+const Be = /* @__PURE__ */ new Map(), pe = /* @__PURE__ */ new Map(), ge = /* @__PURE__ */ new Map();
 function It(e) {
   let t = "";
   for (const r of e) t += `${r.length}:${r}`;
@@ -263,12 +263,12 @@ function _t(e, t, r) {
   r.set(n, t);
   let o = pe.get(n);
   return o || (o = At((s) => {
-    const a = xe.get(n);
+    const a = Be.get(n);
     if (a) return a(s);
   }), pe.set(n, o)), o;
 }
 function Ye(e) {
-  xe.delete(e);
+  Be.delete(e);
   const t = pe.get(e);
   return t ? (pe.delete(e), t) : null;
 }
@@ -296,7 +296,7 @@ function qt(e, t) {
       const o = Ye(n);
       o && r.push(o);
     }
-  for (const [n, o] of t) xe.set(n, o);
+  for (const [n, o] of t) Be.set(n, o);
   t.size === 0 ? ge.delete(e) : ge.set(e, new Set(t.keys())), Xe(r);
 }
 async function ye(e, t, r, n) {
@@ -330,14 +330,14 @@ async function ye(e, t, r, n) {
   i("Invalid_request");
 }
 const Ce = /* @__PURE__ */ new Map();
-let Se = !1, Oe = !1, Te = !1;
+let Se = !1, Te = !1, Oe = !1;
 function et() {
   if (Ce.size !== 0) {
     if (!K) {
-      Te = !0;
+      Oe = !0;
       return;
     }
-    Oe = !0, !Se && (Se = !0, Be(Promise.resolve().then(jt)));
+    Te = !0, !Se && (Se = !0, xe(Promise.resolve().then(jt)));
   }
 }
 async function Ee(e, t) {
@@ -350,8 +350,8 @@ async function Ee(e, t) {
   }
 }
 async function jt() {
-  for (; Oe; ) {
-    Oe = !1;
+  for (; Te; ) {
+    Te = !1;
     for (const [e, t] of Ce)
       try {
         await Ee(e, t);
@@ -594,7 +594,7 @@ function R(e, t) {
     }
   );
 }
-const Ot = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], Tt = /* @__PURE__ */ new Set([
+const Tt = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], Ot = /* @__PURE__ */ new Set([
   "host",
   "content-length",
   "transfer-encoding",
@@ -610,7 +610,7 @@ function Ve(e) {
   const n = typeof r.url == "string" ? /^https?:\/\/([^/?#]*)/i.exec(r.url)?.[1] : void 0;
   (typeof r.url != "string" || n === void 0 || n.length === 0 || !/^[A-Za-z0-9._:[\]-]+$/.test(n)) && i("Invalid_request"), P(r.url) > 2048 && i("Resource_limit");
   const o = r.method === void 0 ? "GET" : String(r.method).toUpperCase();
-  Ot.includes(o) || i("Invalid_request");
+  Tt.includes(o) || i("Invalid_request");
   const s = /* @__PURE__ */ Object.create(null);
   if (r.headers !== void 0) {
     (!r.headers || typeof r.headers != "object" || Array.isArray(r.headers)) && i("Invalid_request");
@@ -620,7 +620,7 @@ function Ve(e) {
     for (const [I, _] of f) {
       (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(I) || P(I) > 64 || typeof _ != "string" || /[\u0000-\u001f\u007f]/.test(_)) && i("Invalid_request"), P(_) > 2048 && i("Resource_limit");
       const E = I.toLowerCase();
-      (Tt.has(E) || w.has(E)) && i("Invalid_request"), w.add(E), s[I] = _;
+      (Ot.has(E) || w.has(E)) && i("Invalid_request"), w.add(E), s[I] = _;
     }
   }
   r.body !== void 0 && (typeof r.body != "string" && i("Invalid_request"), P(r.body) > 24 * 1024 && i("Resource_limit"));
@@ -639,7 +639,7 @@ function $t(e) {
 }
 const ie = /* @__PURE__ */ new Map();
 let Y = null;
-function Bt(e) {
+function xt(e) {
   if (e === void 0) return {};
   (!e || typeof e != "object" || Array.isArray(e)) && i("Invalid_request");
   const t = e, r = {};
@@ -650,7 +650,7 @@ function Bt(e) {
   }
   return r;
 }
-async function xt(e) {
+async function Bt(e) {
   const t = e.streamId;
   if (typeof t != "number" || !Number.isInteger(t)) return;
   const r = ie.get(t);
@@ -669,7 +669,7 @@ function Ct() {
   if (!Y) {
     const e = R(
       "network",
-      (t) => xt(t)
+      (t) => Bt(t)
     );
     Y = e, e.catch(() => {
       Y === e && (Y = null);
@@ -999,7 +999,7 @@ const b = q({
        finishes. Response/chunk/done/error notifications arrive as later
        network event invocations after the initiating invocation retires. */
     async fetchStream(e, t = {}) {
-      const r = Ve(e), n = Bt(t);
+      const r = Ve(e), n = xt(t);
       await Ct();
       const o = g(await l((a) => a.networkFetchStream(r)));
       (!o || typeof o != "object" || Array.isArray(o) || typeof o.streamId != "number" || !Number.isInteger(
@@ -1200,7 +1200,7 @@ async function oe(e, t) {
   K && i("Invalid_request"), K = e;
   try {
     const r = await t();
-    return Te && (Te = !1, et()), await tt(), r;
+    return Oe && (Oe = !1, et()), await tt(), r;
   } finally {
     try {
       for (; re.length; ) {
@@ -1295,8 +1295,12 @@ function Mt(e) {
   return t.length > 4 && t.endsWith("s") && (t = t.slice(0, -1)), t;
 }
 function Ie(e) {
-  const t = `${e.title} ${e.name}`.toLowerCase();
-  return /\d{1,2}(st|nd|rd|th), \d{4}/.test(t) || /(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(st|nd|rd|th)?,?\s+\d{4}/.test(t) || /\d{1,2}\s+(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s+\d{4}/.test(t) || /^\d{4}[-_]\d{2}[-_]\d{2}/.test(t);
+  const t = e.type;
+  if (typeof t == "string" && t) return t === "journal";
+  const r = e["journal?"];
+  if (typeof r == "boolean") return r;
+  const n = `${e.title} ${e.name}`.toLowerCase();
+  return /\d{1,2}(st|nd|rd|th), \d{4}/.test(n) || /(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(st|nd|rd|th)?,?\s+\d{4}/.test(n) || /\d{1,2}\s+(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s+\d{4}/.test(n) || /^\d{4}[-_]\d{2}[-_]\d{2}/.test(n);
 }
 function $e(e, t = [], r = 0) {
   for (const n of e) {
@@ -1367,9 +1371,9 @@ b.ready(async () => {
         const G = `${h}->${A}`;
         M.has(G) || (M.add(G), $.push(c)), Q.has(h) || Q.set(h, /* @__PURE__ */ new Set()), S.has(A) || S.set(A, /* @__PURE__ */ new Set()), Q.get(h).add(A), S.get(A).add(h);
       }
-      const B = (c) => (S.get(c)?.size ?? 0) + (Q.get(c)?.size ?? 0), x = [], nt = j.filter((c) => !Ie(c) && B(c.uuid) === 0).sort((c, h) => (h.updatedAt ?? 0) - (c.updatedAt ?? 0)).slice(0, 4);
+      const x = (c) => (S.get(c)?.size ?? 0) + (Q.get(c)?.size ?? 0), B = [], nt = j.filter((c) => !Ie(c) && x(c.uuid) === 0).sort((c, h) => (h.updatedAt ?? 0) - (c.updatedAt ?? 0)).slice(0, 4);
       for (const c of nt)
-        x.push({
+        B.push({
           id: `orphan:${c.uuid}`,
           agent: "Graph Gardener",
           kind: "orphan",
@@ -1379,9 +1383,9 @@ b.ready(async () => {
           targetTitle: c.title,
           targetUuid: c.uuid
         });
-      const it = new Set($.map((c) => `${c[3]}->${c[1]}`)), ot = $.filter((c) => !it.has(`${c[1]}->${c[3]}`)).sort((c, h) => B(h[3]) - B(c[3])).slice(0, 4);
+      const it = new Set($.map((c) => `${c[3]}->${c[1]}`)), ot = $.filter((c) => !it.has(`${c[1]}->${c[3]}`)).sort((c, h) => x(h[3]) - x(c[3])).slice(0, 4);
       for (const c of ot)
-        x.push({
+        B.push({
           id: `backlink:${c[1]}:${c[3]}`,
           agent: "Graph Gardener",
           kind: "backlink",
@@ -1401,7 +1405,7 @@ b.ready(async () => {
       const st = [...se.values()].filter((c) => c.length > 1).slice(0, 3);
       for (const c of st) {
         const h = c.map((A) => A.title).sort();
-        x.push({
+        B.push({
           id: `duplicate:${h.join("|")}`,
           agent: "Graph Gardener",
           kind: "duplicate",
@@ -1412,7 +1416,7 @@ b.ready(async () => {
           report: `Merge review: ${h.map((A) => `[[${A}]]`).join(" / ")} — compare scope, choose a canonical page, then manually move or rewrite references.`
         });
       }
-      const at = j.filter((c) => !Ie(c) && B(c.uuid) >= 2).sort((c, h) => B(h.uuid) - B(c.uuid)).slice(0, 8);
+      const at = j.filter((c) => !Ie(c) && x(c.uuid) >= 2).sort((c, h) => x(h.uuid) - x(c.uuid)).slice(0, 8);
       let Ue = 0;
       for (const c of at) {
         if (Ue >= 3) break;
@@ -1420,12 +1424,12 @@ b.ready(async () => {
           const h = await b.Editor.getPageBlocksTree(c.uuid);
           if ($e(h).slice(0, 12).some((le) => /(^|\s)(type|tags)::/i.test(le) || /#(?:\w|-)+/.test(le))) continue;
           const ce = /(^|\/)projects?(\/|$)/i.test(c.name) || /project/i.test(c.title) ? "project" : /(^|\/)people(\/|$)|(^|\/)persons?(\/|$)/i.test(c.name) ? "person" : "concept";
-          x.push({
+          B.push({
             id: `entity:${c.uuid}`,
             agent: "Entity Curator",
             kind: "entity-type",
             title: `Unclassified entity page: ${c.title}`,
-            evidence: `The page has ${B(c.uuid)} graph connections but no visible type or tag classification in its first blocks. Applying adds a reviewable type property.`,
+            evidence: `The page has ${x(c.uuid)} graph connections but no visible type or tag classification in its first blocks. Applying adds a reviewable type property.`,
             actionLabel: `Mark ${ce}`,
             targetTitle: c.title,
             targetUuid: c.uuid,
@@ -1436,8 +1440,8 @@ b.ready(async () => {
       }
       const ae = await w();
       if (ae?.uuid) {
-        const c = await b.Editor.getPageBlocksTree(ae.uuid), h = $e(c), A = rt(c).map(Gt), G = A.filter((O) => ["TODO", "DOING", "NOW", "LATER"].includes(O)).length, ce = A.filter((O) => O === "DONE").length, le = h.filter((O) => !O.includes("Agent Steward insight:")), Re = [...Vt(le).entries()].sort((O, De) => De[1] - O[1] || O[0].localeCompare(De[0])).slice(0, 3).map(([O]) => `[[${O}]]`), ze = `Agent Steward insight: ${G} open task${G === 1 ? "" : "s"}, ${ce} completed${Re.length ? `; active topics ${Re.join(", ")}` : "; no strong recurring page topics yet"}.`;
-        x.unshift({
+        const c = await b.Editor.getPageBlocksTree(ae.uuid), h = $e(c), A = rt(c).map(Gt), G = A.filter((T) => ["TODO", "DOING", "NOW", "LATER"].includes(T)).length, ce = A.filter((T) => T === "DONE").length, le = h.filter((T) => !T.includes("Agent Steward insight:")), Re = [...Vt(le).entries()].sort((T, De) => De[1] - T[1] || T[0].localeCompare(De[0])).slice(0, 3).map(([T]) => `[[${T}]]`), ze = `Agent Steward insight: ${G} open task${G === 1 ? "" : "s"}, ${ce} completed${Re.length ? `; active topics ${Re.join(", ")}` : "; no strong recurring page topics yet"}.`;
+        B.unshift({
           id: `journal:${ae.uuid}:${Ht(ze)}`,
           agent: "Journal Analyst",
           kind: "journal-insight",
@@ -1449,7 +1453,7 @@ b.ready(async () => {
         });
       }
       if (u !== a) return;
-      e.value = x.slice(0, Rt), o.value = x.length ? `${x.length} evidence-backed suggestion${x.length === 1 ? "" : "s"} across ${j.length} pages and ${$.length} unique page links.` : `No stewardship suggestions found across ${j.length} pages and ${$.length} unique page links.`;
+      e.value = B.slice(0, Rt), o.value = B.length ? `${B.length} evidence-backed suggestion${B.length === 1 ? "" : "s"} across ${j.length} pages and ${$.length} unique page links.` : `No stewardship suggestions found across ${j.length} pages and ${$.length} unique page links.`;
     } catch (v) {
       o.value = `Scan failed: ${Ae(v)}`;
     } finally {
@@ -1501,7 +1505,7 @@ b.ready(async () => {
         if (Kt(v))
           throw new Error("cleartext HTTP is only allowed for loopback providers; use HTTPS or a local Ollama endpoint");
         const L = e.value.slice(0, 10).map(
-          ($, B) => `${B + 1}. [${$.agent}] ${$.title}
+          ($, x) => `${x + 1}. [${$.agent}] ${$.title}
 Evidence: ${$.evidence}`
         ).join(`
 `), S = await b.Network.fetch({
@@ -1540,7 +1544,7 @@ ${Je(L, 6e3)}`
       }
     }
   }
-  function T(u, v, j) {
+  function O(u, v, j) {
     const D = e.value.filter((L) => L.agent === u).length;
     return p.column({ gap: 4, padding: 10, widthViewport: 0.22, background: "#111827", borderColor: j, borderWidth: 1, cornerRadius: 10 }, [
       p.text({ content: u, size: 13, weight: 750, color: j }),
@@ -1585,9 +1589,9 @@ ${Je(L, 6e3)}`
           ])
         ]),
         p.row({ gap: 8, flexWrap: !0 }, [
-          T("Graph Gardener", "Orphans, duplicate concepts, and missing backlinks", ke),
-          T("Journal Analyst", "Daily insight and knowledge-gap signals", Ze),
-          T("Entity Curator", "Entity classification and maintenance suggestions", Fe)
+          O("Graph Gardener", "Orphans, duplicate concepts, and missing backlinks", ke),
+          O("Journal Analyst", "Daily insight and knowledge-gap signals", Ze),
+          O("Entity Curator", "Entity classification and maintenance suggestions", Fe)
         ]),
         p.text({ content: o.value, size: 12, color: N, lineHeight: 17 }),
         ...s.value ? [p.column({ gap: 5, padding: 10, background: "#172033", borderColor: "#4263eb", borderWidth: 1, cornerRadius: 10 }, [

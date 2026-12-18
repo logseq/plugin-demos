@@ -103,6 +103,10 @@ function normalizeConcept(title: string): string {
 }
 
 function looksJournal(page: PageMeta): boolean {
+  const explicitType = (page as any).type
+  if (typeof explicitType === 'string' && explicitType) return explicitType === 'journal'
+  const legacyJournal = (page as any)['journal?']
+  if (typeof legacyJournal === 'boolean') return legacyJournal
   const value = `${page.title} ${page.name}`.toLowerCase()
   return /\d{1,2}(st|nd|rd|th), \d{4}/.test(value)
     || /(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(st|nd|rd|th)?,?\s+\d{4}/.test(value)
