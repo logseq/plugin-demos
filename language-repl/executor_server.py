@@ -13,9 +13,15 @@ TIMEOUT_SECONDS = 5
 TOKEN = os.environ.get('LANGUAGE_REPL_TOKEN', '')
 
 
+def output_text(value):
+    if isinstance(value, bytes):
+        return value.decode(errors='replace')
+    return value or ''
+
+
 def completed(language, started, process, stdout=None, stderr=None):
-    out = process.stdout if stdout is None else stdout
-    err = process.stderr if stderr is None else stderr
+    out = output_text(process.stdout if stdout is None else stdout)
+    err = output_text(process.stderr if stderr is None else stderr)
     if language == 'ocaml':
         lines = []
         skipped_banner = False
@@ -60,8 +66,8 @@ def execute(language, code):
         return {
             'ok': False,
             'error': f'Execution timed out after {TIMEOUT_SECONDS} seconds.',
-            'stdout': error.stdout or '',
-            'stderr': error.stderr or '',
+            'stdout': output_text(error.stdout),
+            'stderr': output_text(error.stderr),
             'durationMs': round((time.monotonic() - started) * 1000),
         }
     except Exception as error:
