@@ -67,7 +67,7 @@ const THEMES: Record<'light' | 'dark', Theme> = {
 const IMAGE_PATTERN = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/
 const LINK_PATTERN = /\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
 const DISPLAY_MATH = /\$\$([\s\S]+?)\$\$/
-const INLINE_MATH = /(?<![$\\])\$([^$\n]+?)\$(?!\$)/
+const INLINE_MATH = /(?<![$\\])\$(?!\s)([^$\n]+?)(?<!\s)\$(?![\d$])/
 const MEDIA_EXTENSIONS = /\.(mp4|webm|mov|m4v|mp3|wav|ogg|m4a)(\?.*)?$/i
 const VIDEO_EXTENSIONS = /\.(mp4|webm|mov|m4v)(\?.*)?$/i
 const AUDIO_EXTENSIONS = /\.(mp3|wav|ogg|m4a)(\?.*)?$/i
@@ -75,7 +75,12 @@ const MAX_RENDER_BLOCKS = 24
 const MAX_DEPTH = 3
 
 function stripMarkup(text: string): string {
-  return text
+  const codeSpans: string[] = []
+  const protectedText = text.replace(/`([^`]*)`/g, (_match, code) => {
+    codeSpans.push(String(code))
+    return `\u0001${codeSpans.length - 1}\u0001`
+  })
+  const stripped = protectedText
     .replace(LINK_PATTERN, '$1')
     .replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, '$2')
     .replace(/\[\[([^\]]*)\]\]/g, '$1')
@@ -86,16 +91,32 @@ function stripMarkup(text: string): string {
     .replace(/==(.*?)==/g, '$1')
     .replace(/`([^`]*)`/g, '$1')
     .trim()
+  return stripped.replace(/\u0001(\d+)\u0001/g, (_match, index) => codeSpans[Number(index)] ?? '')
 }
 
 function stripStructuralLines(raw: string): string {
-  return raw
-    .split('\n')
-    .filter((line) => !/^\s*[A-Za-z0-9_.-]+::\s*/.test(line))
-    .filter((line) => !/^\s*collapsed::/.test(line))
-    .join('\n')
-    .replace(/:LOGBOOK:[\s\S]*?:END:/m, '')
-    .trim()
+  const output: string[] = []
+  let inFence = false
+  let inLogbook = false
+  for (const line of raw.split('\n')) {
+    if (/^```/.test(line.trim())) {
+      if (!inLogbook) output.push(line)
+      inFence = !inFence
+      continue
+    }
+    if (inLogbook) {
+      if (/:END:/.test(line)) inLogbook = false
+      continue
+    }
+    if (!inFence && /:LOGBOOK:/.test(line)) {
+      inLogbook = true
+      continue
+    }
+    if (!inFence && /^\s*collapsed::/.test(line)) continue
+    if (!inFence && /^\s*[A-Za-z0-9_.-]+::\s*/.test(line)) continue
+    output.push(line)
+  }
+  return output.join('\n').trim()
 }
 
 function normalizeAssetUrl(url: string): string | null {
@@ -133,12 +154,91 @@ function blockHidden(block: BlockNode): boolean {
   return /(?:data|slide)-visibility::\s*hidden/i.test(content)
 }
 
+function displayTypeOf(block: BlockNode): string | null {
+  const record = block as Record<string, unknown>
+  const value = record[':logseq.property.node/display-type'] ?? record.displayType
+  return typeof value === 'string' ? value : null
+}
+
+function joinDisplayMathLines(lines: string[]): string[] {
+  const output: string[] = []
+  let mathLines: string[] | null = null
+  for (const line of lines) {
+    const delimiterCount = (line.match(/\$\$/g) ?? []).length
+    if (mathLines) {
+      mathLines.push(line)
+      if (delimiterCount % 2 === 1) {
+        output.push(mathLines.join('\n'))
+        mathLines = null
+      }
+      continue
+    }
+    if (delimiterCount % 2 === 1) {
+      mathLines = [line]
+    } else {
+      output.push(line)
+    }
+  }
+  if (mathLines) output.push(...mathLines)
+  return output
+}
+
 function linesToRenderBlocks(lines: string[], depth: number, output: RenderBlock[]): void {
   let inCode = false
   let codeLines: string[] = []
   const flushCode = () => {
     if (codeLines.length) output.push({ kind: 'code', text: codeLines.join('\n'), depth })
     codeLines = []
+  }
+
+  const pushText = (sourceLine: string, part: string) => {
+    const clean = stripMarkup(part)
+    if (!clean) return
+    output.push({
+      kind: 'text',
+      text: withoutHeadingMarker(clean),
+      depth,
+      heading: headingLevel(sourceLine),
+      quote: /^\s*>\s?/.test(sourceLine),
+    })
+  }
+
+  const pushRichLine = (sourceLine: string) => {
+    let rest = sourceLine
+    while (rest) {
+      const image = IMAGE_PATTERN.exec(rest)
+      const displayMath = DISPLAY_MATH.exec(rest)
+      const inlineMath = INLINE_MATH.exec(rest)
+      let best: { kind: 'image' | 'math'; match: RegExpExecArray; display: boolean } | null = null
+      if (image) best = { kind: 'image', match: image, display: false }
+      if (displayMath && (!best || displayMath.index < best.match.index)) best = { kind: 'math', match: displayMath, display: true }
+      if (inlineMath && (!best || inlineMath.index < best.match.index)) best = { kind: 'math', match: inlineMath, display: false }
+      if (!best) {
+        pushText(sourceLine, rest)
+        return
+      }
+
+      pushText(sourceLine, rest.slice(0, best.match.index))
+      if (best.kind === 'image') {
+        const url = normalizeAssetUrl(best.match[2])
+        if (url && MEDIA_EXTENSIONS.test(url)) {
+          const mediaKind = VIDEO_EXTENSIONS.test(url) ? 'video' : AUDIO_EXTENSIONS.test(url) ? 'audio' : null
+          if (mediaKind) output.push({ kind: 'media', url, mediaKind, depth })
+        } else if (url) {
+          output.push({ kind: 'image', url, alt: best.match[1] || 'slide image', depth })
+        } else {
+          pushText(sourceLine, best.match[0])
+        }
+      } else {
+        output.push({
+          kind: 'math',
+          tex: String(best.match[1] ?? '').trim(),
+          display: best.display,
+          depth,
+        })
+      }
+      rest = rest.slice(best.match.index + best.match[0].length)
+    }
   }
 
   for (const original of lines) {
@@ -152,44 +252,7 @@ function linesToRenderBlocks(lines: string[], depth: number, output: RenderBlock
       codeLines.push(line)
       continue
     }
-
-    const image = IMAGE_PATTERN.exec(line)
-    if (image) {
-      const url = normalizeAssetUrl(image[2])
-      if (url && MEDIA_EXTENSIONS.test(url)) {
-        const mediaKind = VIDEO_EXTENSIONS.test(url) ? 'video' : AUDIO_EXTENSIONS.test(url) ? 'audio' : null
-        if (mediaKind) output.push({ kind: 'media', url, mediaKind, depth })
-      } else if (url) {
-        output.push({ kind: 'image', url, alt: image[1] || 'slide image', depth })
-      }
-      const remainder = stripMarkup(line.replace(image[0], ''))
-      if (remainder) output.push({ kind: 'text', text: remainder, depth, heading: headingLevel(line), quote: false })
-      continue
-    }
-
-    const displayMath = DISPLAY_MATH.exec(line)
-    const inlineMath = displayMath ? null : INLINE_MATH.exec(line)
-    if (displayMath || inlineMath) {
-      output.push({
-        kind: 'math',
-        tex: String((displayMath ?? inlineMath)?.[1] ?? '').trim(),
-        display: displayMath != null,
-        depth,
-      })
-      const remainder = stripMarkup(line.replace((displayMath ?? inlineMath)?.[0] ?? '', ''))
-      if (remainder) output.push({ kind: 'text', text: remainder, depth, heading: headingLevel(line), quote: false })
-      continue
-    }
-
-    const clean = stripMarkup(line)
-    if (!clean) continue
-    output.push({
-      kind: 'text',
-      text: withoutHeadingMarker(clean),
-      depth,
-      heading: headingLevel(line),
-      quote: /^\s*>\s?/.test(line),
-    })
+    pushRichLine(line)
   }
   if (inCode) flushCode()
 }
@@ -197,7 +260,12 @@ function linesToRenderBlocks(lines: string[], depth: number, output: RenderBlock
 function collectRenderBlocks(block: BlockNode, depth: number, output: RenderBlock[]): void {
   if (output.length >= MAX_RENDER_BLOCKS || blockHidden(block)) return
   const content = stripStructuralLines(String(block.content ?? ''))
-  if (content) linesToRenderBlocks(content.split('\n'), depth, output)
+  if (displayTypeOf(block) === 'math') {
+    const tex = content.trim()
+    if (tex) output.push({ kind: 'math', tex, display: true, depth })
+  } else if (content) {
+    linesToRenderBlocks(joinDisplayMathLines(content.split('\n')), depth, output)
+  }
   if (block.collapsed || depth >= MAX_DEPTH) return
   for (const child of block.children ?? []) {
     if (output.length >= MAX_RENDER_BLOCKS) return
