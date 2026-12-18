@@ -1420,7 +1420,7 @@ b.ready(async () => {
       const se = await w();
       if (se?.uuid) {
         const c = await b.Editor.getPageBlocksTree(se.uuid), p = Te(c), _ = p.filter((U) => /\b(TODO|DOING|NOW|LATER)\b/.test(U)).length, Z = p.filter((U) => /\bDONE\b/.test(U)).length, J = [...Nt(p).entries()].sort((U, Ce) => Ce[1] - U[1] || U[0].localeCompare(Ce[0])).slice(0, 3).map(([U]) => `[[${U}]]`), ae = `Agent Steward insight: ${_} open task${_ === 1 ? "" : "s"}, ${Z} completed${J.length ? `; active topics ${J.join(", ")}` : "; no strong recurring page topics yet"}.`;
-        S.push({
+        S.unshift({
           id: `journal:${se.uuid}`,
           agent: "Journal Analyst",
           kind: "journal-insight",

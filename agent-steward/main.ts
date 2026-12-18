@@ -299,7 +299,7 @@ void logseq.ready(async () => {
           .slice(0, 3)
           .map(([name]) => `[[${name}]]`)
         const report = `Agent Steward insight: ${openTasks} open task${openTasks === 1 ? '' : 's'}, ${doneTasks} completed${topics.length ? `; active topics ${topics.join(', ')}` : '; no strong recurring page topics yet'}.`
-        next.push({
+        next.unshift({
           id: `journal:${today.uuid}`,
           agent: 'Journal Analyst',
           kind: 'journal-insight',
