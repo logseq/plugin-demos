@@ -1504,7 +1504,8 @@ x.ready(async () => {
     ]), wt = l.column({ gap: 11, padding: 16, width: m.panelWidth, background: et, borderColor: tt, borderWidth: 1, cornerRadius: 16 }, [
       l.row({ main: "space-between", cross: "center" }, [
         l.text({ content: "Rubik's Cube", size: 20, weight: 750, color: F }),
-        l.text({ content: D() ? "solved" : "mixed", size: 11, weight: 700, color: D() ? "#34d399" : ke })
+        l.text({ content: D() ? "solved" : "mixed", size: 11, weight: 700, color: D() ? "#34d399" : ke }),
+        U
       ]),
       l.text({ content: G.value, size: 13, color: D() && i.length ? "#6ee7b7" : F, lineHeight: 19 }),
       l.column({ gap: 7 }, [
@@ -1531,8 +1532,7 @@ x.ready(async () => {
           l.text({ content: _, size: 11, color: F, mono: !0, lineHeight: 16 })
         ]),
         l.text({ content: "Click any sticker to turn that face clockwise, or select a face and apply clockwise, inverse, or half turns in standard notation.", size: 11, color: V, lineHeight: 16 })
-      ],
-      U
+      ]
     ]), kt = m.compact ? te : wt;
     return l.overlay([
       l.canvas({

@@ -400,6 +400,7 @@ void logseq.ready(async () => {
       ui.row({ main: 'space-between', cross: 'center' }, [
         ui.text({ content: "Rubik's Cube", size: 20, weight: 750, color: INK }),
         ui.text({ content: cubeIsSolved() ? 'solved' : 'mixed', size: 11, weight: 700, color: cubeIsSolved() ? '#34d399' : ACCENT }),
+        closeButton,
       ]),
       ui.text({ content: status.value, size: 13, color: cubeIsSolved() && history.length ? '#6ee7b7' : INK, lineHeight: 19 }),
       ui.column({ gap: 7 }, [
@@ -427,7 +428,6 @@ void logseq.ready(async () => {
         ]),
         ui.text({ content: 'Click any sticker to turn that face clockwise, or select a face and apply clockwise, inverse, or half turns in standard notation.', size: 11, color: MUTED, lineHeight: 16 }),
       ]),
-      closeButton,
     ])
 
     const activePanel = canvasView.compact ? compactPanel : panel
