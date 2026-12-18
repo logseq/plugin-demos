@@ -1312,7 +1312,7 @@ B.ready(async () => {
     }
   }
   function V() {
-    const c = Math.max(760, Math.round(R.width * 0.9)), y = Math.max(560, Math.round(R.height * 0.82)), w = c < 980 ? 224 : 286, h = Math.max(420, c - w - 24);
+    const c = Math.max(760, Math.round(R.width * 0.9)), y = Math.max(280, Math.round(R.height * 0.78)), w = c < 980 ? 224 : 286, h = Math.max(420, c - w - 24);
     return {
       width: c,
       height: y,

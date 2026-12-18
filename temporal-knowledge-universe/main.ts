@@ -163,7 +163,7 @@ void logseq.ready(async () => {
 
   function metrics(): { width: number; height: number; universeWidth: number; centerX: number; centerY: number; timelineY: number; railStart: number; railEnd: number } {
     const width = Math.max(760, Math.round(hostViewport.width * 0.9))
-    const height = Math.max(560, Math.round(hostViewport.height * 0.82))
+    const height = Math.max(280, Math.round(hostViewport.height * 0.78))
     const panelWidth = width < 980 ? 224 : 286
     const universeWidth = Math.max(420, width - panelWidth - 24)
     return {
