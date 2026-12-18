@@ -197,10 +197,11 @@ void logseq.ready(async () => {
     aiSummary.value = ''
     status.value = 'Agents are scanning the graph…'
     try {
-      const pages = ((await logseq.Editor.getAllPages()) as PageMeta[])
-        .filter((page) => page?.uuid && page.title && page.title !== STEWARD_PAGE)
+      const allPages = ((await logseq.Editor.getAllPages()) as PageMeta[])
+        .filter((page) => page?.uuid && page.title)
+      const pages = allPages.filter((page) => page.title !== STEWARD_PAGE)
       const rows = normalizeRows(await logseq.DB.q(EDGE_QUERY))
-      const byUuid = new Map(pages.map((page) => [page.uuid, page]))
+      const byUuid = new Map(allPages.map((page) => [page.uuid, page]))
       const inbound = new Map<string, Set<string>>()
       const outbound = new Map<string, Set<string>>()
       const pairKeys = new Set<string>()
