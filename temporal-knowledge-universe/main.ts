@@ -78,7 +78,8 @@ function normalizeRows(rows: unknown): RawEdge[] {
 }
 
 function clip(value: string, length = 28): string {
-  return value.length > length ? `${value.slice(0, Math.max(1, length - 1))}…` : value
+  const characters = Array.from(value)
+  return characters.length > length ? `${characters.slice(0, Math.max(1, length - 1)).join('')}…` : value
 }
 
 function hashText(value: string): number {

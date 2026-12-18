@@ -1262,7 +1262,8 @@ function Nt(e) {
   );
 }
 function me(e, t = 28) {
-  return e.length > t ? `${e.slice(0, Math.max(1, t - 1))}…` : e;
+  const n = Array.from(e);
+  return n.length > t ? `${n.slice(0, Math.max(1, t - 1)).join("")}…` : e;
 }
 function Ht(e) {
   let t = 2166136261;
