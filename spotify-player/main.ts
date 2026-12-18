@@ -214,8 +214,8 @@ void logseq.ready(async () => {
     if (!needle || searching.value) return
     searching.value = true
     try {
-      const payload = await spotify(`/search?q=${encodeURIComponent(needle)}&type=track&limit=5`)
-      results.value = ((payload?.tracks?.items ?? []) as SpotifyTrack[]).map(searchTrack).filter((track) => track.uri)
+      const payload = await spotify(`/search?q=${encodeURIComponent(needle)}&type=track&limit=4`)
+      results.value = ((payload?.tracks?.items ?? []) as SpotifyTrack[]).slice(0, 4).map(searchTrack).filter((track) => track.uri)
       status.value = results.value.length ? `Found ${results.value.length} tracks.` : 'No matching tracks.'
     } catch (error) {
       status.value = error instanceof Error ? error.message : String(error)
@@ -230,25 +230,36 @@ void logseq.ready(async () => {
     )
   }
 
-  function transportButton(label: string, onPress: () => void, primary = false): unknown {
+  function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline', accessibilityLabel = label): unknown {
+    /* Composite content keeps changing button text reactive in the current
+       portable host; a plain label prop is applied only on the initial mount. */
     return ui.button({
-      label: acting.value ? '…' : label,
-      variant: primary ? 'primary' : 'outline',
+      label: accessibilityLabel,
+      variant,
       onPress,
+      children: [
+        ui.row({ paddingHorizontal: 12, paddingVertical: 8, main: 'center', cross: 'center' }, [
+          ui.text({ content: label, size: 13, weight: variant === 'primary' ? 650 : 550 }),
+        ]),
+      ],
     })
+  }
+
+  function transportButton(label: string, onPress: () => void, primary = false, accessibilityLabel = label): unknown {
+    return labeledButton(acting.value ? '…' : label, onPress, primary ? 'primary' : 'outline', accessibilityLabel)
   }
 
   function nowPlayingCard(): unknown {
     const state = player.value
     const progress = state.durationMs > 0 ? Math.max(0, Math.min(1, state.progressMs / state.durationMs)) : 0
-    return ui.column({ gap: 10, padding: 12, background: SURFACE, borderColor: BORDER, borderWidth: 1, cornerRadius: 14 }, [
+    return ui.column({ gap: 10, padding: 12, height: 175, background: SURFACE, borderColor: BORDER, borderWidth: 1, cornerRadius: 14 }, [
       ui.row({ gap: 12, cross: 'center' }, [
         state.imageUrl
           ? ui.image({ url: state.imageUrl, alt: state.album || 'Album artwork', width: 72, height: 72 })
           : ui.column({ width: 72, height: 72, background: '#1e293b', cornerRadius: 8, main: 'center', cross: 'center' }, [
               ui.text({ content: '♪', size: 28, color: MUTED }),
             ]),
-        ui.column({ gap: 3, shrink: true }, [
+        ui.column({ gap: 3, shrink: 1 }, [
           ui.text({ content: clip(state.trackName, 44), size: 17, weight: 700, color: TEXT, lineHeight: 22 }),
           ui.text({ content: clip(state.artists, 54), size: 13, color: state.empty ? MUTED : '#cbd5e1', lineHeight: 18 }),
           ui.text({ content: state.album ? clip(state.album, 54) : state.deviceName, size: 12, color: MUTED, lineHeight: 16 }),
@@ -260,13 +271,13 @@ void logseq.ready(async () => {
         ui.text({ content: formatMs(state.durationMs), size: 11, color: MUTED }),
       ]),
       ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
-        transportButton('Prev', previous),
-        transportButton(state.isPlaying ? 'Pause' : 'Play', playPause, true),
-        transportButton('Next', next),
-        transportButton('−', () => void volumeBy(-10)),
+        transportButton('Prev', previous, false, 'Previous track'),
+        transportButton(state.isPlaying ? 'Pause' : 'Play', playPause, true, 'Play or pause'),
+        transportButton('Next', next, false, 'Next track'),
+        transportButton('−', () => void volumeBy(-10), false, 'Decrease volume'),
         ui.text({ content: `${state.volume}%`, size: 12, color: MUTED }),
-        transportButton('+', () => void volumeBy(10)),
-        ui.button({ label: loading.value ? 'Refreshing…' : 'Refresh', variant: 'ghost', onPress: () => void refresh() }),
+        transportButton('+', () => void volumeBy(10), false, 'Increase volume'),
+        labeledButton(loading.value ? 'Refreshing…' : 'Refresh', () => void refresh(), 'ghost', 'Refresh'),
       ]),
       ...(state.previewUrl
         ? [ui.media({ kind: 'audio', url: state.previewUrl, width: 300, height: 44 })]
@@ -275,19 +286,19 @@ void logseq.ready(async () => {
   }
 
   function resultRow(track: SearchTrack): unknown {
-    return ui.row({ gap: 10, cross: 'center', padding: 8, borderColor: BORDER, borderWidth: 1, cornerRadius: 10 }, [
+    return ui.row({ gap: 10, cross: 'center', padding: 8, widthViewport: 0.42, borderColor: BORDER, borderWidth: 1, cornerRadius: 10 }, [
       track.imageUrl
         ? ui.image({ url: track.imageUrl, alt: track.name, width: 40, height: 40 })
         : ui.column({ width: 40, height: 40, background: '#1e293b', cornerRadius: 6 }, []),
-      ui.column({ gap: 2, shrink: true }, [
+      ui.column({ gap: 2, widthViewport: 0.28 }, [
         ui.text({ content: clip(track.name, 36), size: 13, weight: 650, color: TEXT, lineHeight: 17 }),
         ui.text({ content: clip(track.artists, 42), size: 11, color: MUTED, lineHeight: 15 }),
       ]),
-      ui.button({ label: 'Play', variant: 'outline', onPress: () => void playTrack(track) }),
+      labeledButton('Play', () => void playTrack(track)),
     ])
   }
 
-  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.46, height: 0.68, chrome: 'framed' }, () => {
+  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.46, height: 0.84, chrome: 'framed' }, () => {
     return ui.column({ gap: 10, padding: 2 }, [
       nowPlayingCard(),
       ui.text({ content: status.value, size: 12, color: tokenMissing.value ? '#fca5a5' : MUTED, lineHeight: 17 }),
@@ -304,9 +315,11 @@ void logseq.ready(async () => {
               onSubmit: () => void search(),
             }),
           ]),
-          ui.button({ label: searching.value ? 'Searching…' : 'Search', variant: 'primary', onPress: () => void search() }),
+          labeledButton(searching.value ? 'Searching…' : 'Search', () => void search(), 'primary', 'Search'),
         ]),
-        ...(results.value.length ? results.value.map(resultRow) : []),
+        ...(results.value.length
+          ? [ui.column({ gap: 8 }, results.value.map(resultRow))]
+          : []),
       ]),
       ui.text({
         content: 'Controls the active Spotify device; audio keeps playing there. Manual tokens expire and are stored as ordinary plugin settings.',
