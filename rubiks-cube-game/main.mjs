@@ -164,7 +164,7 @@ function mt(e) {
     grantedCapabilities: Object.freeze([...t])
   });
 }
-let V = null, G = null, _e = !1, L = !1;
+let L = null, G = null, _e = !1, V = !1;
 const K = /* @__PURE__ */ new Set(), qe = [], ie = [];
 let Ae = 0;
 function Te(e) {
@@ -180,8 +180,8 @@ class vt extends Promise {
   }
 }
 function c(e) {
-  if (!V) return Promise.reject(new S("Invalid_request"));
-  const t = e(V).catch((r) => {
+  if (!L) return Promise.reject(new S("Invalid_request"));
+  const t = e(L).catch((r) => {
     throw typeof r == "string" && yt.has(r) ? new S(r) : r;
   });
   return Te(t);
@@ -333,7 +333,7 @@ const Ee = /* @__PURE__ */ new Map();
 let Pe = !1, xe = !1, je = !1;
 function rt() {
   if (Ee.size !== 0) {
-    if (!V) {
+    if (!L) {
       je = !0;
       return;
     }
@@ -515,7 +515,7 @@ const d = A({
   }
 });
 function le(e, t, r) {
-  if (!L) return Promise.reject(new S("Unsupported"));
+  if (!V) return Promise.reject(new S("Unsupported"));
   typeof r != "function" && o("Invalid_request");
   const n = f(t);
   (!n || typeof n.key != "string" || typeof n.label != "string" || !n.key.length || !n.label.length || n.key.length > 64 || n.label.length > 128 || !/^[a-zA-Z0-9_.-]+$/.test(n.key)) && o("Invalid_request"), e === "shortcut" && typeof n.binding != "string" && o("Invalid_request");
@@ -531,7 +531,7 @@ function le(e, t, r) {
     )
   );
 }
-function Ve(e) {
+function Le(e) {
   const t = f(e);
   (!t || typeof t != "object" || Array.isArray(t)) && o("Invalid_request");
   const r = t.kind, n = Object.keys(t);
@@ -564,7 +564,7 @@ const ee = {
   network: [],
   "link-hover": [],
   "macro-render": []
-}, Le = {
+}, Ve = {
   db: !1,
   settings: !1,
   theme: !1,
@@ -575,7 +575,7 @@ const ee = {
   "macro-render": !1
 };
 function E(e, t) {
-  return typeof t != "function" && o("Invalid_request"), ee[e].push(t), Le[e] ? Promise.resolve() : c(
+  return typeof t != "function" && o("Invalid_request"), ee[e].push(t), Ve[e] ? Promise.resolve() : c(
     (r) => r.subscribeEvent(
       e,
       (n, i) => ce(n, async () => {
@@ -586,7 +586,7 @@ function E(e, t) {
     )
   ).then(
     () => {
-      Le[e] = !0;
+      Ve[e] = !0;
     },
     (r) => {
       const n = ee[e].indexOf(t);
@@ -961,7 +961,7 @@ const _ = A({
   state: Bt,
   ui: d,
   useSettingsSchema(e) {
-    if (!L) return Promise.reject(new S("Unsupported"));
+    if (!V) return Promise.reject(new S("Unsupported"));
     (!Array.isArray(e) || e.length > 64) && o("Invalid_request");
     const t = e.map((r) => {
       const n = f(r);
@@ -1090,10 +1090,10 @@ const _ = A({
   }),
   App: A({
     navigate(e) {
-      return c((t) => t.navigate(Ve(e)));
+      return c((t) => t.navigate(Le(e)));
     },
     openInSidebar(e) {
-      return c((t) => t.openInSidebar(Ve(e)));
+      return c((t) => t.openInSidebar(Le(e)));
     },
     /* Browser-style navigation history. These are the portable equivalent
        of Logseq's go/backward and go/forward command invocations. */
@@ -1154,7 +1154,7 @@ const _ = A({
   }),
   Commands: A({
     registerEditorCommand(e, t) {
-      if (!L) return Promise.reject(new S("Unsupported"));
+      if (!V) return Promise.reject(new S("Unsupported"));
       typeof t != "function" && o("Invalid_request");
       const r = f(e);
       (!r || typeof r != "object" || Array.isArray(r) || Object.keys(r).length !== 2 || typeof r.key != "string" || typeof r.label != "string" || !/^[a-zA-Z0-9_.-]+$/.test(r.key) || !r.label.length || Array.from(r.label).some((i) => {
@@ -1197,7 +1197,7 @@ async function nt() {
   }
 }
 async function ce(e, t) {
-  V && o("Invalid_request"), V = e;
+  L && o("Invalid_request"), L = e;
   try {
     const r = await t();
     return je && (je = !1, rt()), await nt(), r;
@@ -1215,13 +1215,13 @@ async function ce(e, t) {
       }
     } catch {
     } finally {
-      ie.length = 0, Ae = 0, H = 0, V = null;
+      ie.length = 0, Ae = 0, H = 0, L = null;
     }
   }
 }
 async function nr(e) {
-  if (L && o("Invalid_request"), _e) return [];
-  L = !0;
+  if (V && o("Invalid_request"), _e) return [];
+  V = !0;
   try {
     return await ce(e, async () => {
       G = mt(await c((r) => r.getPluginInfo())), _e = !0;
@@ -1245,7 +1245,7 @@ async function nr(e) {
       r.reject(t);
     throw t;
   } finally {
-    L = !1;
+    V = !1;
   }
 }
 const P = ["U", "R", "F", "D", "L", "B"], Xe = ["", "'", "2"], D = 34, te = 4, W = D * 3 + te * 2, Re = 12, j = W + Re, I = 20, Se = I * 2 + W * 4 + Re * 3, Ce = I * 2 + W * 3 + Re * 2, Nt = "#111c2df2", Ht = "#31445f", re = "#e5edf7", ne = "#91a4bd", Ze = "#38bdf8", $t = "#172335", Ft = "#0f172a", N = _.state(0), ot = _.state(0), C = _.state([]), pe = _.state([]), z = _.state("U"), X = _.state("Solved cube. Scramble it or click a face/button to turn."), k = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272 };
@@ -1257,7 +1257,7 @@ const Ye = {
   D: "#facc15",
   L: "#f97316",
   B: "#2563eb"
-}, Vt = /* @__PURE__ */ new Set(["U", "D"]), Lt = { U: 0, R: 1, F: 2, D: 3, L: 4, B: 5 }, it = [
+}, Lt = /* @__PURE__ */ new Set(["U", "D"]), Vt = { U: 0, R: 1, F: 2, D: 3, L: 4, B: 5 }, it = [
   { face: "U", x: I + j, y: I },
   { face: "L", x: I, y: I + j },
   { face: "F", x: I + j, y: I + j },
@@ -1326,7 +1326,7 @@ function Xt(e) {
 function Zt() {
   const e = {};
   for (const t of P) {
-    const r = Lt[t] * 9;
+    const r = Vt[t] * 9;
     e[t] = Z.slice(r, r + 9);
   }
   return e;
@@ -1448,7 +1448,7 @@ _.ready(async () => {
           key: `center-${g.face}`,
           x: r(g.x + D + te + 12),
           y: r(g.y + D + te + 9),
-          child: d.text({ content: g.face, size: n(12), weight: 800, color: Vt.has(We) ? "#111827" : "#f8fafc" })
+          child: d.text({ content: g.face, size: n(12), weight: 800, color: Lt.has(We) ? "#111827" : "#f8fafc" })
         }));
       });
     }
@@ -1465,7 +1465,7 @@ _.ready(async () => {
         T("Inverse", () => de(F(z.value, "'")), "outline"),
         T("Half turn", () => de(F(z.value, "2")), "outline")
       ])
-    ], R = d.column({ gap: 11, padding: 16, width: k.panelWidth, heightViewport: 0.94, background: Nt, borderColor: Ht, borderWidth: 1, cornerRadius: 16 }, [
+    ], R = d.column({ gap: 11, padding: 16, width: k.panelWidth, background: Nt, borderColor: Ht, borderWidth: 1, cornerRadius: 16 }, [
       d.row({ main: "space-between", cross: "center" }, [
         d.text({ content: "Rubik's Cube", size: 20, weight: 750, color: re }),
         d.text({ content: $() ? "solved" : "mixed", size: 11, weight: 700, color: $() ? "#34d399" : Ze })
