@@ -285,15 +285,34 @@ void logseq.ready(async () => {
   async function ownsReferencePage(page: any, key: string): Promise<boolean> {
     try {
       const blocks = (await logseq.Editor.getPageBlocksTree(page.uuid)) as any[]
-      return Array.isArray(blocks) && blocks.some((block) => blockHasZoteroKey(block, key))
+      if (!Array.isArray(blocks)) return false
+      const rootUuid = text(blocks[0]?.uuid)
+      if (rootUuid) {
+        try {
+          const value = (await logseq.Editor.getBlockProperty(rootUuid, 'plugin.property.zotero/zotero-key')) as any
+          if (text(value?.value ?? value) === key) return true
+        } catch {
+          /* older portable runtimes may not resolve plugin property values */
+        }
+      }
+      return blocks.some((block) => blockHasZoteroKey(block, key))
     } catch {
       return false
     }
   }
 
-  async function referencePage(item: ZoteroItem): Promise<{ page: any; created: boolean }> {
+  async function referencePage(item: ZoteroItem): Promise<{ page: any; created: boolean; title: string }> {
     const baseTitle = pageTitle(item)
-    for (const title of [baseTitle, `${baseTitle} (${item.key})`]) {
+    const titles = [baseTitle, `${baseTitle} (${item.key})`]
+
+    for (const title of titles) {
+      const existing = await logseq.Editor.getPage(title)
+      if (existing?.uuid && (await ownsReferencePage(existing, item.key))) {
+        return { page: existing, created: false, title }
+      }
+    }
+
+    for (const title of titles) {
       const existing = await logseq.Editor.getPage(title)
       if (!existing?.uuid) {
         const page = await logseq.Editor.createPage(title, {}, { redirect: false })
@@ -307,9 +326,8 @@ void logseq.ready(async () => {
           }
           throw error
         }
-        return { page, created: true }
+        return { page, created: true, title }
       }
-      if (await ownsReferencePage(existing, item.key)) return { page: existing, created: false }
     }
     throw new Error(`A different page already uses the Zotero collision title for “${baseTitle}”.`)
   }
@@ -328,8 +346,7 @@ void logseq.ready(async () => {
 
   async function insertCitation(item: ZoteroItem): Promise<void> {
     await withImportLock(item, async () => {
-      const { page } = await referencePage(item)
-      const title = pageTitle(item)
+      const { title } = await referencePage(item)
       const citation = `[[${title}]]`
       if (targetContext.blockUuid) {
         await logseq.Editor.insertBlock(targetContext.blockUuid, citation, { sibling: true })
