@@ -32,6 +32,8 @@ const selectedTurnFace = logseq.state<Face>('U')
 const status = logseq.state('Solved cube. Scramble it or click a face/button to turn.')
 const canvasView = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272, compact: false }
 let pointerStart: { face: Face; x: number; y: number } | null = null
+let measuredViewportWidth = 0
+let measuredViewportHeight = 0
 let scrambleSeed = 0x9e3779b9
 
 const faceColors: Record<Face, string> = {
@@ -220,28 +222,33 @@ function pointerFace(args: unknown): Face | null {
   return layout?.face ?? null
 }
 
+function layoutViewport(width: number, height: number): void {
+  const compact = width < 560 || height < 560
+  const panelWidth = compact ? 150 : width < 760 ? 200 : 292
+  canvasView.panelWidth = panelWidth
+  canvasView.compact = compact
+  const availableWidth = Math.max(80, compact ? width - 24 : width - panelWidth - 54)
+  const availableHeight = Math.max(140, compact ? height - 186 : height - 16)
+  const scale = Math.max(0.18, Math.min(1.08, Math.min(availableWidth / NET_WIDTH, availableHeight / NET_HEIGHT)))
+  canvasView.scale = scale
+  canvasView.offsetX = 12 + Math.max(0, (availableWidth - NET_WIDTH * scale) / 2)
+  canvasView.offsetY = 8 + Math.max(0, (availableHeight - NET_HEIGHT * scale) / 2)
+  layoutVersion.value += 1
+}
+
 async function syncViewport(): Promise<void> {
   try {
     const info = await logseq.App.getHostInfo()
     const host = (info as any)?.viewport
     const width = typeof host?.width === 'number' && host.width > 0 ? host.width : 1150
     const height = typeof host?.height === 'number' && host.height > 0 ? host.height : 760
-    const compact = width < 560 || height < 560
-    const panelWidth = compact ? 150 : width < 760 ? 200 : 292
-    canvasView.panelWidth = panelWidth
-    canvasView.compact = compact
-    const availableWidth = Math.max(80, compact ? width - 24 : width - panelWidth - 54)
-    const availableHeight = Math.max(140, compact ? height - 186 : height - 16)
-    const scale = Math.max(0.18, Math.min(1.08, Math.min(availableWidth / NET_WIDTH, availableHeight / NET_HEIGHT)))
-    canvasView.scale = scale
-    canvasView.offsetX = 12 + Math.max(0, (availableWidth - NET_WIDTH * scale) / 2)
-    canvasView.offsetY = 8 + Math.max(0, (availableHeight - NET_HEIGHT * scale) / 2)
+    layoutViewport(width, height)
   } catch {
     canvasView.scale = 0.9
     canvasView.offsetX = 20
     canvasView.offsetY = 8
+    layoutVersion.value += 1
   }
-  layoutVersion.value += 1
 }
 
 function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline'): unknown {
@@ -281,6 +288,13 @@ void logseq.ready(async () => {
     const lastMove = history.length ? history[history.length - 1] : null
     const lastFace = lastMove ? lastMove[0] as Face : null
     const children: unknown[] = [
+      ui.positioned({
+        key: 'viewport-probe',
+        x: 0,
+        y: 0,
+        measure: true,
+        child: ui.column({ widthViewport: 1, heightViewport: 1 }, []),
+      }),
       ui.positioned({
         key: 'net-surface',
         x: 0,
@@ -431,6 +445,16 @@ void logseq.ready(async () => {
           if (!viewport || typeof viewport.offsetX !== 'number') return
           canvasView.offsetX = viewport.offsetX
           canvasView.offsetY = viewport.offsetY ?? canvasView.offsetY
+        },
+        onMeasure: (args: unknown) => {
+          const batch = args as { measurements?: Record<string, { width?: number; height?: number }> } | null
+          const probe = batch?.measurements?.['viewport-probe']
+          if (typeof probe?.width === 'number' && typeof probe.height === 'number' && probe.width > 0 && probe.height > 0
+            && (Math.abs(probe.width - measuredViewportWidth) > 1 || Math.abs(probe.height - measuredViewportHeight) > 1)) {
+            measuredViewportWidth = probe.width
+            measuredViewportHeight = probe.height
+            layoutViewport(probe.width, probe.height)
+          }
         },
         onPointer: (args: unknown) => {
           const event = args as { type?: string; x?: number; y?: number } | null
