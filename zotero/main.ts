@@ -41,7 +41,8 @@ function text(value: unknown): string {
 }
 
 function clip(value: string, length: number): string {
-  return value.length > length ? `${value.slice(0, length - 1)}…` : value
+  const characters = Array.from(value)
+  return characters.length > length ? `${characters.slice(0, length - 1).join('')}…` : value
 }
 
 function plain(value: string): string {
@@ -112,7 +113,7 @@ function citationText(item: ZoteroItem): string {
 }
 
 function zoteroSelectUrl(item: ZoteroItem): string {
-  return `zotero://select/items/${item.key}`
+  return `zotero://select/library/items/${item.key}`
 }
 
 void logseq.ready(async () => {
@@ -145,11 +146,13 @@ void logseq.ready(async () => {
   async function captureTarget(blockUuid?: string): Promise<void> {
     const next: TargetContext = {}
     if (blockUuid) next.blockUuid = blockUuid
-    try {
-      const editing = await logseq.Editor.checkEditing()
-      if (typeof editing === 'string' && editing) next.blockUuid = editing
-    } catch {
-      /* editing state is optional context */
+    if (!next.blockUuid) {
+      try {
+        const editing = await logseq.Editor.checkEditing()
+        if (typeof editing === 'string' && editing) next.blockUuid = editing
+      } catch {
+        /* editing state is optional context */
+      }
     }
     try {
       const page = await logseq.Editor.getCurrentPage()
@@ -247,7 +250,7 @@ void logseq.ready(async () => {
 
   function referenceBlocks(item: ZoteroItem): any[] {
     const links: any[] = [{ content: `Zotero: [Open in Zotero](${zoteroSelectUrl(item)})` }]
-    if (item.doi) links.push({ content: `DOI: [${item.doi}](https://doi.org/${encodeURIComponent(item.doi)})` })
+    if (item.doi) links.push({ content: `DOI: [${item.doi}](https://doi.org/${encodeURIComponent(item.doi).replace(/%2F/gi, '/')})` })
     if (item.url) links.push({ content: `URL: ${item.url}` })
 
     const properties: Record<string, string> = { 'zotero-key': item.key, 'item-type': item.itemType }
@@ -272,13 +275,43 @@ void logseq.ready(async () => {
     ]
   }
 
+  function blockHasZoteroKey(block: any, key: string): boolean {
+    const markers = [`zotero://select/library/items/${key}`, `zotero://select/items/${key}`]
+    const content = text(block?.content ?? block?.title ?? block?.fullTitle)
+    if (markers.some((marker) => content.includes(marker))) return true
+    return Array.isArray(block?.children) && block.children.some((child: any) => blockHasZoteroKey(child, key))
+  }
+
+  async function ownsReferencePage(page: any, key: string): Promise<boolean> {
+    try {
+      const blocks = (await logseq.Editor.getPageBlocksTree(page.uuid)) as any[]
+      return Array.isArray(blocks) && blocks.some((block) => blockHasZoteroKey(block, key))
+    } catch {
+      return false
+    }
+  }
+
   async function referencePage(item: ZoteroItem): Promise<{ page: any; created: boolean }> {
-    const title = pageTitle(item)
-    const existing = await logseq.Editor.getPage(title)
-    if (existing?.uuid) return { page: existing, created: false }
-    const page = await logseq.Editor.createPage(title, {}, { redirect: false })
-    await logseq.Editor.insertBatchBlock(page.uuid, referenceBlocks(item), {})
-    return { page, created: true }
+    const baseTitle = pageTitle(item)
+    for (const title of [baseTitle, `${baseTitle} (${item.key})`]) {
+      const existing = await logseq.Editor.getPage(title)
+      if (!existing?.uuid) {
+        const page = await logseq.Editor.createPage(title, {}, { redirect: false })
+        try {
+          await logseq.Editor.insertBatchBlock(page.uuid, referenceBlocks(item), {})
+        } catch (error) {
+          try {
+            await logseq.Editor.deletePage(page.uuid)
+          } catch {
+            /* best-effort cleanup; the original import error is more useful */
+          }
+          throw error
+        }
+        return { page, created: true }
+      }
+      if (await ownsReferencePage(existing, item.key)) return { page: existing, created: false }
+    }
+    throw new Error(`A different page already uses the Zotero collision title for “${baseTitle}”.`)
   }
 
   async function withImportLock(item: ZoteroItem, action: () => Promise<void>): Promise<void> {

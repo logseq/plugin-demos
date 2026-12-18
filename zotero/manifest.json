@@ -11,7 +11,7 @@
     "network"
   ],
   "network": {
-    "domains": ["127.0.0.1"],
+    "domains": ["127.0.0.1", "localhost"],
     "privateNetwork": true
   },
   "description": "Search a local Zotero library, insert citations, and create structured reference pages.",
