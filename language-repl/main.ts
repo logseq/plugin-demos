@@ -44,7 +44,7 @@ function preferenceTheme(payload: Record<string, unknown>): 'light' | 'dark' | n
 }
 
 function extraction(content: string): { code: string; language: Language | null } {
-  const fenced = content.match(/```([A-Za-z0-9_-]+)?\s*\n([\s\S]*?)```/)
+  const fenced = content.match(/^[ \t]*```([A-Za-z0-9_-]+)?[ \t]*\r?\n([\s\S]*?)^[ \t]*```[ \t]*(?:\r?\n|$)/m)
   if (!fenced) return { code: content.trim(), language: null }
   const label = (fenced[1] || '').toLowerCase()
   const language = label === 'python' || label === 'py'

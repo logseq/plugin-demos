@@ -1269,7 +1269,7 @@ function Oe(e) {
   return r === "dark" || r === "light" ? r : null;
 }
 function Ce(e) {
-  const t = e.match(/```([A-Za-z0-9_-]+)?\s*\n([\s\S]*?)```/);
+  const t = e.match(/^[ \t]*```([A-Za-z0-9_-]+)?[ \t]*\r?\n([\s\S]*?)^[ \t]*```[ \t]*(?:\r?\n|$)/m);
   if (!t) return { code: e.trim(), language: null };
   const r = (t[1] || "").toLowerCase(), n = r === "python" || r === "py" ? "python" : r === "clojure" || r === "clj" || r === "cljs" ? "clojure" : r === "ocaml" || r === "ml" ? "ocaml" : null;
   return { code: (t[2] || "").trim(), language: n };
