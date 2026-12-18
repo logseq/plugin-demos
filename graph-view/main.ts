@@ -292,7 +292,19 @@ void logseq.ready(async () => {
   const zoomBucket = logseq.state(1)
   const viewVersion = logseq.state(0)
   const viewport = { offsetX: 180, offsetY: 80, scale: 1 }
+  const hostViewport = { width: FIT_WIDTH, height: FIT_HEIGHT }
   let pointerDown: { x: number; y: number; id: string | null } | null = null
+
+  async function syncHostViewport(): Promise<void> {
+    try {
+      const info = await logseq.App.getHostInfo()
+      const host = (info as any)?.viewport
+      if (typeof host?.width === 'number' && host.width > 0) hostViewport.width = host.width
+      if (typeof host?.height === 'number' && host.height > 0) hostViewport.height = host.height
+    } catch {
+      /* Older hosts do not project viewport dimensions yet. */
+    }
+  }
 
   function normalizeRows(rows: unknown): RawEdge[] {
     return (Array.isArray(rows) ? rows : []).filter((row): row is RawEdge =>
@@ -345,6 +357,7 @@ void logseq.ready(async () => {
         : await localEdgeRows(centerId, depth.value)
       const chosenCenter = centerId || edges[0]?.[1] || ''
       model.value = buildModel(edges, chosenCenter, centerTitle, mode.value, depth.value, query.value)
+      await syncHostViewport()
       fit(false)
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : String(cause)
@@ -368,10 +381,10 @@ void logseq.ready(async () => {
     }
     const width = Math.max(120, maxX - minX + 180)
     const height = Math.max(120, maxY - minY + 140)
-    const scale = Math.max(0.25, Math.min(1.8, Math.min(FIT_WIDTH / width, FIT_HEIGHT / height)))
+    const scale = Math.max(0.25, Math.min(1.8, Math.min(hostViewport.width / width, hostViewport.height / height)))
     viewport.scale = scale
-    viewport.offsetX = 70 + (FIT_WIDTH - width * scale) / 2 - minX * scale
-    viewport.offsetY = 70 + (FIT_HEIGHT - height * scale) / 2 - minY * scale
+    viewport.offsetX = 70 + (hostViewport.width - width * scale) / 2 - minX * scale
+    viewport.offsetY = 70 + (hostViewport.height - height * scale) / 2 - minY * scale
     zoomBucket.value = viewport.scale >= 1.15 ? 2 : viewport.scale >= 0.7 ? 1 : 0
     if (notify) viewVersion.value += 1
   }
@@ -555,7 +568,7 @@ void logseq.ready(async () => {
           onSubmit: () => void refresh(),
         }),
         ui.button({ label: loading.value ? 'Loading…' : 'Apply', variant: 'primary', onPress: () => void refresh() }),
-        ui.button({ label: 'Fit', variant: 'outline', onPress: () => fit() }),
+        ui.button({ label: 'Fit', variant: 'outline', onPress: () => void syncHostViewport().then(() => fit()) }),
         ui.button({ label: 'Close', variant: 'outline', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
       ]),
       ui.text({
