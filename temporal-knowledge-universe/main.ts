@@ -412,10 +412,10 @@ void logseq.ready(async () => {
 
   function nearestNode(x: number, y: number): ProjectedNode | null {
     let best: ProjectedNode | null = null
-    let bestDistance = 18
+    let bestDistance = Number.POSITIVE_INFINITY
     for (const node of pickTargets) {
       const distance = Math.sqrt((node.sx - x) ** 2 + (node.sy - y) ** 2)
-      if (distance < bestDistance + node.radius) {
+      if (distance <= Math.max(16, node.radius + 6) && distance < bestDistance) {
         best = node
         bestDistance = distance
       }

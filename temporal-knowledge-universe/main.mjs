@@ -132,7 +132,7 @@ function ut(e) {
       "properties" in s ? s.properties : {}
     );
     return r += Object.keys(a).length, r > 32 && o("Resource_limit"), "children" in s && !Array.isArray(s.children) && o("Invalid_request"), {
-      content: K(s.content),
+      content: Y(s.content),
       properties: a,
       children: Array.isArray(s.children) ? s.children.map(i) : []
     };
@@ -146,7 +146,7 @@ function De(e) {
 function ie(e) {
   return (typeof e != "string" || !e.length || !/^[a-zA-Z0-9_-]+$/.test(e)) && o("Invalid_request"), N(e) > 64 && o("Resource_limit"), e;
 }
-function K(e) {
+function Y(e) {
   return typeof e != "string" && o("Invalid_request"), b(e);
 }
 function ft(e, t, n = !1) {
@@ -574,7 +574,7 @@ const se = {
   "link-hover": !1,
   "macro-render": !1
 };
-function Y(e, t) {
+function K(e, t) {
   return typeof t != "function" && o("Invalid_request"), se[e].push(t), We[e] ? Promise.resolve() : u(
     (n) => n.subscribeEvent(
       e,
@@ -667,7 +667,7 @@ async function Ot(e) {
 }
 function Ct() {
   if (!oe) {
-    const e = Y(
+    const e = K(
       "network",
       (t) => Ot(t)
     );
@@ -694,7 +694,7 @@ function E(e, ...t) {
 }
 const ye = /* @__PURE__ */ new Set();
 function Le(e) {
-  typeof e != "function" && o("Invalid_request"), (!ne?.grantedCapabilities.includes("graph_read") || !ne.grantedCapabilities.includes("db_query")) && o("Permission_denied"), se.db.length || Y("db", async (n) => {
+  typeof e != "function" && o("Invalid_request"), (!ne?.grantedCapabilities.includes("graph_read") || !ne.grantedCapabilities.includes("db_query")) && o("Permission_denied"), se.db.length || K("db", async (n) => {
     for (const r of [...ye])
       ye.has(r) && await r(n);
   });
@@ -757,7 +757,7 @@ const B = H({
        arguments, blockUuid. The plugin responds by pushing a declarative
        tree to the supplied slot key. */
     onMacroRenderer(e) {
-      return Y("macro-render", e);
+      return K("macro-render", e);
     },
     /* semantic editor decoration: bullet threading visuals are rendered
        by the host outliner; the plugin only supplies configuration.
@@ -773,13 +773,13 @@ const B = H({
       return u((a) => a.insertBatchBlock(r, i, s));
     },
     prependBlockInPage(e, t, n = {}) {
-      const r = p(e), i = K(t), s = De(n);
+      const r = p(e), i = Y(t), s = De(n);
       return u(
         (a) => a.insertPageBlock(r, i, "prepend", s)
       );
     },
     appendBlockInPage(e, t, n = {}) {
-      const r = p(e), i = K(t), s = De(n);
+      const r = p(e), i = Y(t), s = De(n);
       return u(
         (a) => a.insertPageBlock(r, i, "append", s)
       );
@@ -799,7 +799,7 @@ const B = H({
       );
     },
     createBlock(e, t, n = {}) {
-      const r = p(e), i = K(t), s = b(n);
+      const r = p(e), i = Y(t), s = b(n);
       (!s || typeof s != "object" || Array.isArray(s)) && o("Invalid_request");
       const { properties: a = {}, ...v } = s, R = ae(a), D = _e(v);
       return u(
@@ -845,7 +845,7 @@ const B = H({
       ) || s.before && s.children) && o("Invalid_request"), u((a) => a.moveBlock(r, i, s));
     },
     createPage(e, t, n = {}) {
-      const r = K(e), i = b(n);
+      const r = Y(e), i = b(n);
       if (r.trim() || o("Invalid_request"), t !== void 0) {
         const s = b(t);
         (!s || typeof s != "object" || Array.isArray(s)) && o("Invalid_request"), Object.keys(s).length && o("Unsupported");
@@ -856,7 +856,7 @@ const B = H({
       return u((s) => s.createPage(r, i));
     },
     renamePage(e, t) {
-      const n = p(e), r = K(t);
+      const n = p(e), r = Y(t);
       return r.trim() || o("Invalid_request"), u((i) => i.renamePage(n, r));
     },
     deletePage(e) {
@@ -895,11 +895,11 @@ const B = H({
       return u((n) => n.getBlockProperties(t));
     },
     insertBlock(e, t, n) {
-      const r = p(e), i = K(t), s = _e(n);
+      const r = p(e), i = Y(t), s = _e(n);
       return u((a) => a.insertBlock(r, i, s));
     },
     updateBlock(e, t, n = {}) {
-      const r = p(e), i = K(t), s = b(n);
+      const r = p(e), i = Y(t), s = b(n);
       (!s || typeof s != "object" || Array.isArray(s)) && o("Invalid_request");
       for (const v of Object.keys(s))
         v === "schema" && o("Unsupported"), v !== "properties" && o("Invalid_request");
@@ -1085,7 +1085,7 @@ const B = H({
        Delivery is asynchronous through the QuickJS event bridge, so Escape
        also performs its host default (popup dismissal) in v1. */
     onKey(e) {
-      return Y("key", e);
+      return K("key", e);
     }
   }),
   App: H({
@@ -1129,18 +1129,18 @@ const B = H({
        (rate-limited) when graph data changes. The payload is advisory;
        plugins re-read state rather than diffing it. */
     onSettingsChanged(e) {
-      return Y("settings", e);
+      return K("settings", e);
     },
     onThemeModeChanged(e) {
-      return Y("theme", e);
+      return K("theme", e);
     },
     onGraphChanged(e) {
-      return Y("graph", e);
+      return K("graph", e);
     },
     /* Debounced external-link hover input. Payload: phase, url, text,
        and viewport rect. Host timing is part of the input primitive. */
     onLinkHover(e) {
-      return Y("link-hover", e);
+      return K("link-hover", e);
     },
     /* Host projection: graph identity and user preferences the host
        chooses to expose. `preferences.themeMode` is 'light' or 'dark'
@@ -1219,7 +1219,7 @@ async function fe(e, t) {
     }
   }
 }
-async function Kt(e) {
+async function Yt(e) {
   if (ee && o("Invalid_request"), qe) return [];
   ee = !0;
   try {
@@ -1255,7 +1255,7 @@ const Bt = `[:find ?st ?su ?tt ?tu
   [?sp :block/title ?st]
   [?sp :block/uuid ?su]
   [?tp :block/title ?tt]
-  [?tp :block/uuid ?tu]]`, Et = 60, Ut = 120, ge = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#fb7185", "#22d3ee", "#c084fc", "#f97316"], Ke = "#020617", Rt = "#0f172a", $t = "#334155", he = "#e2e8f0", G = "#94a3b8", Dt = "#1e3a5f", pe = "#f8fafc", Ye = "#f59e0b";
+  [?tp :block/uuid ?tu]]`, Et = 60, Ut = 120, ge = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#fb7185", "#22d3ee", "#c084fc", "#f97316"], Ye = "#020617", Rt = "#0f172a", $t = "#334155", he = "#e2e8f0", G = "#94a3b8", Dt = "#1e3a5f", pe = "#f8fafc", Ke = "#f59e0b";
 function Nt(e) {
   return (Array.isArray(e) ? e : []).filter(
     (t) => Array.isArray(t) && t.length >= 4 && t.every((n) => typeof n == "string")
@@ -1453,10 +1453,10 @@ B.ready(async () => {
     Math.abs(w - r.value) > 4e-3 && (r.value = w);
   }
   function nt(c, y) {
-    let w = null, h = 18;
+    let w = null, h = Number.POSITIVE_INFINITY;
     for (const I of D) {
       const m = Math.sqrt((I.sx - c) ** 2 + (I.sy - y) ** 2);
-      m < h + I.radius && (w = I, h = m);
+      m <= Math.max(16, I.radius + 6) && m < h && (w = I, h = m);
     }
     return w;
   }
@@ -1533,7 +1533,7 @@ B.ready(async () => {
           y: Math.round(f.sy - f.radius),
           child: k.circle({
             diameter: F,
-            fill: O ? pe : f.journal ? Ye : f.color,
+            fill: O ? pe : f.journal ? Ke : f.color,
             stroke: O ? pe : "#020617",
             strokeWidth: O ? 2 : 1
           })
@@ -1567,7 +1567,7 @@ B.ready(async () => {
           key: `time-tick-${f.id}`,
           x: Math.round(O - 2),
           y: l - 2,
-          child: k.circle({ diameter: 4, fill: f.journal ? Ye : f.color, stroke: Ke, strokeWidth: 1 })
+          child: k.circle({ diameter: 4, fill: f.journal ? Ke : f.color, stroke: Ye, strokeWidth: 1 })
         }));
       }
       I.push(k.positioned({
@@ -1633,7 +1633,7 @@ B.ready(async () => {
       return k.overlay([
         k.canvas({
           children: I,
-          background: Ke,
+          background: Ye,
           offsetX: 0,
           offsetY: 0,
           scale: 1,
@@ -1658,5 +1658,5 @@ B.ready(async () => {
   });
 });
 export {
-  Kt as run
+  Yt as run
 };
