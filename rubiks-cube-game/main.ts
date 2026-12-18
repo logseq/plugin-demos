@@ -31,6 +31,7 @@ const scrambleMoves = logseq.state<MoveToken[]>([])
 const selectedTurnFace = logseq.state<Face>('U')
 const status = logseq.state('Solved cube. Scramble it or click a face/button to turn.')
 const canvasView = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272 }
+let pointerStart: { face: Face; x: number; y: number } | null = null
 let scrambleSeed = 0x9e3779b9
 
 const faceColors: Record<Face, string> = {
@@ -396,9 +397,24 @@ void logseq.ready(async () => {
           canvasView.offsetY = viewport.offsetY ?? canvasView.offsetY
         },
         onPointer: (args: unknown) => {
-          const event = args as { type?: string } | null
+          const event = args as { type?: string; x?: number; y?: number } | null
           const face = pointerFace(args)
-          if (event?.type === 'up' && face) applyMove(moveToken(face, ''))
+          if (event?.type === 'down') {
+            pointerStart = face && typeof event.x === 'number' && typeof event.y === 'number'
+              ? { face, x: event.x, y: event.y }
+              : null
+            return
+          }
+          if (event?.type === 'cancel') {
+            pointerStart = null
+            return
+          }
+          if (event?.type !== 'up') return
+          const start = pointerStart
+          pointerStart = null
+          if (!start || face !== start.face || typeof event.x !== 'number' || typeof event.y !== 'number') return
+          const distance = Math.hypot(event.x - start.x, event.y - start.y)
+          if (distance <= 8) applyMove(moveToken(start.face, ''))
         },
       }),
       ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 18 }, [ui.scroll(panel)]) }),
