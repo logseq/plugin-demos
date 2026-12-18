@@ -1354,7 +1354,7 @@ x.ready(async () => {
   }
   async function rt() {
     try {
-      const u = (await x.App.getHostInfo())?.viewport, m = typeof u?.width == "number" && u.width > 0 ? u.width : 1150, A = typeof u?.height == "number" && u.height > 0 ? u.height : 760, P = Math.max(300, m - 330), M = Math.max(300, A - 16), D = Math.max(0.48, Math.min(1.08, Math.min(P / G, M / G)));
+      const u = (await x.App.getHostInfo())?.viewport, m = typeof u?.width == "number" && u.width > 0 ? u.width : 1150, A = typeof u?.height == "number" && u.height > 0 ? u.height : 760, P = Math.max(120, m - 330), M = Math.max(180, A - 16), D = Math.max(0.24, Math.min(1.08, Math.min(P / G, M / G)));
       g.scale = D, g.offsetX = 12 + Math.max(0, (P - G * D) / 2), g.offsetY = 8 + Math.max(0, (M - G * D) / 2);
     } catch {
       g.scale = 0.9, g.offsetX = 20, g.offsetY = 8;

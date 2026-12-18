@@ -215,9 +215,9 @@ void logseq.ready(async () => {
       const host = (info as any)?.viewport
       const width = typeof host?.width === 'number' && host.width > 0 ? host.width : 1150
       const height = typeof host?.height === 'number' && host.height > 0 ? host.height : 760
-      const availableWidth = Math.max(300, width - 330)
-      const availableHeight = Math.max(300, height - 16)
-      const scale = Math.max(0.48, Math.min(1.08, Math.min(availableWidth / BOARD_SIZE, availableHeight / BOARD_SIZE)))
+      const availableWidth = Math.max(120, width - 330)
+      const availableHeight = Math.max(180, height - 16)
+      const scale = Math.max(0.24, Math.min(1.08, Math.min(availableWidth / BOARD_SIZE, availableHeight / BOARD_SIZE)))
       canvasView.scale = scale
       canvasView.offsetX = 12 + Math.max(0, (availableWidth - BOARD_SIZE * scale) / 2)
       canvasView.offsetY = 8 + Math.max(0, (availableHeight - BOARD_SIZE * scale) / 2)
