@@ -321,7 +321,8 @@ void logseq.ready(async () => {
         const markers = flattenBlockNodes(tree).map(taskMarker)
         const openTasks = markers.filter((marker) => ['TODO', 'DOING', 'NOW', 'LATER'].includes(marker)).length
         const doneTasks = markers.filter((marker) => marker === 'DONE').length
-        const topics = [...pageReferenceCounts(lines).entries()]
+        const userLines = lines.filter((line) => !line.includes('Agent Steward insight:'))
+        const topics = [...pageReferenceCounts(userLines).entries()]
           .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
           .slice(0, 3)
           .map(([name]) => `[[${name}]]`)
