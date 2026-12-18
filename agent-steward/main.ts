@@ -30,6 +30,7 @@ type PageMeta = {
 type BlockNode = {
   uuid?: string
   content?: string
+  marker?: unknown
   children?: BlockNode[]
 }
 
@@ -107,6 +108,21 @@ function flattenBlocks(blocks: BlockNode[], output: string[] = [], depth = 0): s
     if (Array.isArray(block.children)) flattenBlocks(block.children, output, depth + 1)
   }
   return output
+}
+
+function flattenBlockNodes(blocks: BlockNode[], output: BlockNode[] = []): BlockNode[] {
+  for (const block of blocks) {
+    output.push(block)
+    if (Array.isArray(block.children)) flattenBlockNodes(block.children, output)
+  }
+  return output
+}
+
+function taskMarker(block: BlockNode): string {
+  const explicit = String(block.marker ?? '').trim().toUpperCase()
+  if (explicit) return explicit
+  const first = String(block.content ?? '').trim().split(/\s+/, 1)[0]?.toUpperCase() ?? ''
+  return ['TODO', 'DOING', 'NOW', 'LATER', 'DONE'].includes(first) ? first : ''
 }
 
 function pageReferenceCounts(lines: string[]): Map<string, number> {
@@ -292,8 +308,9 @@ void logseq.ready(async () => {
       if (today?.uuid) {
         const tree = await logseq.Editor.getPageBlocksTree(today.uuid) as BlockNode[]
         const lines = flattenBlocks(tree)
-        const openTasks = lines.filter((line) => /\b(TODO|DOING|NOW|LATER)\b/.test(line)).length
-        const doneTasks = lines.filter((line) => /\bDONE\b/.test(line)).length
+        const markers = flattenBlockNodes(tree).map(taskMarker)
+        const openTasks = markers.filter((marker) => ['TODO', 'DOING', 'NOW', 'LATER'].includes(marker)).length
+        const doneTasks = markers.filter((marker) => marker === 'DONE').length
         const topics = [...pageReferenceCounts(lines).entries()]
           .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
           .slice(0, 3)
