@@ -1291,7 +1291,7 @@ function Ht(e) {
   ) : [];
 }
 function Mt(e) {
-  let t = e.toLowerCase().replace(/[^a-z0-9]+/g, "");
+  let t = e.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
   return t.length > 4 && t.endsWith("s") && (t = t.slice(0, -1)), t;
 }
 function Ie(e) {

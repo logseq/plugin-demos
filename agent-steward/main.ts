@@ -97,7 +97,7 @@ function normalizeRows(rows: unknown): RawEdge[] {
 }
 
 function normalizeConcept(title: string): string {
-  let normalized = title.toLowerCase().replace(/[^a-z0-9]+/g, '')
+  let normalized = title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
   if (normalized.length > 4 && normalized.endsWith('s')) normalized = normalized.slice(0, -1)
   return normalized
 }
