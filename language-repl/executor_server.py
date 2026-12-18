@@ -9,7 +9,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import urlparse
 
-MAX_CODE_BYTES = 24 * 1024
+MAX_CODE_BYTES = 8 * 1024
 TIMEOUT_SECONDS = 5
 RESPONSE_BUDGET_BYTES = 20 * 1024
 TOKEN = os.environ.get('LANGUAGE_REPL_TOKEN', '')

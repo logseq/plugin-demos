@@ -208,6 +208,10 @@ void logseq.ready(async () => {
       return
     }
     const runLanguage = language.value
+    if (utf8Bytes(source.value) > 8 * 1024) {
+      status.value = 'Source exceeds the executor snippet limit of 8 KiB. Split it into smaller snippets.'
+      return
+    }
     const requestBody = JSON.stringify({ language: runLanguage, code: source.value })
     if (utf8Bytes(requestBody) > 24 * 1024) {
       status.value = 'Source is too large for the portable network bridge. Split it into smaller snippets.'
