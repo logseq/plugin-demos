@@ -76,6 +76,13 @@ void logseq.ready(async () => {
       default: 'http://127.0.0.1:8789',
       description: 'Loopback executor service URL. Start executor_server.py before running code.',
     },
+    {
+      key: 'executorToken',
+      type: 'string',
+      title: 'Executor shared token',
+      default: '',
+      description: 'Shared token required by executor_server.py. Start the executor with LANGUAGE_REPL_TOKEN and copy the same value here.',
+    },
   ])
 
   const source = logseq.state('')
@@ -118,9 +125,12 @@ void logseq.ready(async () => {
     })
   }
 
-  async function executorUrl(): Promise<string> {
+  async function executorConfig(): Promise<{ base: string; token: string }> {
     const settings = await logseq.Settings.all()
-    return (text(settings.executorUrl).trim() || 'http://127.0.0.1:8789').replace(/\/+$/, '')
+    return {
+      base: (text(settings.executorUrl).trim() || 'http://127.0.0.1:8789').replace(/\/+$/, ''),
+      token: text(settings.executorToken).trim(),
+    }
   }
 
   function findCodeBlock(blocks: any[]): any | null {
@@ -182,11 +192,11 @@ void logseq.ready(async () => {
     hasOutput.value = false
     status.value = `Running ${language.value}…`
     try {
-      const base = await executorUrl()
+      const { base, token } = await executorConfig()
       const response = await logseq.Network.fetch({
         url: `${base}/execute`,
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-Language-REPL-Token': token },
         body: JSON.stringify({ language: language.value, code: source.value }),
       })
       let payload: Execution = {}
@@ -208,7 +218,7 @@ void logseq.ready(async () => {
       output.value = ''
       hasOutput.value = false
       outputOk.value = false
-      status.value = `Executor unavailable. Start executor_server.py on the configured loopback endpoint. ${error instanceof Error ? error.message : String(error)}`
+      status.value = `Executor unavailable or token rejected. Start executor_server.py with LANGUAGE_REPL_TOKEN and configure the same token. ${error instanceof Error ? error.message : String(error)}`
     } finally {
       running.value = false
     }

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
+import hmac
 import json
+import os
 import subprocess
 import sys
 import time
@@ -8,6 +10,7 @@ from urllib.parse import urlparse
 
 MAX_CODE_BYTES = 24 * 1024
 TIMEOUT_SECONDS = 5
+TOKEN = os.environ.get('LANGUAGE_REPL_TOKEN', '')
 
 
 def completed(language, started, process, stdout=None, stderr=None):
@@ -84,6 +87,10 @@ class Handler(BaseHTTPRequestHandler):
         if urlparse(self.path).path != '/execute':
             self.send_json({'ok': False, 'error': 'not found'}, 404)
             return
+        supplied = self.headers.get('x-language-repl-token') or ''
+        if not TOKEN or not hmac.compare_digest(supplied, TOKEN):
+            self.send_json({'ok': False, 'error': 'unauthorized'}, 401)
+            return
         try:
             length = int(self.headers.get('content-length') or 0)
         except ValueError:
@@ -105,5 +112,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == '__main__':
+    if not TOKEN:
+        print('LANGUAGE_REPL_TOKEN is required; set the same shared token in the plugin settings.', file=sys.stderr, flush=True)
+        sys.exit(2)
     print('language-repl executor listening on http://127.0.0.1:8789', flush=True)
     HTTPServer(('127.0.0.1', 8789), Handler).serve_forever()

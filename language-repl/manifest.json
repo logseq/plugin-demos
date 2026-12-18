@@ -22,6 +22,13 @@
       "title": "Local executor URL",
       "default": "http://127.0.0.1:8789",
       "description": "Loopback executor service URL. Start executor_server.py before running code."
+    },
+    {
+      "key": "executorToken",
+      "type": "string",
+      "title": "Executor shared token",
+      "default": "",
+      "description": "Shared token required by executor_server.py. Start the executor with LANGUAGE_REPL_TOKEN and copy the same value here."
     }
   ]
 }
