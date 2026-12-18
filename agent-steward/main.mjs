@@ -51,8 +51,8 @@ function g(e) {
       const _ = Object.getOwnPropertyDescriptors(a);
       if (Reflect.ownKeys(_).some((T) => typeof T != "string") && i("Invalid_request"), w)
         return a.length > 4096 && i("Resource_limit"), Object.keys(_).length !== a.length + 1 && i("Invalid_request"), Array.from({ length: a.length }, (T, z) => {
-          const H = _[String(z)];
-          return (!H || !("value" in H)) && i("Invalid_request"), s(H.value, f + 1);
+          const W = _[String(z)];
+          return (!W || !("value" in W)) && i("Invalid_request"), s(W.value, f + 1);
         });
       const E = /* @__PURE__ */ Object.create(null);
       for (const T of Object.keys(_)) {
@@ -74,7 +74,7 @@ function d(e) {
   const t = g(e);
   return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).length !== 1 || typeof t.uuid != "string") && i("Invalid_request"), { uuid: t.uuid };
 }
-function We(e) {
+function He(e) {
   if (e === void 0) return !1;
   const t = g(e);
   return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((r) => r !== "includeChildren") || "includeChildren" in t && typeof t.includeChildren != "boolean") && i("Invalid_request"), t.includeChildren === !0;
@@ -139,7 +139,7 @@ function dt(e) {
   };
   return (Array.isArray(t) ? t : [t]).map(o);
 }
-function He(e) {
+function We(e) {
   const t = g(e);
   return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((r) => r !== "properties")) && i("Invalid_request"), te("properties" in t ? t.properties : {});
 }
@@ -217,7 +217,7 @@ function kt(e, t) {
   }
   return n;
 }
-function W(e, t) {
+function H(e, t) {
   if (re.length >= ht) {
     V++;
     return;
@@ -274,7 +274,7 @@ function Ye(e) {
 }
 function Xe(e) {
   e.length !== 0 && Promise.all(e).then((t) => l((r) => r.releaseCallbacks(t))).catch(
-    (t) => W("warn", [
+    (t) => H("warn", [
       "released callback slots not returned to the host",
       t instanceof Error ? t : String(t)
     ])
@@ -356,7 +356,7 @@ async function jt() {
       try {
         await Ee(e, t);
       } catch (r) {
-        W("error", [r instanceof Error ? r : String(r)]);
+        H("error", [r instanceof Error ? r : String(r)]);
       }
   }
   Se = !1;
@@ -773,13 +773,13 @@ const b = q({
       return l((a) => a.insertBatchBlock(n, o, s));
     },
     prependBlockInPage(e, t, r = {}) {
-      const n = d(e), o = U(t), s = He(r);
+      const n = d(e), o = U(t), s = We(r);
       return l(
         (a) => a.insertPageBlock(n, o, "prepend", s)
       );
     },
     appendBlockInPage(e, t, r = {}) {
-      const n = d(e), o = U(t), s = He(r);
+      const n = d(e), o = U(t), s = We(r);
       return l(
         (a) => a.insertPageBlock(n, o, "append", s)
       );
@@ -880,13 +880,13 @@ const b = q({
     getCurrentBlock: () => l((e) => e.getCurrentBlock()),
     getCurrentPage: () => l((e) => e.getCurrentPage()),
     getBlock(e, t) {
-      const r = We(t), n = d(e);
+      const r = He(t), n = d(e);
       return l(
         (o) => r ? o.getBlockTree(n) : o.getBlock(n)
       );
     },
     getPage(e, t) {
-      We(t) && i("Unsupported");
+      He(t) && i("Unsupported");
       const r = d(e);
       return l((n) => n.getPage(r));
     },
@@ -1177,11 +1177,11 @@ const b = q({
 Object.defineProperty(globalThis, "logseq", { value: b });
 Object.defineProperty(globalThis, "console", {
   value: q({
-    log: (...e) => W("info", e),
-    info: (...e) => W("info", e),
-    warn: (...e) => W("warn", e),
-    error: (...e) => W("error", e),
-    debug: (...e) => W("debug", e)
+    log: (...e) => H("info", e),
+    info: (...e) => H("info", e),
+    warn: (...e) => H("warn", e),
+    error: (...e) => H("error", e),
+    debug: (...e) => H("debug", e)
   })
 });
 async function tt() {
@@ -1256,7 +1256,7 @@ const Ut = `[:find ?st ?su ?tt ?tu
   [?sp :block/uuid ?su]
   [?tp :block/title ?tt]
   [?tp :block/uuid ?tu]]`, ve = "Agent Steward", Rt = 14, N = "#e2e8f0", fe = "#94a3b8", zt = "#0f172a", Dt = "#334155", ke = "#38bdf8", Nt = "#34d399", Fe = "#a78bfa", Ze = "#fbbf24";
-function Wt(e) {
+function Ht(e) {
   let t = 5381;
   for (let r = 0; r < e.length; r += 1)
     t = ((t << 5) + t ^ e.charCodeAt(r)) >>> 0;
@@ -1266,7 +1266,7 @@ function we(e, t = 180) {
   const r = Array.from(e);
   return r.length > t ? `${r.slice(0, t - 1).join("")}…` : e;
 }
-function Ht(e) {
+function Wt(e) {
   let t = 0;
   for (const r of e) {
     const n = r.codePointAt(0) ?? 0;
@@ -1275,7 +1275,7 @@ function Ht(e) {
   return t;
 }
 function Je(e, t) {
-  if (Ht(e) <= t) return e;
+  if (Wt(e) <= t) return e;
   let r = 0, n = 0;
   for (const o of e) {
     const s = o.codePointAt(0) ?? 0, a = s < 128 ? 1 : s < 2048 ? 2 : s < 65536 ? 3 : 4;
@@ -1337,7 +1337,7 @@ function _e(e, t, r) {
 function Kt(e) {
   if (!/^http:\/\//i.test(e)) return !1;
   let r = e.slice(7).split(/[/?#]/)[0].split("@").pop() ?? "";
-  return r.startsWith("[") ? r = r.slice(1, r.indexOf("]")) : (r.match(/:/g) ?? []).length === 1 && (r = r.slice(0, r.indexOf(":"))), r = r.toLowerCase(), !(r === "localhost" || r === "::1" || r.startsWith("127."));
+  return r.startsWith("[") ? r = r.slice(1, r.indexOf("]")) : (r.match(/:/g) ?? []).length === 1 && (r = r.slice(0, r.indexOf(":"))), r = r.toLowerCase(), !(r === "localhost" || r === "::1" || /^127(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(r));
 }
 b.ready(async () => {
   await b.useSettingsSchema([
@@ -1438,7 +1438,7 @@ b.ready(async () => {
       if (ae?.uuid) {
         const c = await b.Editor.getPageBlocksTree(ae.uuid), h = $e(c), A = rt(c).map(Gt), G = A.filter((O) => ["TODO", "DOING", "NOW", "LATER"].includes(O)).length, ce = A.filter((O) => O === "DONE").length, le = h.filter((O) => !O.includes("Agent Steward insight:")), Re = [...Vt(le).entries()].sort((O, De) => De[1] - O[1] || O[0].localeCompare(De[0])).slice(0, 3).map(([O]) => `[[${O}]]`), ze = `Agent Steward insight: ${G} open task${G === 1 ? "" : "s"}, ${ce} completed${Re.length ? `; active topics ${Re.join(", ")}` : "; no strong recurring page topics yet"}.`;
         x.unshift({
-          id: `journal:${ae.uuid}:${Wt(ze)}`,
+          id: `journal:${ae.uuid}:${Ht(ze)}`,
           agent: "Journal Analyst",
           kind: "journal-insight",
           title: "Today insight is ready",
@@ -1601,15 +1601,15 @@ ${Je(L, 6e3)}`
       ]);
     }
   );
-  const H = () => {
+  const W = () => {
     b.UI.setPopupVisible("main", !0), !e.value.length && !r.value && I();
   };
   await b.App.registerToolbarItem(
     { key: "agent-steward", label: "Open Agent Steward", icon: "hierarchy" },
-    H
+    W
   ), await b.App.registerCommandPalette(
     { key: "agent-steward-open", label: "Agent Steward: open console" },
-    H
+    W
   );
 });
 export {

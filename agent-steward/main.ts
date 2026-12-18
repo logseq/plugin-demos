@@ -162,7 +162,7 @@ function insecureRemoteHttp(value: string): boolean {
   if (host.startsWith('[')) host = host.slice(1, host.indexOf(']'))
   else if ((host.match(/:/g) ?? []).length === 1) host = host.slice(0, host.indexOf(':'))
   host = host.toLowerCase()
-  return !(host === 'localhost' || host === '::1' || host.startsWith('127.'))
+  return !(host === 'localhost' || host === '::1' || /^127(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(host))
 }
 
 void logseq.ready(async () => {
