@@ -36,8 +36,21 @@ type GraphModel = {
 
 const MAX_NODES = 180
 const MAX_EDGES = 540
+const MAX_ACTIVE_LABELS = 24
 const FIT_WIDTH = 1120
 const FIT_HEIGHT = 680
+const EDGE_QUERY_PREFIX = `[:find ?st ?su ?tt ?tu
+  :where
+  [?b :block/page ?sp]
+  [?b :block/refs ?tp]
+  [?sp :block/name ?sn]
+  [?tp :block/name ?tn]
+  [?sp :block/title ?st]
+  [?sp :block/uuid ?su]
+  [?tp :block/title ?tt]
+  [?tp :block/uuid ?tu]`
+const EDGE_QUERY_SUFFIX = ']'
+const UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
 const EDGE_COLOR = '#334155'
 const EDGE_ACTIVE = '#60a5fa'
 const NODE_COLOR = '#38bdf8'
@@ -281,29 +294,55 @@ void logseq.ready(async () => {
   const viewport = { offsetX: 180, offsetY: 80, scale: 1 }
   let pointerDown: { x: number; y: number; id: string | null } | null = null
 
+  function normalizeRows(rows: unknown): RawEdge[] {
+    return (Array.isArray(rows) ? rows : []).filter((row): row is RawEdge =>
+      Array.isArray(row) && row.length >= 4 && row.every((value) => typeof value === 'string')
+    ) as RawEdge[]
+  }
+
+  function scopedEdgeQuery(ids: string[]): string | null {
+    const valid = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
+    if (!valid.length) return null
+    const literals = valid.map((id) => `#uuid "${id}"`).join(' ')
+    return `${EDGE_QUERY_PREFIX}
+      (or-join [?su ?tu]
+        [(contains? #{${literals}} ?su)]
+        [(contains? #{${literals}} ?tu)])${EDGE_QUERY_SUFFIX}`
+  }
+
+  async function queryEdges(queryText: string): Promise<RawEdge[]> {
+    return normalizeRows(await logseq.DB.q(queryText))
+  }
+
+  async function localEdgeRows(centerId: string, localDepth: 1 | 2): Promise<RawEdge[]> {
+    const firstQuery = scopedEdgeQuery([centerId])
+    if (!firstQuery) return queryEdges(`${EDGE_QUERY_PREFIX}${EDGE_QUERY_SUFFIX}`)
+    const firstRows = await queryEdges(firstQuery)
+    if (localDepth === 1) return firstRows
+    const neighborhood = new Set<string>([centerId])
+    for (const row of firstRows) {
+      neighborhood.add(row[1])
+      neighborhood.add(row[3])
+    }
+    const expandedQuery = scopedEdgeQuery([...neighborhood])
+    return expandedQuery ? queryEdges(expandedQuery) : firstRows
+  }
+
   async function refresh(): Promise<void> {
     if (loading.value) return
     loading.value = true
     error.value = ''
     try {
-      const current = (await logseq.Editor.getCurrentPage()) as any
+      let current = (await logseq.Editor.getCurrentPage()) as any
+      const containerId = current?.page?.id
+      if (containerId !== undefined && containerId !== null) {
+        current = (await logseq.Editor.getPage(containerId)) as any
+      }
       const centerId = text(current?.uuid) || text(current?.name) || text(current?.title)
       const centerTitle = text(current?.title) || text(current?.originalName) || text(current?.name) || 'Current page'
-      const rows = (await logseq.DB.q(
-        `[:find ?st ?su ?tt ?tu
-          :where
-          [?b :block/page ?sp]
-          [?b :block/refs ?tp]
-          [?sp :block/name ?sn]
-          [?tp :block/name ?tn]
-          [?sp :block/title ?st]
-          [?sp :block/uuid ?su]
-          [?tp :block/title ?tt]
-          [?tp :block/uuid ?tu]]`
-      )) as unknown
-      const edges = (Array.isArray(rows) ? rows : []).filter((row): row is RawEdge =>
-        Array.isArray(row) && row.length >= 4 && row.every((value) => typeof value === 'string')
-      ) as RawEdge[]
+      const edges = mode.value === 'global'
+        ? await queryEdges(`${EDGE_QUERY_PREFIX}${EDGE_QUERY_SUFFIX}`)
+        : await localEdgeRows(centerId, depth.value)
       const chosenCenter = centerId || edges[0]?.[1] || ''
       model.value = buildModel(edges, chosenCenter, centerTitle, mode.value, depth.value, query.value)
       fit(false)
@@ -411,20 +450,23 @@ void logseq.ready(async () => {
       }
       const nodeById = new Map(data.nodes.map((node) => [node.id, node]))
       const normalCommands: Array<{ type: 'move' | 'line'; x: number; y: number }> = []
+      const activeCommands: Array<{ type: 'move' | 'line'; x: number; y: number }> = []
       let batchIndex = 0
-      const flushNormalEdges = () => {
-        if (!normalCommands.length) return
+      const flushCommands = (commands: Array<{ type: 'move' | 'line'; x: number; y: number }>, stroke: string, strokeWidth: number, prefix: string) => {
+        if (!commands.length) return
         children.push(ui.path({
-          key: `edge-batch-${batchIndex}`,
+          key: `${prefix}-batch-${batchIndex}`,
           x: 0,
           y: 0,
-          commands: [...normalCommands],
-          stroke: EDGE_COLOR,
-          strokeWidth: 1,
+          commands: [...commands],
+          stroke,
+          strokeWidth,
         }))
-        normalCommands.length = 0
+        commands.length = 0
         batchIndex += 1
       }
+      const flushNormalEdges = () => flushCommands(normalCommands, EDGE_COLOR, 1, 'edge')
+      const flushActiveEdges = () => flushCommands(activeCommands, EDGE_ACTIVE, 2, 'active-edge')
       const active = hovered.value
       const activeNeighbors = active ? adjacency.get(active) ?? new Set<string>() : new Set<string>()
       const showAllLabels = zoomBucket.value >= 2
@@ -434,17 +476,11 @@ void logseq.ready(async () => {
         if (!source || !target) continue
         const emphasized = active !== null && (edge.source === active || edge.target === active)
         if (emphasized) {
-          children.push(ui.path({
-            key: `edge-${edge.id}`,
-            x: source.x,
-            y: source.y,
-            commands: [
-              { type: 'move', x: 0, y: 0 },
-              { type: 'line', x: target.x - source.x, y: target.y - source.y },
-            ],
-            stroke: EDGE_ACTIVE,
-            strokeWidth: 2,
-          }))
+          activeCommands.push(
+            { type: 'move', x: source.x, y: source.y },
+            { type: 'line', x: target.x, y: target.y },
+          )
+          if (activeCommands.length >= 240) flushActiveEdges()
         } else {
           normalCommands.push(
             { type: 'move', x: source.x, y: source.y },
@@ -454,12 +490,14 @@ void logseq.ready(async () => {
         }
       }
       flushNormalEdges()
+      flushActiveEdges()
+      const showNeighborLabels = activeNeighbors.size <= MAX_ACTIVE_LABELS
       for (const node of data.nodes) {
         const isCenter = node.id === data.centerId
         const isActive = node.id === active
         const isNeighbor = active !== null && activeNeighbors.has(node.id)
         const dimmed = active !== null && !isActive && !isNeighbor
-        const showLabel = showAllLabels || isCenter || isActive || isNeighbor || node.degree >= 5
+        const showLabel = showAllLabels || isCenter || isActive || (isNeighbor && showNeighborLabels) || node.degree >= 5
         const fill = isCenter ? NODE_CENTER : isActive ? EDGE_ACTIVE : isNeighbor ? NODE_NEIGHBOR : NODE_COLOR
         const labelColor = dimmed ? '#475569' : TEXT_COLOR
         const diameter = Math.max(2, Math.round(node.radius * 2))
@@ -502,7 +540,7 @@ void logseq.ready(async () => {
         }),
         ui.button({
           label: `Depth ${depth.value}`,
-          variant: 'ghost',
+          variant: 'outline',
           onPress: () => {
             depth.value = depth.value === 1 ? 2 : 1
             if (mode.value === 'local') void refresh()
@@ -517,8 +555,8 @@ void logseq.ready(async () => {
           onSubmit: () => void refresh(),
         }),
         ui.button({ label: loading.value ? 'Loading…' : 'Apply', variant: 'primary', onPress: () => void refresh() }),
-        ui.button({ label: 'Fit', variant: 'ghost', onPress: () => fit() }),
-        ui.button({ label: 'Close', variant: 'ghost', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
+        ui.button({ label: 'Fit', variant: 'outline', onPress: () => fit() }),
+        ui.button({ label: 'Close', variant: 'outline', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
       ]),
       ui.text({
         content: error.value || (data
