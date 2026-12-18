@@ -21,7 +21,7 @@
       "type": "string",
       "title": "API base URL",
       "default": "https://api.spotify.com/v1",
-      "description": "Spotify Web API base URL. Change only for a compatible local test service."
+      "description": "Spotify Web API base URL. Custom local test endpoints do not receive the Spotify token."
     }
   ]
 }

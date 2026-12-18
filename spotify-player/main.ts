@@ -125,7 +125,7 @@ void logseq.ready(async () => {
       type: 'string',
       title: 'API base URL',
       default: 'https://api.spotify.com/v1',
-      description: 'Spotify Web API base URL. Change only for a compatible local test service.',
+      description: 'Spotify Web API base URL. Custom local test endpoints do not receive the Spotify token.',
     },
   ])
 
@@ -170,7 +170,10 @@ void logseq.ready(async () => {
       url: `${base}${path}`,
       method,
       headers: {
-        Authorization: `Bearer ${token}`,
+        /* A saved Spotify credential is scoped to Spotify's origin. Custom
+           loopback endpoints are for local protocol testing and must not
+           receive the production bearer token. */
+        ...(base === 'https://api.spotify.com/v1' ? { Authorization: `Bearer ${token}` } : {}),
         'Content-Type': 'application/json',
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
