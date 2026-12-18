@@ -677,6 +677,25 @@ void logseq.ready(async () => {
       .sort((a, b) => a.scale - b.scale)
   }
 
+  function currentNeighbors(): CosmosNode[] {
+    const data = model.value
+    const selectedRaw = data?.nodes.find((node) => node.id === selectedId.value)
+    if (!data || !selectedRaw) return []
+    return data.edges
+      .filter((edge) => edge.source === selectedRaw.id || edge.target === selectedRaw.id)
+      .map((edge) => {
+        const other = edge.source === selectedRaw.id ? edge.target : edge.source
+        return data.nodes.find((node) => node.id === other) ?? null
+      })
+      .filter((node): node is CosmosNode => node !== null)
+      .slice(0, 4)
+  }
+
+  function walkNeighbor(index: number): void {
+    const node = currentNeighbors()[index]
+    if (node) selectNode(node.id)
+  }
+
   function openSelected(): void {
     const node = model.value?.nodes.find((candidate) => candidate.id === selectedId.value)
     if (!node) return
@@ -910,14 +929,7 @@ void logseq.ready(async () => {
       }))
 
       const selectedRaw = data?.nodes.find((node) => node.id === selectedId.value) ?? null
-      const neighbors = selectedRaw && data ? data.edges
-        .filter((edge) => edge.source === selectedRaw.id || edge.target === selectedRaw.id)
-        .map((edge) => {
-          const other = edge.source === selectedRaw.id ? edge.target : edge.source
-          return data.nodes.find((node) => node.id === other) ?? null
-        })
-        .filter((node): node is CosmosNode => node !== null)
-        .slice(0, 4) : []
+      const neighbors = currentNeighbors()
       const firstEvidence = narration.value
       const panelContent = ui.column({ gap: 8, padding: 12, widthViewport: 0.23, background: PANEL, borderColor: LINE, borderWidth: 1, cornerRadius: 12 }, [
         ui.text({ content: 'Knowledge Cosmos', size: 18, weight: 800, color: INK, lineHeight: 24 }),
@@ -958,11 +970,14 @@ void logseq.ready(async () => {
         ui.text({ content: narrationBusy.value ? 'The guide is listening…' : firstEvidence, size: 11, color: '#c4b5fd', lineHeight: 16 }),
         ui.text({ content: `voice: ${narrationMode.value}`, size: 10, color: MUTED, lineHeight: 13 }),
         ...(neighbors.length ? [ui.text({ content: 'Walk a stargate road', size: 12, weight: 800, color: INK })] : []),
-        ...neighbors.map((node) => ui.button({
-          label: `→ ${clip(node.title, 24)}`,
-          variant: 'outline',
-          onPress: () => selectNode(node.id),
-        })),
+        ...neighbors.map((node, index) => ui.row({ gap: 7, cross: 'center' }, [
+          ui.button({
+            label: 'Walk',
+            variant: 'outline',
+            onPress: () => walkNeighbor(index),
+          }),
+          ui.text({ content: `→ ${clip(node.title, 24)}`, size: 11, weight: 650, color: MUTED, lineHeight: 15 }),
+        ])),
         ui.button({ label: 'Open page', variant: 'primary', onPress: openSelected }),
       ])
 

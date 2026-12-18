@@ -1,4 +1,4 @@
-const Je = [
+const Qe = [
   "editor_read",
   "editor_command",
   "graph_read",
@@ -11,7 +11,7 @@ class Y extends Error {
     super(t), this.code = t, this.name = "PluginError";
   }
 }
-const Ot = /* @__PURE__ */ new Set([
+const Ct = /* @__PURE__ */ new Set([
   "Invalid_request",
   "Unsupported",
   "Permission_denied",
@@ -31,7 +31,7 @@ function W(e) {
   }
   return t;
 }
-function A(e) {
+function _(e) {
   let t = 0, r = 0;
   const n = /* @__PURE__ */ new Set();
   function i(l) {
@@ -70,17 +70,17 @@ function x(e) {
   if (typeof e == "number")
     return (!Number.isInteger(e) || e <= 0 || e > 2147483647) && o("Invalid_request"), e;
   if (typeof e == "string")
-    return A(e), e.length || o("Invalid_request"), e;
-  const t = A(e);
+    return _(e), e.length || o("Invalid_request"), e;
+  const t = _(e);
   return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).length !== 1 || typeof t.uuid != "string") && o("Invalid_request"), { uuid: t.uuid };
 }
-function Qe(e) {
+function et(e) {
   if (e === void 0) return !1;
-  const t = A(e);
+  const t = _(e);
   return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((r) => r !== "includeChildren") || "includeChildren" in t && typeof t.includeChildren != "boolean") && o("Invalid_request"), t.includeChildren === !0;
 }
-function Tt(e) {
-  typeof e != "string" && o("Invalid_request"), A(e);
+function $t(e) {
+  typeof e != "string" && o("Invalid_request"), _(e);
   const t = e.startsWith(":") ? e.slice(1) : e;
   return /^[^\u0000-\u0020\u007f:/]+\/[^\u0000-\u0020\u007f:/]+$/u.test(t) || o("Invalid_request"), t;
 }
@@ -92,11 +92,11 @@ function H(e) {
     }
   });
 }
-function dt(e) {
+function ft(e) {
   return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), e));
 }
 function Oe(e) {
-  const t = A(e === void 0 ? {} : e);
+  const t = _(e === void 0 ? {} : e);
   (!t || typeof t != "object" || Array.isArray(t)) && o("Invalid_request");
   for (const [r, n] of Object.entries(t))
     ["properties", "schema"].includes(r) && o("Unsupported"), r === "customUUID" ? (typeof n != "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -105,7 +105,7 @@ function Oe(e) {
   return (t.start && t.end || (t.before || t.sibling) && (t.start || t.end)) && o("Invalid_request"), t;
 }
 function ye(e, t = !1) {
-  const r = A(e);
+  const r = _(e);
   (!r || typeof r != "object" || Array.isArray(r)) && o("Invalid_request");
   const n = Object.entries(r);
   n.length > 32 && o("Resource_limit");
@@ -113,15 +113,15 @@ function ye(e, t = !1) {
     de(i), s === null ? t || o("Invalid_request") : typeof s != "string" && typeof s != "number" && typeof s != "boolean" && o("Unsupported");
   return Object.fromEntries(n);
 }
-function Ct(e) {
-  const t = A(e);
+function zt(e) {
+  const t = _(e);
   (!t || typeof t != "object" || Array.isArray(t)) && o("Invalid_request");
   for (const [r, n] of Object.entries(t))
     (r === "uuid" || r === "customUUID") && o("Unsupported"), (!["before", "sibling", "keepUUID"].includes(r) || typeof n != "boolean") && o("Invalid_request"), r === "keepUUID" && n && o("Unsupported");
   return { before: t.before === !0, sibling: t.sibling === !0 };
 }
-function $t(e) {
-  const t = A(e);
+function Bt(e) {
+  const t = _(e);
   let r = 0, n = 0;
   const i = (s) => {
     ++r > 32 && o("Resource_limit"), (!s || typeof s != "object" || Array.isArray(s)) && o("Invalid_request");
@@ -139,26 +139,26 @@ function $t(e) {
   };
   return (Array.isArray(t) ? t : [t]).map(i);
 }
-function et(e) {
-  const t = A(e);
+function tt(e) {
+  const t = _(e);
   return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((r) => r !== "properties")) && o("Invalid_request"), ye("properties" in t ? t.properties : {});
 }
 function de(e) {
   return (typeof e != "string" || !e.length || !/^[a-zA-Z0-9_-]+$/.test(e)) && o("Invalid_request"), W(e) > 64 && o("Resource_limit"), e;
 }
 function X(e) {
-  return typeof e != "string" && o("Invalid_request"), A(e);
+  return typeof e != "string" && o("Invalid_request"), _(e);
 }
-function zt(e, t, r = !1) {
+function Et(e, t, r = !1) {
   if (e === void 0) return;
-  const n = A(e);
+  const n = _(e);
   (!n || typeof n != "object" || Array.isArray(n)) && o("Invalid_request");
   for (const [i, s] of Object.entries(n))
     t.includes(i) || o("Invalid_request"), r && typeof s != "boolean" && o("Invalid_request"), (!r || s !== !1) && o("Unsupported");
 }
-function Bt(e) {
+function Ut(e) {
   const t = e.grantedCapabilities;
-  return Array.isArray(t) || o("Unsupported"), (typeof e.id != "string" || e.runtime !== "quickjs" || t.length > Je.length || t.some((r) => !Je.includes(r)) || new Set(t).size !== t.length) && o("Invalid_request"), H({
+  return Array.isArray(t) || o("Unsupported"), (typeof e.id != "string" || e.runtime !== "quickjs" || t.length > Qe.length || t.some((r) => !Qe.includes(r)) || new Set(t).size !== t.length) && o("Invalid_request"), H({
     id: e.id,
     runtime: e.runtime,
     grantedCapabilities: Object.freeze([...t])
@@ -174,7 +174,7 @@ function We(e) {
     () => oe.delete(e)
   ), e;
 }
-class Et extends Promise {
+class Rt extends Promise {
   then(t, r) {
     return We(super.then(t, r));
   }
@@ -182,31 +182,31 @@ class Et extends Promise {
 function f(e) {
   if (!re) return Promise.reject(new Y("Invalid_request"));
   const t = e(re).catch((r) => {
-    throw typeof r == "string" && Ot.has(r) ? new Y(r) : r;
+    throw typeof r == "string" && Ct.has(r) ? new Y(r) : r;
   });
   return We(t);
 }
-function Ut(e) {
-  return e !== void 0 && typeof e != "function" ? Promise.reject(new Y("Unsupported")) : ze ? e === void 0 ? Promise.resolve() : Promise.reject(new Y("Unsupported")) : new Et(
+function Nt(e) {
+  return e !== void 0 && typeof e != "function" ? Promise.reject(new Y("Unsupported")) : ze ? e === void 0 ? Promise.resolve() : Promise.reject(new Y("Unsupported")) : new Rt(
     (t, r) => Be.push({ callback: e, resolve: t, reject: r })
   );
 }
-const Rt = 32, Nt = 8192, Dt = 2048;
+const Dt = 32, Wt = 8192, Ht = 2048;
 let te = 0;
-function Wt(e) {
+function Vt(e) {
   if (e instanceof Error) {
     const t = Object.getOwnPropertyDescriptor(e, "message");
     return !t || !("value" in t) || typeof t.value != "string" ? "Error" : t.value;
   }
   if (typeof e == "string") return e;
   try {
-    return JSON.stringify(A(e));
+    return JSON.stringify(_(e));
   } catch (t) {
     if (t instanceof Y) return `<${t.code}>`;
     throw t;
   }
 }
-function Ht(e, t) {
+function Yt(e, t) {
   let r = 0, n = "";
   for (const i of e) {
     const s = i.codePointAt(0);
@@ -217,93 +217,93 @@ function Ht(e, t) {
   }
   return n;
 }
-function Z(e, t) {
-  if (he.length >= Rt) {
+function J(e, t) {
+  if (he.length >= Dt) {
     te++;
     return;
   }
-  const r = Ht(
-    t.map(Wt).join(" "),
-    Dt
+  const r = Yt(
+    t.map(Vt).join(" "),
+    Ht
   ), n = W(r);
-  if (Ee + n > Nt) {
+  if (Ee + n > Wt) {
     te++;
     return;
   }
   Ee += n, he.push({ level: e, text: r });
 }
-function tt(e, ...t) {
+function rt(e, ...t) {
   (typeof e != "string" || !e.length) && o("Invalid_request");
-  const r = A({ query: e, inputs: t });
+  const r = _({ query: e, inputs: t });
   return f(
     (n) => n.datascriptQuery(r.query, r.inputs)
   );
 }
-function Vt(e) {
-  const t = A(e);
+function Lt(e) {
+  const t = _(e);
   (!t || typeof t.text != "string" || !t.text.length) && o("Invalid_request");
   for (const r of Object.keys(t)) r !== "text" && o("Unsupported");
   return f((r) => r.querySimple(t));
 }
 const He = /* @__PURE__ */ new Map(), Se = /* @__PURE__ */ new Map(), qe = /* @__PURE__ */ new Map();
-function Yt(e) {
+function Kt(e) {
   let t = "";
   for (const r of e) t += `${r.length}:${r}`;
   return t;
 }
-function Lt(e) {
+function Gt(e) {
   return f(
     (t) => t.allocateCallback(
       (r, n) => me(r, async () => (await e(n ?? null), []))
     )
   ).then((t) => ((!t || typeof t != "object" || typeof t.slot != "number" || !Number.isInteger(t.slot) || t.slot < 1) && o("Invalid_request"), t.slot));
 }
-function Kt(e, t, r) {
-  const n = Yt(e);
+function Xt(e, t, r) {
+  const n = Kt(e);
   r.set(n, t);
   let i = Se.get(n);
-  return i || (i = Lt((s) => {
+  return i || (i = Gt((s) => {
     const l = He.get(n);
     if (l) return l(s);
   }), Se.set(n, i)), i;
 }
-function ft(e) {
+function yt(e) {
   He.delete(e);
   const t = Se.get(e);
   return t ? (Se.delete(e), t) : null;
 }
-function yt(e) {
+function ht(e) {
   e.length !== 0 && Promise.all(e).then((t) => f((r) => r.releaseCallbacks(t))).catch(
-    (t) => Z("warn", [
+    (t) => J("warn", [
       "released callback slots not returned to the host",
       t instanceof Error ? t : String(t)
     ])
   );
 }
-function Gt(e, t) {
+function Ft(e, t) {
   const r = qe.get(e), n = [];
   for (const i of t.keys())
     if (!r || !r.has(i)) {
-      const s = ft(i);
+      const s = yt(i);
       s && n.push(s);
     }
-  yt(n);
+  ht(n);
 }
-function Xt(e, t) {
+function Zt(e, t) {
   const r = [];
   for (const n of [...qe.get(e) ?? []])
     if (!t.has(n)) {
-      const i = ft(n);
+      const i = yt(n);
       i && r.push(i);
     }
   for (const [n, i] of t) He.set(n, i);
-  t.size === 0 ? qe.delete(e) : qe.set(e, new Set(t.keys())), yt(r);
+  t.size === 0 ? qe.delete(e) : qe.set(e, new Set(t.keys())), ht(r);
 }
 async function Pe(e, t, r, n) {
   if (t > 64 && o("Resource_limit"), e !== null && typeof e == "object" && ge.has(e))
     return await Pe(e.value, t, r, n);
   if (typeof e == "function")
-    return { slot: await Kt(r, e, n) };
+    return { slot: await Xt(r, e, n) };
   if (e === null || typeof e == "boolean") return e;
   if (typeof e == "string")
     return W(e) > 65536 && o("Resource_limit"), e;
@@ -331,45 +331,45 @@ async function Pe(e, t, r, n) {
 }
 const Ve = /* @__PURE__ */ new Map();
 let Ue = !1, Re = !1, Ne = !1;
-function ht() {
+function gt() {
   if (Ve.size !== 0) {
     if (!re) {
       Ne = !0;
       return;
     }
-    Re = !0, !Ue && (Ue = !0, We(Promise.resolve().then(Ft)));
+    Re = !0, !Ue && (Ue = !0, We(Promise.resolve().then(Jt)));
   }
 }
 async function Ye(e, t) {
   const r = /* @__PURE__ */ new Map();
   try {
     const n = await Pe(await t(), 0, [e], r);
-    await f((i) => i.setUiTree(e, n)), Xt(e, r);
+    await f((i) => i.setUiTree(e, n)), Zt(e, r);
   } catch (n) {
-    throw Gt(e, r), n;
+    throw Ft(e, r), n;
   }
 }
-async function Ft() {
+async function Jt() {
   for (; Re; ) {
     Re = !1;
     for (const [e, t] of Ve)
       try {
         await Ye(e, t);
       } catch (r) {
-        Z("error", [r instanceof Error ? r : String(r)]);
+        J("error", [r instanceof Error ? r : String(r)]);
       }
   }
   Ue = !1;
 }
 const ge = /* @__PURE__ */ new WeakSet();
-function Zt(e) {
+function Qt(e) {
   let t = e;
   const r = {
     get value() {
       return t;
     },
     set value(n) {
-      Object.is(n, t) || (t = n, ht());
+      Object.is(n, t) || (t = n, gt());
     }
   };
   return ge.add(r), r;
@@ -517,7 +517,7 @@ const v = H({
 function ke(e, t, r) {
   if (!ne) return Promise.reject(new Y("Unsupported"));
   typeof r != "function" && o("Invalid_request");
-  const n = A(t);
+  const n = _(t);
   (!n || typeof n.key != "string" || typeof n.label != "string" || !n.key.length || !n.label.length || n.key.length > 64 || n.label.length > 128 || !/^[a-zA-Z0-9_.-]+$/.test(n.key)) && o("Invalid_request"), e === "shortcut" && typeof n.binding != "string" && o("Invalid_request");
   const i = {
     kind: e,
@@ -526,13 +526,13 @@ function ke(e, t, r) {
   };
   return typeof n.icon == "string" && (i.icon = n.icon), typeof n.text == "string" && n.text.length > 0 && n.text.length <= 8 && (i.text = n.text), n.flip === !0 && (i.flip = !0), typeof n.binding == "string" && (i.binding = n.binding), f(
     (s) => s.registerChrome(
-      A(i),
+      _(i),
       (l, w) => me(l, async () => (await r(w), []))
     )
   );
 }
-function rt(e) {
-  const t = A(e);
+function nt(e) {
+  const t = _(e);
   (!t || typeof t != "object" || Array.isArray(t)) && o("Invalid_request");
   const r = t.kind, n = Object.keys(t);
   if (r === "page") {
@@ -564,7 +564,7 @@ const fe = {
   network: [],
   "link-hover": [],
   "macro-render": []
-}, nt = {
+}, ot = {
   db: !1,
   settings: !1,
   theme: !1,
@@ -575,18 +575,18 @@ const fe = {
   "macro-render": !1
 };
 function F(e, t) {
-  return typeof t != "function" && o("Invalid_request"), fe[e].push(t), nt[e] ? Promise.resolve() : f(
+  return typeof t != "function" && o("Invalid_request"), fe[e].push(t), ot[e] ? Promise.resolve() : f(
     (r) => r.subscribeEvent(
       e,
       (n, i) => me(n, async () => {
-        const s = A(i);
+        const s = _(i);
         for (const l of fe[e]) await l(s);
         return [];
       })
     )
   ).then(
     () => {
-      nt[e] = !0;
+      ot[e] = !0;
     },
     (r) => {
       const n = fe[e].indexOf(t);
@@ -594,15 +594,15 @@ function F(e, t) {
     }
   );
 }
-const Jt = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], Qt = /* @__PURE__ */ new Set([
+const er = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], tr = /* @__PURE__ */ new Set([
   "host",
   "content-length",
   "transfer-encoding",
   "connection",
   "proxy-authorization"
 ]);
-function ot(e) {
-  const t = A(e);
+function it(e) {
+  const t = _(e);
   (!t || typeof t != "object" || Array.isArray(t)) && o("Invalid_request");
   const r = t;
   for (const w of Object.keys(r))
@@ -610,7 +610,7 @@ function ot(e) {
   const n = typeof r.url == "string" ? /^https?:\/\/([^/?#]*)/i.exec(r.url)?.[1] : void 0;
   (typeof r.url != "string" || n === void 0 || n.length === 0 || !/^[A-Za-z0-9._:[\]-]+$/.test(n)) && o("Invalid_request"), W(r.url) > 2048 && o("Resource_limit");
   const i = r.method === void 0 ? "GET" : String(r.method).toUpperCase();
-  Jt.includes(i) || o("Invalid_request");
+  er.includes(i) || o("Invalid_request");
   const s = /* @__PURE__ */ Object.create(null);
   if (r.headers !== void 0) {
     (!r.headers || typeof r.headers != "object" || Array.isArray(r.headers)) && o("Invalid_request");
@@ -620,26 +620,26 @@ function ot(e) {
     for (const [R, N] of w) {
       (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(R) || W(R) > 64 || typeof N != "string" || /[\u0000-\u001f\u007f]/.test(N)) && o("Invalid_request"), W(N) > 2048 && o("Resource_limit");
       const V = R.toLowerCase();
-      (Qt.has(V) || U.has(V)) && o("Invalid_request"), U.add(V), s[R] = N;
+      (tr.has(V) || U.has(V)) && o("Invalid_request"), U.add(V), s[R] = N;
     }
   }
   r.body !== void 0 && (typeof r.body != "string" && o("Invalid_request"), W(r.body) > 24 * 1024 && o("Resource_limit"));
   const l = { url: r.url, method: i, headers: s };
-  return typeof r.body == "string" && (l.body = r.body), A(l);
+  return typeof r.body == "string" && (l.body = r.body), _(l);
 }
-function er(e) {
-  const t = A(e);
+function rr(e) {
+  const t = _(e);
   (!t || typeof t != "object" || Array.isArray(t)) && o("Invalid_request");
   const r = t;
   return (typeof r.status != "number" || !Number.isInteger(r.status) || !r.headers || typeof r.headers != "object" || Array.isArray(r.headers) || typeof r.body != "string") && o("Invalid_request"), H({
     status: r.status,
-    headers: dt(r.headers),
+    headers: ft(r.headers),
     body: r.body
   });
 }
 const pe = /* @__PURE__ */ new Map();
 let le = null;
-function tr(e) {
+function nr(e) {
   if (e === void 0) return {};
   (!e || typeof e != "object" || Array.isArray(e)) && o("Invalid_request");
   const t = e, r = {};
@@ -650,7 +650,7 @@ function tr(e) {
   }
   return r;
 }
-async function rr(e) {
+async function or(e) {
   const t = e.streamId;
   if (typeof t != "number" || !Number.isInteger(t)) return;
   const r = pe.get(t);
@@ -658,18 +658,18 @@ async function rr(e) {
   const n = e.type;
   n === "response" && r.onResponse ? await r.onResponse({
     status: typeof e.status == "number" ? e.status : 0,
-    headers: dt(
+    headers: ft(
       e.headers || {}
     )
   }) : n === "chunk" && r.onChunk ? await r.onChunk(typeof e.chunk == "string" ? e.chunk : "") : n === "done" ? (pe.delete(t), r.onDone && await r.onDone({ truncated: e.truncated === !0 })) : n === "error" && (pe.delete(t), r.onError && await r.onError({
     error: typeof e.error == "string" ? e.error : "network request failed"
   }));
 }
-function nr() {
+function ir() {
   if (!le) {
     const e = F(
       "network",
-      (t) => rr(t)
+      (t) => or(t)
     );
     le = e, e.catch(() => {
       le === e && (le = null);
@@ -677,23 +677,23 @@ function nr() {
   }
   return le;
 }
-function or(e, t) {
-  const r = A(t), n = ["key", "title", "width", "height", "chrome"];
+function sr(e, t) {
+  const r = _(t), n = ["key", "title", "width", "height", "chrome"];
   (!r || typeof r != "object" || Array.isArray(r) || Object.keys(r).some((s) => !n.includes(s)) || typeof r.key != "string" || typeof r.title != "string" || !/^[a-zA-Z0-9_.-]+$/.test(r.key) || !r.title.length || r.width !== void 0 && (typeof r.width != "number" || r.width <= 0 || r.width > 1) || r.height !== void 0 && (typeof r.height != "number" || r.height <= 0 || r.height > 1) || r.chrome !== void 0 && r.chrome !== "framed" && r.chrome !== "frameless") && o("Invalid_request"), (W(r.key) > 64 || W(r.title) > 128) && o("Resource_limit");
   const i = { key: r.key, title: r.title, kind: e };
   return typeof r.width == "number" && (i.width = r.width), typeof r.height == "number" && (i.height = r.height), typeof r.chrome == "string" && (i.chrome = r.chrome), i;
 }
 async function Ce(e, t, r) {
   r !== void 0 && typeof r != "function" && o("Invalid_request");
-  const n = or(e, t), i = n.key;
+  const n = sr(e, t), i = n.key;
   await f((s) => s.registerSurface(n)), r !== void 0 && (await Ye(i, r), Ve.set(i, r));
 }
 function E(e, ...t) {
-  const r = A([e, ...t]);
+  const r = _([e, ...t]);
   return f((n) => n.graphSchema(r));
 }
 const we = /* @__PURE__ */ new Set();
-function it(e) {
+function st(e) {
   typeof e != "function" && o("Invalid_request"), (!se?.grantedCapabilities.includes("graph_read") || !se.grantedCapabilities.includes("db_query")) && o("Permission_denied"), fe.db.length || F("db", async (r) => {
     for (const n of [...we])
       we.has(n) && await n(r);
@@ -704,7 +704,7 @@ function it(e) {
   };
 }
 const M = H({
-  ready: Ut,
+  ready: Nt,
   get baseInfo() {
     return se || o("Invalid_request"), se;
   },
@@ -719,7 +719,7 @@ const M = H({
       const { tagProperties: r, ...n } = t;
       if (r === void 0)
         return E("createTag", e, n);
-      const i = A(r);
+      const i = _(r);
       Array.isArray(i) || o("Invalid_request"), i.length > 32 && o("Resource_limit");
       for (const s of i)
         (!s || typeof s != "object" || Array.isArray(s)) && o("Invalid_request"), de(s.name);
@@ -769,17 +769,17 @@ const M = H({
       typeof e.width == "number" && (t.width = e.width), typeof e.color == "string" && (t.color = e.color), await f((r) => r.setBulletThreading(t));
     },
     insertBatchBlock(e, t, r = {}) {
-      const n = x(e), i = $t(t), s = Ct(r);
+      const n = x(e), i = Bt(t), s = zt(r);
       return f((l) => l.insertBatchBlock(n, i, s));
     },
     prependBlockInPage(e, t, r = {}) {
-      const n = x(e), i = X(t), s = et(r);
+      const n = x(e), i = X(t), s = tt(r);
       return f(
         (l) => l.insertPageBlock(n, i, "prepend", s)
       );
     },
     appendBlockInPage(e, t, r = {}) {
-      const n = x(e), i = X(t), s = et(r);
+      const n = x(e), i = X(t), s = tt(r);
       return f(
         (l) => l.insertPageBlock(n, i, "append", s)
       );
@@ -799,7 +799,7 @@ const M = H({
       );
     },
     createBlock(e, t, r = {}) {
-      const n = x(e), i = X(t), s = A(r);
+      const n = x(e), i = X(t), s = _(r);
       (!s || typeof s != "object" || Array.isArray(s)) && o("Invalid_request");
       const { properties: l = {}, ...w } = s, U = ye(l), R = Oe(w);
       return f(
@@ -813,7 +813,7 @@ const M = H({
       return f((e) => e.getSelectedBlocks());
     },
     getBlockProperty(e, t) {
-      const r = x(e), n = Tt(t);
+      const r = x(e), n = $t(t);
       return f((i) => i.getBlockProperty(r, n));
     },
     getPageProperties(e) {
@@ -839,15 +839,15 @@ const M = H({
       return f((r) => r.removeBlock(t));
     },
     moveBlock(e, t, r = {}) {
-      const n = x(e), i = x(t), s = A(r);
+      const n = x(e), i = x(t), s = _(r);
       return (!s || typeof s != "object" || Array.isArray(s) || Object.entries(s).some(
         ([l, w]) => !["before", "children"].includes(l) || typeof w != "boolean"
       ) || s.before && s.children) && o("Invalid_request"), f((l) => l.moveBlock(n, i, s));
     },
     createPage(e, t, r = {}) {
-      const n = X(e), i = A(r);
+      const n = X(e), i = _(r);
       if (n.trim() || o("Invalid_request"), t !== void 0) {
-        const s = A(t);
+        const s = _(t);
         (!s || typeof s != "object" || Array.isArray(s)) && o("Invalid_request"), Object.keys(s).length && o("Unsupported");
       }
       (!i || typeof i != "object" || Array.isArray(i)) && o("Invalid_request");
@@ -880,13 +880,13 @@ const M = H({
     getCurrentBlock: () => f((e) => e.getCurrentBlock()),
     getCurrentPage: () => f((e) => e.getCurrentPage()),
     getBlock(e, t) {
-      const r = Qe(t), n = x(e);
+      const r = et(t), n = x(e);
       return f(
         (i) => r ? i.getBlockTree(n) : i.getBlock(n)
       );
     },
     getPage(e, t) {
-      Qe(t) && o("Unsupported");
+      et(t) && o("Unsupported");
       const r = x(e);
       return f((n) => n.getPage(r));
     },
@@ -899,7 +899,7 @@ const M = H({
       return f((l) => l.insertBlock(n, i, s));
     },
     updateBlock(e, t, r = {}) {
-      const n = x(e), i = X(t), s = A(r);
+      const n = x(e), i = X(t), s = _(r);
       (!s || typeof s != "object" || Array.isArray(s)) && o("Invalid_request");
       for (const w of Object.keys(s))
         w === "schema" && o("Unsupported"), w !== "properties" && o("Invalid_request");
@@ -916,9 +916,9 @@ const M = H({
       );
     },
     upsertBlockProperty(e, t, r, n) {
-      const i = x(e), s = de(t), l = A(r);
+      const i = x(e), s = de(t), l = _(r);
       if (l === null && o("Invalid_request"), Array.isArray(l) || n?.reset || n?.entityId) {
-        const w = A(n ?? {});
+        const w = _(n ?? {});
         for (const [U, R] of Object.entries(w))
           (!["reset", "entityId"].includes(U) || typeof R != "boolean") && o("Invalid_request");
         return E(
@@ -930,7 +930,7 @@ const M = H({
           w.entityId ?? !1
         );
       }
-      return typeof l != "string" && typeof l != "number" && typeof l != "boolean" && o("Unsupported"), zt(n, ["reset", "entityId"], !0), f((w) => w.upsertBlockProperty(i, s, l));
+      return typeof l != "string" && typeof l != "number" && typeof l != "boolean" && o("Unsupported"), Et(n, ["reset", "entityId"], !0), f((w) => w.upsertBlockProperty(i, s, l));
     },
     removeBlockProperty(e, t) {
       const r = x(e), n = de(t);
@@ -947,24 +947,24 @@ const M = H({
     }
   }),
   DB: H({
-    onChanged: it,
+    onChanged: st,
     onBlockChanged(e, t) {
-      return (typeof e != "string" || !e || typeof t != "function") && o("Invalid_request"), it(({ blocks: r, txData: n, txMeta: i }) => {
+      return (typeof e != "string" || !e || typeof t != "function") && o("Invalid_request"), st(({ blocks: r, txData: n, txMeta: i }) => {
         const s = r.find((l) => l.uuid === e);
         if (s) return t(s, n, i);
       });
     },
-    q: tt,
-    datascriptQuery: tt,
-    querySimple: Vt
+    q: rt,
+    datascriptQuery: rt,
+    querySimple: Lt
   }),
-  state: Zt,
+  state: Qt,
   ui: v,
   useSettingsSchema(e) {
     if (!ne) return Promise.reject(new Y("Unsupported"));
     (!Array.isArray(e) || e.length > 64) && o("Invalid_request");
     const t = e.map((r) => {
-      const n = A(r);
+      const n = _(r);
       return (!n || typeof n != "object" || Array.isArray(n) || typeof n.key != "string" || !/^[a-zA-Z0-9_.-]+$/.test(n.key) || !["boolean", "number", "string", "enum"].includes(String(n.type))) && o("Invalid_request"), n.type === "enum" && !Array.isArray(n.choices) && o("Invalid_request"), n;
     });
     return f((r) => r.useSettingsSchema(t));
@@ -982,7 +982,7 @@ const M = H({
     },
     set(e, t) {
       (typeof e != "string" || !/^[a-zA-Z0-9_.-]+$/.test(e)) && o("Invalid_request");
-      const r = A(t);
+      const r = _(t);
       return typeof r != "boolean" && typeof r != "number" && typeof r != "string" && o("Unsupported"), f((n) => n.updateSetting(e, r));
     }
   }),
@@ -991,17 +991,17 @@ const M = H({
        current invocation and is therefore intentionally short-timeout and
        small-response; use fetchStream for LLM-length or incremental output. */
     async fetch(e) {
-      const t = ot(e);
-      return er(await f((r) => r.networkFetch(t)));
+      const t = it(e);
+      return rr(await f((r) => r.networkFetch(t)));
     },
     /* Start a host-owned streaming request. The returned promise resolves
        when the host accepts and registers the stream, not when the response
        finishes. Response/chunk/done/error notifications arrive as later
        network event invocations after the initiating invocation retires. */
     async fetchStream(e, t = {}) {
-      const r = ot(e), n = tr(t);
-      await nr();
-      const i = A(await f((l) => l.networkFetchStream(r)));
+      const r = it(e), n = nr(t);
+      await ir();
+      const i = _(await f((l) => l.networkFetchStream(r)));
       (!i || typeof i != "object" || Array.isArray(i) || typeof i.streamId != "number" || !Number.isInteger(
         i.streamId
       )) && o("Invalid_request");
@@ -1025,7 +1025,7 @@ const M = H({
     async showMsg(e, t, r) {
       const n = t === void 0 ? "success" : t;
       (typeof e != "string" || !["success", "warning", "error"].includes(n)) && o("Invalid_request");
-      const i = await f((l) => l.showToast(e, n)), s = A(i);
+      const i = await f((l) => l.showToast(e, n)), s = _(i);
       return typeof s.key == "string" ? s.key : "";
     },
     /* Legacy panel entry point, unified with panel/popup: the same
@@ -1090,10 +1090,10 @@ const M = H({
   }),
   App: H({
     navigate(e) {
-      return f((t) => t.navigate(rt(e)));
+      return f((t) => t.navigate(nt(e)));
     },
     openInSidebar(e) {
-      return f((t) => t.openInSidebar(rt(e)));
+      return f((t) => t.openInSidebar(nt(e)));
     },
     /* Browser-style navigation history. These are the portable equivalent
        of Logseq's go/backward and go/forward command invocations. */
@@ -1148,7 +1148,7 @@ const M = H({
        follow subsequent switches. Shape is host-owned; unknown or
        missing keys must be tolerated by plugins. */
     async getHostInfo() {
-      const e = A(await f((t) => t.getHostInfo()));
+      const e = _(await f((t) => t.getHostInfo()));
       return (!e || typeof e != "object" || Array.isArray(e)) && o("Invalid_request"), e;
     }
   }),
@@ -1156,7 +1156,7 @@ const M = H({
     registerEditorCommand(e, t) {
       if (!ne) return Promise.reject(new Y("Unsupported"));
       typeof t != "function" && o("Invalid_request");
-      const r = A(e);
+      const r = _(e);
       (!r || typeof r != "object" || Array.isArray(r) || Object.keys(r).length !== 2 || typeof r.key != "string" || typeof r.label != "string" || !/^[a-zA-Z0-9_.-]+$/.test(r.key) || !r.label.length || Array.from(r.label).some((i) => {
         const s = i.codePointAt(0);
         return s < 32 || s >= 127 && s <= 159;
@@ -1167,7 +1167,7 @@ const M = H({
           n,
           (s) => me(s, async () => {
             const l = await t();
-            return A(l), l;
+            return _(l), l;
           })
         )
       );
@@ -1177,14 +1177,14 @@ const M = H({
 Object.defineProperty(globalThis, "logseq", { value: M });
 Object.defineProperty(globalThis, "console", {
   value: H({
-    log: (...e) => Z("info", e),
-    info: (...e) => Z("info", e),
-    warn: (...e) => Z("warn", e),
-    error: (...e) => Z("error", e),
-    debug: (...e) => Z("debug", e)
+    log: (...e) => J("info", e),
+    info: (...e) => J("info", e),
+    warn: (...e) => J("warn", e),
+    error: (...e) => J("error", e),
+    debug: (...e) => J("debug", e)
   })
 });
-async function gt() {
+async function pt() {
   for (; ; ) {
     for (; oe.size; ) await Promise.allSettled([...oe]);
     let e = !1;
@@ -1200,7 +1200,7 @@ async function me(e, t) {
   re && o("Invalid_request"), re = e;
   try {
     const r = await t();
-    return Ne && (Ne = !1, ht()), await gt(), r;
+    return Ne && (Ne = !1, gt()), await pt(), r;
   } finally {
     try {
       for (; he.length; ) {
@@ -1219,12 +1219,12 @@ async function me(e, t) {
     }
   }
 }
-async function vr(e) {
+async function kr(e) {
   if (ne && o("Invalid_request"), ze) return [];
   ne = !0;
   try {
     return await me(e, async () => {
-      se = Bt(await f((r) => r.getPluginInfo())), ze = !0;
+      se = Ut(await f((r) => r.getPluginInfo())), ze = !0;
       const t = [];
       for (const r of Be.splice(0))
         t.push(
@@ -1238,7 +1238,7 @@ async function vr(e) {
             }
           )
         );
-      return await Promise.all(t), await gt(), [];
+      return await Promise.all(t), await pt(), [];
     });
   } catch (t) {
     for (const r of Be.splice(0))
@@ -1248,15 +1248,15 @@ async function vr(e) {
     ne = !1;
   }
 }
-const ir = `[:find ?st ?su ?tt ?tu
+const ar = `[:find ?st ?su ?tt ?tu
   :where
   [?b :block/page ?sp]
   [?b :block/refs ?tp]
   [?sp :block/title ?st]
   [?sp :block/uuid ?su]
   [?tp :block/title ?tt]
-  [?tp :block/uuid ?tu]]`, sr = 48, ar = 96, xe = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#fb7185", "#22d3ee", "#c084fc", "#f97316"], st = "#020617", cr = "#0f172ae8", lr = "#334155", Ie = "#e2e8f0", Q = "#94a3b8", ur = "#2563eb88", ee = "#f8fafc", ue = "#f59e0b", dr = "#67e8f9";
-function fr(e) {
+  [?tp :block/uuid ?tu]]`, cr = 48, lr = 96, xe = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#fb7185", "#22d3ee", "#c084fc", "#f97316"], at = "#020617", ur = "#0f172ae8", dr = "#334155", Ie = "#e2e8f0", Z = "#94a3b8", fr = "#2563eb88", ee = "#f8fafc", ue = "#f59e0b", yr = "#67e8f9";
+function hr(e) {
   return (Array.isArray(e) ? e : []).filter(
     (t) => Array.isArray(t) && t.length >= 4 && t.every((r) => typeof r == "string")
   );
@@ -1271,7 +1271,7 @@ function De(e) {
     t ^= e.charCodeAt(r), t = Math.imul(t, 16777619);
   return t >>> 0;
 }
-function yr(e) {
+function gr(e) {
   let t = 0;
   for (const r of e) {
     const n = r.codePointAt(0) ?? 0;
@@ -1279,8 +1279,8 @@ function yr(e) {
   }
   return t;
 }
-function at(e, t) {
-  if (yr(e) <= t) return e;
+function ct(e, t) {
+  if (gr(e) <= t) return e;
   let r = 0, n = 0;
   for (const i of e) {
     const s = i.codePointAt(0) ?? 0, l = s < 128 ? 1 : s < 2048 ? 2 : s < 65536 ? 3 : 4;
@@ -1293,11 +1293,11 @@ function _e(e) {
   const t = typeof e.createdAt == "number" && Number.isFinite(e.createdAt) ? e.createdAt : 0, r = typeof e.updatedAt == "number" && Number.isFinite(e.updatedAt) ? e.updatedAt : 0;
   return t > 1e9 ? t : r > 1e9 ? r : 0;
 }
-function hr(e) {
+function pr(e) {
   const t = `${e.title ?? ""} ${e.name ?? ""}`;
   return e.type === "journal" || /\d{1,2}(st|nd|rd|th), \d{4}/i.test(t) || /^\d{4}[-_]\d{2}[-_]\d{2}/.test(t);
 }
-function gr(e) {
+function mr(e) {
   const t = e.toLowerCase();
   if (t.includes("/")) {
     const n = t.split("/")[0].replace(/[^\p{L}\p{N}]+/gu, "");
@@ -1311,7 +1311,7 @@ function gr(e) {
 function Ae(e) {
   return e instanceof Error && e.message ? e.message : String(e ?? "unknown error");
 }
-function ct(e) {
+function lt(e) {
   if (!e) return "unknown time";
   try {
     return new Date(e).toISOString().slice(0, 10);
@@ -1323,22 +1323,22 @@ function $e(e, t, r) {
   const n = e[t];
   return typeof n == "string" && n.trim() ? n.trim() : r;
 }
-function pr(e) {
+function vr(e) {
   if (!/^http:\/\//i.test(e)) return !1;
   let r = e.slice(7).split(/[/?#]/)[0].split("@").pop() ?? "";
   return r.startsWith("[") ? r = r.slice(1, r.indexOf("]")) : (r.match(/:/g) ?? []).length === 1 && (r = r.slice(0, r.indexOf(":"))), r = r.toLowerCase(), !(r === "localhost" || r === "::1" || /^127(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(r));
 }
-function pt(e, t = [], r = 0) {
+function mt(e, t = [], r = 0) {
   for (const n of e) {
     const i = String(n.content ?? "").trim();
-    i && t.push(`${"  ".repeat(Math.min(r, 3))}${i}`), Array.isArray(n.children) && pt(n.children, t, r + 1);
+    i && t.push(`${"  ".repeat(Math.min(r, 3))}${i}`), Array.isArray(n.children) && mt(n.children, t, r + 1);
   }
   return t;
 }
-function mr(e) {
+function br(e) {
   return e.replace(/^\s*(TODO|DOING|NOW|LATER|DONE)\s+/i, "").replace(/^[-*+]\s+/, "").replace(/[#>*`]/g, "").replace(/\s+/g, " ").trim();
 }
-function lt(e, t) {
+function ut(e, t) {
   const r = `${e.title} ${e.cluster} ${t}`.toLowerCase();
   if (e.journal) return "amber time-comet trail";
   if (/code|software|plugin|system|engine/.test(r)) return "neon crystalline machinery";
@@ -1348,8 +1348,8 @@ function lt(e, t) {
   const n = ["violet nebula reef", "blue starlit archipelago", "emerald floating garden", "copper desert observatory"];
   return n[De(e.id) % n.length];
 }
-function ut(e, t) {
-  const r = t.map(mr).filter((s) => s.length >= 8), n = r[0] ? ie(r[0], 128) : "my terrain is still mostly unwritten starlight", i = r[1] ? ` A quieter echo says: ${ie(r[1], 86)}` : "";
+function dt(e, t) {
+  const r = t.map(br).filter((s) => s.length >= 8), n = r[0] ? ie(r[0], 128) : "my terrain is still mostly unwritten starlight", i = r[1] ? ` A quieter echo says: ${ie(r[1], 86)}` : "";
   return `“I am ${ie(e.title, 34)}, keeper of the ${e.cluster} realm. ${n}.${i}”`;
 }
 M.ready(async () => {
@@ -1360,98 +1360,98 @@ M.ready(async () => {
   ]);
   const e = M.state(null), t = M.state(!1), r = M.state("Scan the graph to terraform your knowledge cosmos."), n = M.state(-0.34), i = M.state(0.52), s = M.state(null), l = M.state(null), w = M.state(1), U = M.state("Select a landmark and its guide will speak from the page content."), R = M.state("offline echo"), N = M.state(!1), V = { width: 1280, height: 820 };
   let L = [], T = null, K = 0, ve = 0, ae = -1;
-  async function mt() {
+  async function vt() {
     try {
-      const u = (await M.App.getHostInfo())?.viewport;
-      typeof u?.width == "number" && u.width > 0 && (V.width = u.width), typeof u?.height == "number" && u.height > 0 && (V.height = u.height);
+      const c = (await M.App.getHostInfo())?.viewport;
+      typeof c?.width == "number" && c.width > 0 && (V.width = c.width), typeof c?.height == "number" && c.height > 0 && (V.height = c.height);
     } catch {
     }
   }
   function be() {
-    const a = Math.max(760, Math.round(V.width * 0.9)), u = Math.max(280, Math.round(V.height * 0.78)), m = a < 980 ? 236 : 302, p = Math.max(420, a - m - 24);
+    const a = Math.max(760, Math.round(V.width * 0.9)), c = Math.max(280, Math.round(V.height * 0.78)), g = a < 980 ? 236 : 302, p = Math.max(420, a - g - 24);
     return {
       width: a,
-      height: u,
+      height: c,
       worldWidth: p,
       centerX: Math.round(p / 2),
-      centerY: Math.round((u - 92) / 2 + 12),
-      railY: u - 58,
+      centerY: Math.round((c - 92) / 2 + 12),
+      railY: c - 58,
       railStart: 42,
       railEnd: Math.max(160, p - 56)
     };
   }
-  function vt(a, u) {
-    const m = new Map(a.map((y) => [y.id, y])), p = /* @__PURE__ */ new Map();
-    for (const y of u)
+  function bt(a, c) {
+    const g = new Map(a.map((y) => [y.id, y])), p = /* @__PURE__ */ new Map();
+    for (const y of c)
       p.has(y.source) || p.set(y.source, []), p.has(y.target) || p.set(y.target, []), p.get(y.source).push(y.target), p.get(y.target).push(y.source);
     for (let y = 0; y < 3; y += 1) {
-      let I = !1;
+      let q = !1;
       for (const $ of a) {
         const C = /* @__PURE__ */ new Map();
-        for (const c of p.get($.id) ?? []) {
-          const b = m.get(c);
+        for (const u of p.get($.id) ?? []) {
+          const b = g.get(u);
           b && C.set(b.cluster, (C.get(b.cluster) ?? 0) + 1);
         }
-        const z = [...C.entries()].sort((c, b) => b[1] - c[1] || c[0].localeCompare(b[0]))[0];
-        z && z[1] >= 2 && z[0] !== $.cluster && ($.cluster = z[0], I = !0);
+        const z = [...C.entries()].sort((u, b) => b[1] - u[1] || u[0].localeCompare(b[0]))[0];
+        z && z[1] >= 2 && z[0] !== $.cluster && ($.cluster = z[0], q = !0);
       }
-      if (!I) break;
+      if (!q) break;
     }
-    const _ = /* @__PURE__ */ new Map();
-    for (const y of a) _.set(y.cluster, (_.get(y.cluster) ?? 0) + 1);
-    const h = [..._.entries()].sort((y, I) => I[1] - y[1] || y[0].localeCompare(I[0])).slice(0, 7).map(([y]) => y), k = new Set(h);
+    const I = /* @__PURE__ */ new Map();
+    for (const y of a) I.set(y.cluster, (I.get(y.cluster) ?? 0) + 1);
+    const h = [...I.entries()].sort((y, q) => q[1] - y[1] || y[0].localeCompare(q[0])).slice(0, 7).map(([y]) => y), k = new Set(h);
     for (const y of a)
       k.has(y.cluster) || (y.cluster = "deep field");
-    const g = /* @__PURE__ */ new Map();
-    for (const y of a) g.set(y.cluster, (g.get(y.cluster) ?? 0) + 1);
-    const q = [...g.keys()].sort((y, I) => (g.get(I) ?? 0) - (g.get(y) ?? 0) || y.localeCompare(I)).map((y, I) => ({ key: y, color: xe[I % xe.length], count: g.get(y) ?? 0 })), O = new Map(q.map((y) => [y.key, y.color]));
+    const m = /* @__PURE__ */ new Map();
+    for (const y of a) m.set(y.cluster, (m.get(y.cluster) ?? 0) + 1);
+    const A = [...m.keys()].sort((y, q) => (m.get(q) ?? 0) - (m.get(y) ?? 0) || y.localeCompare(q)).map((y, q) => ({ key: y, color: xe[q % xe.length], count: m.get(y) ?? 0 })), O = new Map(A.map((y) => [y.key, y.color]));
     for (const y of a) y.color = O.get(y.cluster) ?? xe[0];
-    return q;
+    return A;
   }
-  function bt(a, u, m) {
+  function kt(a, c, g) {
     const p = /* @__PURE__ */ new Map();
-    m.forEach((h, k) => {
-      const g = k * 2.399963 + 0.4, S = m.length <= 1 ? 0 : k / (m.length - 1) * 2 - 1, q = Math.sqrt(Math.max(0, 1 - S * S));
+    g.forEach((h, k) => {
+      const m = k * 2.399963 + 0.4, S = g.length <= 1 ? 0 : k / (g.length - 1) * 2 - 1, A = Math.sqrt(Math.max(0, 1 - S * S));
       p.set(h.key, {
-        x: Math.cos(g) * q * 220,
+        x: Math.cos(m) * A * 220,
         y: S * 132,
-        z: Math.sin(g) * q * 220
+        z: Math.sin(m) * A * 220
       });
     });
     for (const h of a) {
-      const k = p.get(h.cluster) ?? { x: 0, y: 0, z: 0 }, g = De(h.id), S = g % 628 / 100, q = 24 + g % 71;
-      h.x = k.x + Math.cos(S) * q, h.y = k.y + ((g >>> 8) % 91 - 45), h.z = k.z + Math.sin(S) * q, h.vx = 0, h.vy = 0, h.vz = 0;
+      const k = p.get(h.cluster) ?? { x: 0, y: 0, z: 0 }, m = De(h.id), S = m % 628 / 100, A = 24 + m % 71;
+      h.x = k.x + Math.cos(S) * A, h.y = k.y + ((m >>> 8) % 91 - 45), h.z = k.z + Math.sin(S) * A, h.vx = 0, h.vy = 0, h.vz = 0;
     }
-    const _ = u.map((h) => [a.findIndex((k) => k.id === h.source), a.findIndex((k) => k.id === h.target)]).filter(([h, k]) => h >= 0 && k >= 0);
+    const I = c.map((h) => [a.findIndex((k) => k.id === h.source), a.findIndex((k) => k.id === h.target)]).filter(([h, k]) => h >= 0 && k >= 0);
     for (let h = 0; h < 72; h += 1) {
       const k = 1 - h / 88;
-      for (let g = 0; g < a.length; g += 1)
-        for (let S = g + 1; S < a.length; S += 1) {
-          const q = a[g], O = a[S];
-          let y = q.x - O.x, I = q.y - O.y, $ = q.z - O.z, C = y * y + I * I + $ * $;
-          C < 4 && (y = 1, I = 0.5, $ = 0.25, C = 4);
-          const z = Math.sqrt(C), c = Math.min(8, 2250 / C * k), b = y / z * c, d = I / z * c, P = $ / z * c;
-          q.vx += b, q.vy += d, q.vz += P, O.vx -= b, O.vy -= d, O.vz -= P;
+      for (let m = 0; m < a.length; m += 1)
+        for (let S = m + 1; S < a.length; S += 1) {
+          const A = a[m], O = a[S];
+          let y = A.x - O.x, q = A.y - O.y, $ = A.z - O.z, C = y * y + q * q + $ * $;
+          C < 4 && (y = 1, q = 0.5, $ = 0.25, C = 4);
+          const z = Math.sqrt(C), u = Math.min(8, 2250 / C * k), b = y / z * u, d = q / z * u, P = $ / z * u;
+          A.vx += b, A.vy += d, A.vz += P, O.vx -= b, O.vy -= d, O.vz -= P;
         }
-      for (const [g, S] of _) {
-        const q = a[g], O = a[S], y = O.x - q.x, I = O.y - q.y, $ = O.z - q.z, C = Math.max(1, Math.sqrt(y * y + I * I + $ * $)), z = (C - 112) * 0.014 * k, c = y / C * z, b = I / C * z, d = $ / C * z;
-        q.vx += c, q.vy += b, q.vz += d, O.vx -= c, O.vy -= b, O.vz -= d;
+      for (const [m, S] of I) {
+        const A = a[m], O = a[S], y = O.x - A.x, q = O.y - A.y, $ = O.z - A.z, C = Math.max(1, Math.sqrt(y * y + q * q + $ * $)), z = (C - 112) * 0.014 * k, u = y / C * z, b = q / C * z, d = $ / C * z;
+        A.vx += u, A.vy += b, A.vz += d, O.vx -= u, O.vy -= b, O.vz -= d;
       }
-      for (const g of a) {
-        const S = p.get(g.cluster) ?? { x: 0, y: 0, z: 0 };
-        g.vx += (S.x - g.x) * 6e-3 * k - g.x * 15e-4, g.vy += (S.y - g.y) * 6e-3 * k - g.y * 15e-4, g.vz += (S.z - g.z) * 6e-3 * k - g.z * 15e-4, g.x += g.vx * 0.58, g.y += g.vy * 0.58, g.z += g.vz * 0.58, g.vx *= 0.62, g.vy *= 0.62, g.vz *= 0.62;
+      for (const m of a) {
+        const S = p.get(m.cluster) ?? { x: 0, y: 0, z: 0 };
+        m.vx += (S.x - m.x) * 6e-3 * k - m.x * 15e-4, m.vy += (S.y - m.y) * 6e-3 * k - m.y * 15e-4, m.vz += (S.z - m.z) * 6e-3 * k - m.z * 15e-4, m.x += m.vx * 0.58, m.y += m.vy * 0.58, m.z += m.vz * 0.58, m.vx *= 0.62, m.vy *= 0.62, m.vz *= 0.62;
       }
     }
   }
-  async function kt(a) {
-    const u = ++ve;
+  async function wt(a) {
+    const c = ++ve;
     N.value = !0, R.value = "gathering echoes", U.value = "The guide is listening to the page…";
     try {
-      const m = await M.Editor.getPageBlocksTree(a.id), p = pt(Array.isArray(m) ? m : []).slice(0, 8), _ = at(p.join(`
+      const g = await M.Editor.getPageBlocksTree(a.id), p = mt(Array.isArray(g) ? g : []).slice(0, 8), I = ct(p.join(`
 `), 1800);
-      let h = ut(a, p), k = "offline echo";
-      const g = await M.Settings.all(), S = $e(g, "baseUrl", "").replace(/\/+$/, ""), q = $e(g, "model", "llama3.1"), O = $e(g, "apiKey", "");
-      if (S && !pr(S))
+      let h = dt(a, p), k = "offline echo";
+      const m = await M.Settings.all(), S = $e(m, "baseUrl", "").replace(/\/+$/, ""), A = $e(m, "model", "llama3.1"), O = $e(m, "apiKey", "");
+      if (S && !vr(S))
         try {
           const y = await M.Network.fetch({
             url: `${S}/chat/completions`,
@@ -1461,7 +1461,7 @@ M.ready(async () => {
               ...O ? { authorization: `Bearer ${O}` } : {}
             },
             body: JSON.stringify({
-              model: q,
+              model: A,
               stream: !1,
               messages: [
                 {
@@ -1472,75 +1472,75 @@ M.ready(async () => {
                   role: "user",
                   content: `Concept: ${a.title}
 Realm: ${a.cluster}
-Atmosphere: ${lt(a, _)}
+Atmosphere: ${ut(a, I)}
 Notes:
-${_ || "(no blocks)"}`
+${I || "(no blocks)"}`
                 }
               ]
             })
           });
           if (y.status >= 200 && y.status < 300) {
             const $ = JSON.parse(y.body).choices?.[0]?.message?.content;
-            typeof $ == "string" && $.trim() && (h = at($.trim(), 700), k = "AI guide");
+            typeof $ == "string" && $.trim() && (h = ct($.trim(), 700), k = "AI guide");
           }
         } catch {
           k = "offline echo · AI unavailable";
         }
       else S && (k = "offline echo · insecure endpoint rejected");
-      if (u !== ve) return;
+      if (c !== ve) return;
       U.value = h, R.value = k;
-    } catch (m) {
-      if (u !== ve) return;
-      U.value = ut(a, []), R.value = "offline echo", r.value = `Guide could not read this page: ${Ae(m)}`;
+    } catch (g) {
+      if (c !== ve) return;
+      U.value = dt(a, []), R.value = "offline echo", r.value = `Guide could not read this page: ${Ae(g)}`;
     } finally {
-      u === ve && (N.value = !1);
+      c === ve && (N.value = !1);
     }
   }
-  function ce(a, u = !0) {
-    const m = e.value?.nodes.find((p) => p.id === a);
-    m && (s.value = a, l.value = a, u && (r.value = `Traveled to ${m.title}. linked roads are bright; use a destination below to keep walking.`), kt(m));
+  function ce(a, c = !0) {
+    const g = e.value?.nodes.find((p) => p.id === a);
+    g && (s.value = a, l.value = a, c && (r.value = `Traveled to ${g.title}. linked roads are bright; use a destination below to keep walking.`), wt(g));
   }
   async function Le() {
     if (!t.value) {
       t.value = !0, r.value = "Terraforming landmarks, stargate roads, and history comets…";
       try {
-        await mt();
-        const a = (await M.Editor.getAllPages()).filter((d) => d?.uuid && (d.title || d.name)), u = fr(await M.DB.q(ir)), m = new Set(a.map((d) => d.uuid)), p = /* @__PURE__ */ new Map(), _ = /* @__PURE__ */ new Set(), h = [];
-        for (const d of u) {
+        await vt();
+        const a = (await M.Editor.getAllPages()).filter((d) => d?.uuid && (d.title || d.name)), c = hr(await M.DB.q(ar)), g = new Set(a.map((d) => d.uuid)), p = /* @__PURE__ */ new Map(), I = /* @__PURE__ */ new Set(), h = [];
+        for (const d of c) {
           const [, P, , D] = d;
-          if (!m.has(P) || !m.has(D) || P === D) continue;
-          const J = P < D ? `${P}|${D}` : `${D}|${P}`;
-          _.has(J) || (_.add(J), h.push({ source: P, target: D }), p.set(P, (p.get(P) ?? 0) + 1), p.set(D, (p.get(D) ?? 0) + 1));
+          if (!g.has(P) || !g.has(D) || P === D) continue;
+          const Q = P < D ? `${P}|${D}` : `${D}|${P}`;
+          I.has(Q) || (I.add(Q), h.push({ source: P, target: D }), p.set(P, (p.get(P) ?? 0) + 1), p.set(D, (p.get(D) ?? 0) + 1));
         }
         const k = [...a].sort(
           (d, P) => (p.get(P.uuid) ?? 0) - (p.get(d.uuid) ?? 0) || _e(P) - _e(d) || String(d.title ?? d.name).localeCompare(String(P.title ?? P.name))
-        ).slice(0, sr), g = new Set(k.map((d) => d.uuid)), S = h.filter((d) => g.has(d.source) && g.has(d.target)).slice(0, ar), q = /* @__PURE__ */ new Map();
+        ).slice(0, cr), m = new Set(k.map((d) => d.uuid)), S = h.filter((d) => m.has(d.source) && m.has(d.target)).slice(0, lr), A = /* @__PURE__ */ new Map();
         for (const d of S)
-          q.set(d.source, (q.get(d.source) ?? 0) + 1), q.set(d.target, (q.get(d.target) ?? 0) + 1);
-        const O = k.map(_e).filter((d) => d > 0).sort((d, P) => d - P), y = O[0] ?? 0, I = O[O.length - 1] ?? y, $ = y && I > y ? (I - y) / Math.max(1, k.length) : 864e5, C = k.map((d, P) => ({
+          A.set(d.source, (A.get(d.source) ?? 0) + 1), A.set(d.target, (A.get(d.target) ?? 0) + 1);
+        const O = k.map(_e).filter((d) => d > 0).sort((d, P) => d - P), y = O[0] ?? 0, q = O[O.length - 1] ?? y, $ = y && q > y ? (q - y) / Math.max(1, k.length) : 864e5, C = k.map((d, P) => ({
           id: d.uuid,
           title: String(d.title ?? d.name ?? "Untitled"),
-          cluster: gr(String(d.title ?? d.name ?? "notes")),
+          cluster: mr(String(d.title ?? d.name ?? "notes")),
           color: xe[0],
           createdAt: _e(d) || (y ? y + P * $ : P * $),
-          degree: q.get(d.uuid) ?? 0,
-          journal: hr(d),
+          degree: A.get(d.uuid) ?? 0,
+          journal: pr(d),
           x: 0,
           y: 0,
           z: 0,
           vx: 0,
           vy: 0,
           vz: 0
-        })), z = vt(C, S);
-        bt(C, S, z);
-        const c = C.map((d) => d.createdAt).sort((d, P) => d - P);
+        })), z = bt(C, S);
+        kt(C, S, z);
+        const u = C.map((d) => d.createdAt).sort((d, P) => d - P);
         e.value = {
           nodes: C,
           edges: S,
           totalPages: a.length,
           totalEdges: h.length,
-          minTime: c[0] ?? 0,
-          maxTime: c[c.length - 1] ?? 0,
+          minTime: u[0] ?? 0,
+          maxTime: u[u.length - 1] ?? 0,
           clusters: z
         }, ae = -1;
         const b = C.find((d) => d.degree > 0) ?? C[0];
@@ -1552,53 +1552,53 @@ ${_ || "(no blocks)"}`
       }
     }
   }
-  function wt() {
-    const a = e.value?.nodes.find((u) => u.id === l.value);
+  function xt() {
+    const a = e.value?.nodes.find((c) => c.id === l.value);
     return a ? { x: a.x, y: a.y, z: a.z } : { x: 0, y: 0, z: 0 };
   }
-  function xt(a, u, m) {
-    const p = wt(), _ = a.x - p.x, h = a.y - p.y, k = a.z - p.z, g = Math.cos(i.value), S = Math.sin(i.value), q = Math.cos(n.value), O = Math.sin(n.value), y = _ * g + k * S, I = -_ * S + k * g, $ = h * q - I * O, C = h * O + I * q, z = Math.max(0.42, Math.min(1.42, 500 / (500 + C)));
+  function It(a, c, g) {
+    const p = xt(), I = a.x - p.x, h = a.y - p.y, k = a.z - p.z, m = Math.cos(i.value), S = Math.sin(i.value), A = Math.cos(n.value), O = Math.sin(n.value), y = I * m + k * S, q = -I * S + k * m, $ = h * A - q * O, C = h * O + q * A, z = Math.max(0.42, Math.min(1.42, 500 / (500 + C)));
     return {
       ...a,
-      sx: u + y * z,
-      sy: m + $ * z,
+      sx: c + y * z,
+      sy: g + $ * z,
       scale: z,
       radius: Math.max(3, Math.round((a.journal ? 5.2 : 4.2 + Math.min(7, a.degree * 0.9)) * z))
     };
   }
-  function It(a, u) {
-    let m = null, p = Number.POSITIVE_INFINITY;
-    for (const _ of L) {
-      const h = Math.sqrt((_.sx - a) ** 2 + (_.sy - u) ** 2);
-      h <= Math.max(17, _.radius + 7) && h < p && (m = _, p = h);
+  function _t(a, c) {
+    let g = null, p = Number.POSITIVE_INFINITY;
+    for (const I of L) {
+      const h = Math.sqrt((I.sx - a) ** 2 + (I.sy - c) ** 2);
+      h <= Math.max(17, I.radius + 7) && h < p && (g = I, p = h);
     }
-    return m;
+    return g;
   }
   function je(a) {
-    const u = be(), m = Math.max(0, Math.min(1, (a - u.railStart) / Math.max(1, u.railEnd - u.railStart)));
-    Math.abs(m - w.value) > 4e-3 && (w.value = m);
+    const c = be(), g = Math.max(0, Math.min(1, (a - c.railStart) / Math.max(1, c.railEnd - c.railStart)));
+    Math.abs(g - w.value) > 4e-3 && (w.value = g);
   }
-  function _t() {
+  function At() {
     const a = e.value;
     if (!a) return;
-    const u = Math.max(1, a.maxTime - a.minTime), m = a.minTime + u * w.value, p = a.nodes.filter((k) => k.journal), h = [...p.length ? p : a.nodes].sort(
-      (k, g) => Math.abs(k.createdAt - m) - Math.abs(g.createdAt - m) || k.title.localeCompare(g.title)
+    const c = Math.max(1, a.maxTime - a.minTime), g = a.minTime + c * w.value, p = a.nodes.filter((k) => k.journal), h = [...p.length ? p : a.nodes].sort(
+      (k, m) => Math.abs(k.createdAt - g) - Math.abs(m.createdAt - g) || k.title.localeCompare(m.title)
     )[0];
-    h && (ce(h.id, !1), r.value = `History comet landed on ${h.title} · ${ct(h.createdAt)}.`);
+    h && (ce(h.id, !1), r.value = `History comet landed on ${h.title} · ${lt(h.createdAt)}.`);
   }
-  function At(a) {
-    const u = a;
-    if (typeof u.x != "number" || typeof u.y != "number") return;
-    const m = be();
-    if (u.type === "down") {
-      if (K = 0, u.y >= m.railY - 18) {
-        T = { x: u.x, y: u.y, rotX: n.value, rotY: i.value, nodeId: null, mode: "history", moved: !0 }, je(u.x);
+  function qt(a) {
+    const c = a;
+    if (typeof c.x != "number" || typeof c.y != "number") return;
+    const g = be();
+    if (c.type === "down") {
+      if (K = 0, c.y >= g.railY - 18) {
+        T = { x: c.x, y: c.y, rotX: n.value, rotY: i.value, nodeId: null, mode: "history", moved: !0 }, je(c.x);
         return;
       }
-      const p = It(u.x, u.y);
+      const p = _t(c.x, c.y);
       T = {
-        x: u.x,
-        y: u.y,
+        x: c.x,
+        y: c.y,
         rotX: n.value,
         rotY: i.value,
         nodeId: p?.id ?? null,
@@ -1608,51 +1608,62 @@ ${_ || "(no blocks)"}`
       return;
     }
     if (T) {
-      if (u.type === "move") {
+      if (c.type === "move") {
         if (K += 1, T.mode === "history") {
-          K % 5 === 0 && je(u.x);
+          K % 5 === 0 && je(c.x);
           return;
         }
-        const p = u.x - T.x, _ = u.y - T.y;
-        Math.abs(p) + Math.abs(_) > 7 && (T.moved = !0), T.moved && K % 5 === 0 && (i.value = T.rotY + p * 8e-3, n.value = Math.max(-1.35, Math.min(1.35, T.rotX + _ * 8e-3)));
+        const p = c.x - T.x, I = c.y - T.y;
+        Math.abs(p) + Math.abs(I) > 7 && (T.moved = !0), T.moved && K % 5 === 0 && (i.value = T.rotY + p * 8e-3, n.value = Math.max(-1.35, Math.min(1.35, T.rotX + I * 8e-3)));
         return;
       }
-      if (u.type === "up" || u.type === "cancel") {
-        const p = u.x - T.x, _ = u.y - T.y;
-        T.mode === "history" ? (je(u.x), u.type === "up" && _t()) : T.moved && (i.value = T.rotY + p * 8e-3, n.value = Math.max(-1.35, Math.min(1.35, T.rotX + _ * 8e-3))), u.type === "up" && T.nodeId && !T.moved && ce(T.nodeId), T = null;
+      if (c.type === "up" || c.type === "cancel") {
+        const p = c.x - T.x, I = c.y - T.y;
+        T.mode === "history" ? (je(c.x), c.type === "up" && At()) : T.moved && (i.value = T.rotY + p * 8e-3, n.value = Math.max(-1.35, Math.min(1.35, T.rotX + I * 8e-3))), c.type === "up" && T.nodeId && !T.moved && ce(T.nodeId), T = null;
       }
     }
   }
-  function qt() {
-    const a = e.value, u = be();
-    return a ? a.nodes.map((m) => xt(m, u.centerX, u.centerY)).sort((m, p) => m.scale - p.scale) : [];
-  }
   function Pt() {
-    const a = e.value?.nodes.find((u) => u.id === s.value);
+    const a = e.value, c = be();
+    return a ? a.nodes.map((g) => It(g, c.centerX, c.centerY)).sort((g, p) => g.scale - p.scale) : [];
+  }
+  function Ke() {
+    const a = e.value, c = a?.nodes.find((g) => g.id === s.value);
+    return !a || !c ? [] : a.edges.filter((g) => g.source === c.id || g.target === c.id).map((g) => {
+      const p = g.source === c.id ? g.target : g.source;
+      return a.nodes.find((I) => I.id === p) ?? null;
+    }).filter((g) => g !== null).slice(0, 4);
+  }
+  function St(a) {
+    const c = Ke()[a];
+    c && ce(c.id);
+  }
+  function jt() {
+    const a = e.value?.nodes.find((c) => c.id === s.value);
     a && (M.App.navigate({ kind: "page", uuid: a.id }), r.value = `Opened ${a.title}.`);
   }
-  function St() {
+  function Mt() {
     const a = e.value;
     if (!a) return;
-    const u = /* @__PURE__ */ new Map(), m = [];
-    for (const _ of [...a.nodes].sort((h, k) => k.degree - h.degree || h.title.localeCompare(k.title))) {
-      const h = u.get(_.cluster) ?? 0;
-      if (!(h >= 2) && (u.set(_.cluster, h + 1), m.push(_), m.length >= 8))
+    const c = /* @__PURE__ */ new Map(), g = [];
+    for (const I of [...a.nodes].sort((h, k) => k.degree - h.degree || h.title.localeCompare(k.title))) {
+      const h = c.get(I.cluster) ?? 0;
+      if (!(h >= 2) && (c.set(I.cluster, h + 1), g.push(I), g.length >= 8))
         break;
     }
-    if (!m.length) return;
-    ae = (ae + 1) % m.length;
-    const p = m[ae];
-    ce(p.id, !1), r.value = `Museum tour ${ae + 1}/${m.length}: ${p.title} · ${p.degree} stargate roads.`;
+    if (!g.length) return;
+    ae = (ae + 1) % g.length;
+    const p = g[ae];
+    ce(p.id, !1), r.value = `Museum tour ${ae + 1}/${g.length}: ${p.title} · ${p.degree} stargate roads.`;
   }
-  async function jt() {
+  async function Ot() {
     try {
       await M.UI.exportSurfacePng("main", "knowledge-cosmos.png"), r.value = "PNG artifact export requested.";
     } catch (a) {
       r.value = `PNG export unavailable: ${Ae(a)}`;
     }
   }
-  async function Mt() {
+  async function Tt() {
     try {
       await M.UI.exportSurfaceSvg("main", "knowledge-cosmos.svg"), r.value = "SVG artifact export requested.";
     } catch (a) {
@@ -1662,16 +1673,16 @@ ${_ || "(no blocks)"}`
   await M.UI.popup(
     { key: "main", title: "Knowledge Cosmos", width: 0.92, height: 0.86, chrome: "framed" },
     () => {
-      const a = e.value, u = be(), m = qt();
-      L = m;
-      const p = new Map(m.map((c) => [c.id, c])), _ = m.find((c) => c.id === s.value) ?? null, h = [];
-      for (let c = 0; c < 24; c += 1) {
-        const b = De(`star-${c}`), d = 24 + b % Math.max(120, u.worldWidth - 48), P = 16 + (b >>> 8) % Math.max(90, u.railY - 80);
+      const a = e.value, c = be(), g = Pt();
+      L = g;
+      const p = new Map(g.map((u) => [u.id, u])), I = g.find((u) => u.id === s.value) ?? null, h = [];
+      for (let u = 0; u < 24; u += 1) {
+        const b = De(`star-${u}`), d = 24 + b % Math.max(120, c.worldWidth - 48), P = 16 + (b >>> 8) % Math.max(90, c.railY - 80);
         h.push(v.positioned({
-          key: `star-${c}`,
+          key: `star-${u}`,
           x: d,
           y: P,
-          child: v.circle({ diameter: c % 5 === 0 ? 3 : 2, fill: c % 4 === 0 ? "#e0f2fe99" : "#94a3b866" })
+          child: v.circle({ diameter: u % 5 === 0 ? 3 : 2, fill: u % 4 === 0 ? "#e0f2fe99" : "#94a3b866" })
         }));
       }
       if (h.push(v.path({
@@ -1679,8 +1690,8 @@ ${_ || "(no blocks)"}`
         x: 0,
         y: 0,
         commands: [
-          { type: "move", x: 0, y: u.railY - 42 },
-          { type: "cubic", x1: Math.round(u.worldWidth * 0.25), y1: u.railY - 86, x2: Math.round(u.worldWidth * 0.55), y2: u.railY - 4, x: u.worldWidth, y: u.railY - 54 }
+          { type: "move", x: 0, y: c.railY - 42 },
+          { type: "cubic", x1: Math.round(c.worldWidth * 0.25), y1: c.railY - 86, x2: Math.round(c.worldWidth * 0.55), y2: c.railY - 4, x: c.worldWidth, y: c.railY - 54 }
         ],
         stroke: "#164e6338",
         strokeWidth: 22
@@ -1689,130 +1700,127 @@ ${_ || "(no blocks)"}`
         x: 0,
         y: 0,
         commands: [
-          { type: "move", x: 0, y: u.railY - 76 },
-          { type: "cubic", x1: Math.round(u.worldWidth * 0.32), y1: u.railY - 118, x2: Math.round(u.worldWidth * 0.62), y2: u.railY - 28, x: u.worldWidth, y: u.railY - 84 }
+          { type: "move", x: 0, y: c.railY - 76 },
+          { type: "cubic", x1: Math.round(c.worldWidth * 0.32), y1: c.railY - 118, x2: Math.round(c.worldWidth * 0.62), y2: c.railY - 28, x: c.worldWidth, y: c.railY - 84 }
         ],
         stroke: "#312e8142",
         strokeWidth: 16
       })), a)
-        for (const c of a.edges) {
-          const b = p.get(c.source), d = p.get(c.target);
+        for (const u of a.edges) {
+          const b = p.get(u.source), d = p.get(u.target);
           if (!b || !d) continue;
-          const P = _ && (c.source === _.id || c.target === _.id), D = (b.sx + d.sx) / 2, J = (b.sy + d.sy) / 2, G = d.sx - b.sx, Me = d.sy - b.sy, Ge = Math.max(1, Math.sqrt(G * G + Me * Me)), Xe = P ? 42 : 25, Fe = Math.round(D - Me / Ge * Xe), Ze = Math.round(J + G / Ge * Xe);
+          const P = I && (u.source === I.id || u.target === I.id), D = (b.sx + d.sx) / 2, Q = (b.sy + d.sy) / 2, G = d.sx - b.sx, Me = d.sy - b.sy, Xe = Math.max(1, Math.sqrt(G * G + Me * Me)), Fe = P ? 42 : 25, Ze = Math.round(D - Me / Xe * Fe), Je = Math.round(Q + G / Xe * Fe);
           h.push(v.path({
-            key: `road-${c.source}-${c.target}`,
+            key: `road-${u.source}-${u.target}`,
             x: 0,
             y: 0,
             commands: [
               { type: "move", x: Math.round(b.sx), y: Math.round(b.sy) },
-              { type: "cubic", x1: Fe, y1: Ze, x2: Fe, y2: Ze, x: Math.round(d.sx), y: Math.round(d.sy) }
+              { type: "cubic", x1: Ze, y1: Je, x2: Ze, y2: Je, x: Math.round(d.sx), y: Math.round(d.sy) }
             ],
-            stroke: P ? `${dr}dd` : ur,
+            stroke: P ? `${yr}dd` : fr,
             strokeWidth: P ? 2 : 1
           }));
         }
-      const k = [...m].sort((c, b) => b.degree - c.degree || c.title.localeCompare(b.title)).slice(0, 8), g = new Set(k.map((c) => c.id));
-      _ && g.add(_.id);
-      const S = new Set(k.slice(0, 6).map((c) => c.id));
-      for (const c of m) {
-        const b = c.id === s.value, d = _ && !b && !a?.edges.some(
-          (G) => G.source === _.id && G.target === c.id || G.target === _.id && G.source === c.id
-        ), P = d ? "55" : "ff", D = Math.max(4, c.radius * 2 + (b ? 16 : 9));
+      const k = [...g].sort((u, b) => b.degree - u.degree || u.title.localeCompare(b.title)).slice(0, 8), m = new Set(k.map((u) => u.id));
+      I && m.add(I.id);
+      const S = new Set(k.slice(0, 6).map((u) => u.id));
+      for (const u of g) {
+        const b = u.id === s.value, d = I && !b && !a?.edges.some(
+          (G) => G.source === I.id && G.target === u.id || G.target === I.id && G.source === u.id
+        ), P = d ? "55" : "ff", D = Math.max(4, u.radius * 2 + (b ? 16 : 9));
         h.push(v.positioned({
-          key: `halo-${c.id}`,
-          x: Math.round(c.sx - D / 2),
-          y: Math.round(c.sy - D / 2),
+          key: `halo-${u.id}`,
+          x: Math.round(u.sx - D / 2),
+          y: Math.round(u.sy - D / 2),
           child: v.circle({
             diameter: D,
-            fill: `${c.journal ? ue : c.color}${d ? "18" : b ? "55" : "2e"}`,
-            stroke: b ? ee : `${c.color}${d ? "30" : "77"}`,
+            fill: `${u.journal ? ue : u.color}${d ? "18" : b ? "55" : "2e"}`,
+            stroke: b ? ee : `${u.color}${d ? "30" : "77"}`,
             strokeWidth: b ? 2 : 1
           })
-        })), c.journal && h.push(v.path({
-          key: `comet-tail-${c.id}`,
+        })), u.journal && h.push(v.path({
+          key: `comet-tail-${u.id}`,
           x: 0,
           y: 0,
           commands: [
-            { type: "move", x: Math.round(c.sx - c.radius * 4), y: Math.round(c.sy + c.radius * 2) },
-            { type: "line", x: Math.round(c.sx - 1), y: Math.round(c.sy + 1) }
+            { type: "move", x: Math.round(u.sx - u.radius * 4), y: Math.round(u.sy + u.radius * 2) },
+            { type: "line", x: Math.round(u.sx - 1), y: Math.round(u.sy + 1) }
           ],
           stroke: `${ue}${d ? "30" : "88"}`,
-          strokeWidth: Math.max(1, Math.round(c.scale * 2))
+          strokeWidth: Math.max(1, Math.round(u.scale * 2))
         }));
-        const J = Math.max(3, c.radius * 2);
+        const Q = Math.max(3, u.radius * 2);
         h.push(v.positioned({
-          key: `landmark-${c.id}`,
-          x: Math.round(c.sx - c.radius),
-          y: Math.round(c.sy - c.radius),
+          key: `landmark-${u.id}`,
+          x: Math.round(u.sx - u.radius),
+          y: Math.round(u.sy - u.radius),
           child: v.circle({
-            diameter: J,
-            fill: `${c.journal ? ue : c.color}${P}`,
+            diameter: Q,
+            fill: `${u.journal ? ue : u.color}${P}`,
             stroke: b ? ee : "#020617",
             strokeWidth: b ? 2 : 1
           })
-        })), !c.journal && S.has(c.id) && h.push(v.positioned({
-          key: `beacon-${c.id}`,
-          x: Math.round(c.sx - 2),
-          y: Math.round(c.sy - c.radius - 9),
+        })), !u.journal && S.has(u.id) && h.push(v.positioned({
+          key: `beacon-${u.id}`,
+          x: Math.round(u.sx - 2),
+          y: Math.round(u.sy - u.radius - 9),
           child: v.column({ width: 4, height: 8, background: b ? ee : "#e0f2fe", cornerRadius: 1 }, [])
-        })), g.has(c.id) && c.scale > 0.46 && h.push(v.positioned({
-          key: `label-${c.id}`,
-          x: Math.round(c.sx + c.radius + 5),
-          y: Math.round(c.sy - 8),
-          child: v.text({ content: ie(c.title, 22), size: b ? 12 : 10, weight: b ? 760 : 560, color: b ? ee : d ? "#64748b" : Q, lineHeight: 14 })
+        })), m.has(u.id) && u.scale > 0.46 && h.push(v.positioned({
+          key: `label-${u.id}`,
+          x: Math.round(u.sx + u.radius + 5),
+          y: Math.round(u.sy - 8),
+          child: v.text({ content: ie(u.title, 22), size: b ? 12 : 10, weight: b ? 760 : 560, color: b ? ee : d ? "#64748b" : Z, lineHeight: 14 })
         }));
       }
-      const q = u.railEnd - u.railStart, O = u.railStart + q * w.value;
+      const A = c.railEnd - c.railStart, O = c.railStart + A * w.value;
       if (h.push(v.path({
         key: "history-rail",
         x: 0,
         y: 0,
         commands: [
-          { type: "move", x: u.railStart, y: u.railY },
-          { type: "line", x: u.railEnd, y: u.railY }
+          { type: "move", x: c.railStart, y: c.railY },
+          { type: "line", x: c.railEnd, y: c.railY }
         ],
         stroke: "#475569",
         strokeWidth: 3
       })), a) {
-        const c = a.nodes.filter((d) => d.journal).sort((d, P) => d.createdAt - P.createdAt), b = Math.max(1, a.maxTime - a.minTime);
-        for (const d of c.slice(0, 9)) {
-          const P = u.railStart + q * Math.max(0, Math.min(1, (d.createdAt - a.minTime) / b));
+        const u = a.nodes.filter((d) => d.journal).sort((d, P) => d.createdAt - P.createdAt), b = Math.max(1, a.maxTime - a.minTime);
+        for (const d of u.slice(0, 9)) {
+          const P = c.railStart + A * Math.max(0, Math.min(1, (d.createdAt - a.minTime) / b));
           h.push(v.positioned({
             key: `history-tick-${d.id}`,
             x: Math.round(P - 2),
-            y: u.railY - 2,
-            child: v.circle({ diameter: 4, fill: d.id === s.value ? ee : ue, stroke: st, strokeWidth: 1 })
+            y: c.railY - 2,
+            child: v.circle({ diameter: 4, fill: d.id === s.value ? ee : ue, stroke: at, strokeWidth: 1 })
           }));
         }
       }
       h.push(v.positioned({
         key: "history-knob",
         x: Math.round(O - 7),
-        y: u.railY - 7,
+        y: c.railY - 7,
         child: v.circle({ diameter: 14, fill: ee, stroke: ue, strokeWidth: 2 })
       }));
       const y = a ? a.minTime + Math.max(1, a.maxTime - a.minTime) * w.value : 0;
       h.push(v.positioned({
         key: "history-caption",
-        x: u.railStart,
-        y: u.railY + 14,
+        x: c.railStart,
+        y: c.railY + 14,
         child: v.text({
-          content: a ? `history comets · ${ct(y)} · release to travel` : "history comets",
+          content: a ? `history comets · ${lt(y)} · release to travel` : "history comets",
           size: 11,
           weight: 650,
-          color: Q,
+          color: Z,
           lineHeight: 15
         })
       }));
-      const I = a?.nodes.find((c) => c.id === s.value) ?? null, $ = I && a ? a.edges.filter((c) => c.source === I.id || c.target === I.id).map((c) => {
-        const b = c.source === I.id ? c.target : c.source;
-        return a.nodes.find((d) => d.id === b) ?? null;
-      }).filter((c) => c !== null).slice(0, 4) : [], C = U.value, z = v.column({ gap: 8, padding: 12, widthViewport: 0.23, background: cr, borderColor: lr, borderWidth: 1, cornerRadius: 12 }, [
+      const q = a?.nodes.find((u) => u.id === s.value) ?? null, $ = Ke(), C = U.value, z = v.column({ gap: 8, padding: 12, widthViewport: 0.23, background: ur, borderColor: dr, borderWidth: 1, cornerRadius: 12 }, [
         v.text({ content: "Knowledge Cosmos", size: 18, weight: 800, color: Ie, lineHeight: 24 }),
-        v.text({ content: r.value, size: 11, color: r.value.includes("failed") || r.value.includes("unavailable") ? "#fca5a5" : Q, lineHeight: 15 }),
+        v.text({ content: r.value, size: 11, color: r.value.includes("failed") || r.value.includes("unavailable") ? "#fca5a5" : Z, lineHeight: 15 }),
         v.row({ gap: 6, flexWrap: !0 }, [
           v.button({ label: t.value ? "Scanning…" : "Scan", variant: "primary", onPress: () => void Le() }),
-          v.button({ label: "Next hub", variant: "outline", onPress: St }),
+          v.button({ label: "Next hub", variant: "outline", onPress: Mt }),
           v.button({
             label: "Reset orbit",
             variant: "outline",
@@ -1823,8 +1831,8 @@ ${_ || "(no blocks)"}`
           v.button({ label: "Close", variant: "outline", onPress: () => void M.UI.setPopupVisible("main", !1) })
         ]),
         v.row({ gap: 6, flexWrap: !0 }, [
-          v.button({ label: "PNG", variant: "outline", onPress: () => void jt() }),
-          v.button({ label: "SVG", variant: "outline", onPress: () => void Mt() })
+          v.button({ label: "PNG", variant: "outline", onPress: () => void Ot() }),
+          v.button({ label: "SVG", variant: "outline", onPress: () => void Tt() })
         ]),
         v.text({
           content: a ? `${a.nodes.length}/${a.totalPages} landmarks · ${a.edges.length}/${a.totalEdges} roads · drag to orbit · click to travel` : "No cosmos yet",
@@ -1834,50 +1842,53 @@ ${_ || "(no blocks)"}`
           lineHeight: 15
         }),
         v.text({ content: "Museum guide", size: 12, weight: 800, color: Ie }),
-        v.text({ content: I ? ie(I.title, 34) : "Click a landmark in the cosmos.", size: 13, weight: 720, color: I ? I.color : Q, lineHeight: 17 }),
+        v.text({ content: q ? ie(q.title, 34) : "Click a landmark in the cosmos.", size: 13, weight: 720, color: q ? q.color : Z, lineHeight: 17 }),
         v.text({
-          content: I ? `${I.cluster} realm · ${I.degree} roads · ${I.journal ? "history comet" : lt(I, "")}` : "Pages become landmarks; journals become comets.",
+          content: q ? `${q.cluster} realm · ${q.degree} roads · ${q.journal ? "history comet" : ut(q, "")}` : "Pages become landmarks; journals become comets.",
           size: 11,
-          color: Q,
+          color: Z,
           lineHeight: 15
         }),
         v.text({ content: N.value ? "The guide is listening…" : C, size: 11, color: "#c4b5fd", lineHeight: 16 }),
-        v.text({ content: `voice: ${R.value}`, size: 10, color: Q, lineHeight: 13 }),
+        v.text({ content: `voice: ${R.value}`, size: 10, color: Z, lineHeight: 13 }),
         ...$.length ? [v.text({ content: "Walk a stargate road", size: 12, weight: 800, color: Ie })] : [],
-        ...$.map((c) => v.button({
-          label: `→ ${ie(c.title, 24)}`,
-          variant: "outline",
-          onPress: () => ce(c.id)
-        })),
-        v.button({ label: "Open page", variant: "primary", onPress: Pt })
+        ...$.map((u, b) => v.row({ gap: 7, cross: "center" }, [
+          v.button({
+            label: "Walk",
+            variant: "outline",
+            onPress: () => St(b)
+          }),
+          v.text({ content: `→ ${ie(u.title, 24)}`, size: 11, weight: 650, color: Z, lineHeight: 15 })
+        ])),
+        v.button({ label: "Open page", variant: "primary", onPress: jt })
       ]);
       return v.overlay([
         v.canvas({
           children: h,
-          background: st,
+          background: at,
           offsetX: 0,
           offsetY: 0,
           scale: 1,
           panEnabled: !1,
-          onPointer: At
+          onPointer: qt
         }),
         v.align({ alignment: "top-trailing", child: v.column({ padding: 10 }, [z]) })
       ]);
     }
   );
-  async function Ke() {
+  async function Ge() {
     await M.UI.setPopupVisible("main", !0), e.value || await Le();
   }
   await M.App.registerToolbarItem(
     { key: "knowledge-cosmos", label: "Open Knowledge Cosmos", icon: "library" },
-    Ke
+    Ge
   ), await M.App.registerCommandPalette(
     { key: "knowledge-cosmos-open", label: "Knowledge Cosmos: open museum" },
-    Ke
+    Ge
   ), M.App.onGraphChanged(() => {
     e.value && (r.value = "Graph changed. Scan again to terraform the latest cosmos.");
   });
 });
 export {
-  vr as run
+  kr as run
 };
