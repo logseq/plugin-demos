@@ -1518,7 +1518,7 @@ B.ready(async () => {
       const d = () => {
         m.length && (I.push(k.path({ key: `edges-${x}`, x: 0, y: 0, commands: [...m], stroke: Dt, strokeWidth: 1 })), m.length = 0, x += 1);
       };
-      for (const f of w.edges.slice(0, 60)) {
+      for (const f of w.edges) {
         const O = h.get(f.source), F = h.get(f.target);
         !O || !F || (m.push({ type: "move", x: Math.round(O.sx), y: Math.round(O.sy) }, { type: "line", x: Math.round(F.sx), y: Math.round(F.sy) }), m.length >= 240 && d());
       }

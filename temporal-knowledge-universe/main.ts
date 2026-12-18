@@ -517,7 +517,7 @@ void logseq.ready(async () => {
         commands.length = 0
         batch += 1
       }
-      for (const edge of visible.edges.slice(0, 60)) {
+      for (const edge of visible.edges) {
         const source = byId.get(edge.source)
         const target = byId.get(edge.target)
         if (!source || !target) continue
