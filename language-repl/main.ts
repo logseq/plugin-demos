@@ -14,6 +14,8 @@ type Execution = {
   stderr?: string
   exitCode?: number
   durationMs?: number
+  stdoutTruncated?: boolean
+  stderrTruncated?: boolean
 }
 
 const TEXT = '#e2e8f0'
@@ -35,6 +37,15 @@ function text(value: unknown): string {
 function clip(value: string, length: number): string {
   const chars = Array.from(value)
   return chars.length > length ? `${chars.slice(0, length - 1).join('')}…` : value
+}
+
+function utf8Bytes(value: string): number {
+  let total = 0
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0
+    total += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4
+  }
+  return total
 }
 
 function preferenceTheme(payload: Record<string, unknown>): 'light' | 'dark' | null {
@@ -62,6 +73,7 @@ function formatExecution(result: Execution): string {
   if (text(result.error)) parts.push(`error\n${text(result.error)}`)
   if (text(result.stdout)) parts.push(`stdout\n${text(result.stdout)}`)
   if (text(result.stderr)) parts.push(`stderr\n${text(result.stderr)}`)
+  if (result.stdoutTruncated || result.stderrTruncated) parts.push('output truncated by executor to fit the portable bridge')
   if (!parts.length) parts.push('(no output)')
   if (typeof result.exitCode === 'number') parts.push(`exit code ${result.exitCode}`)
   return clip(parts.join('\n\n'), 1800)
@@ -195,9 +207,14 @@ void logseq.ready(async () => {
       status.value = 'There is no source to run.'
       return
     }
+    const runLanguage = language.value
+    const requestBody = JSON.stringify({ language: runLanguage, code: source.value })
+    if (utf8Bytes(requestBody) > 24 * 1024) {
+      status.value = 'Source is too large for the portable network bridge. Split it into smaller snippets.'
+      return
+    }
     running.value = true
     clearResultState()
-    const runLanguage = language.value
     status.value = `Running ${runLanguage}…`
     try {
       const { base, token } = await executorConfig()
@@ -205,7 +222,7 @@ void logseq.ready(async () => {
         url: `${base}/execute`,
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Language-REPL-Token': token },
-        body: JSON.stringify({ language: language.value, code: source.value }),
+        body: requestBody,
       })
       let payload: Execution = {}
       try {
