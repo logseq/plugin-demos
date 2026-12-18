@@ -106,6 +106,13 @@ def fit_response(payload):
         overflow = next_overflow
     return payload
 
+def header_bytes(value):
+    try:
+        return value.encode('latin-1')
+    except UnicodeEncodeError:
+        return b''
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, payload, status=200):
         body = json.dumps(payload, ensure_ascii=False).encode()
@@ -125,8 +132,8 @@ class Handler(BaseHTTPRequestHandler):
         if urlparse(self.path).path != '/execute':
             self.send_json({'ok': False, 'error': 'not found'}, 404)
             return
-        supplied = self.headers.get('x-language-repl-token') or ''
-        if not TOKEN or not hmac.compare_digest(supplied, TOKEN):
+        supplied = header_bytes(self.headers.get('x-language-repl-token') or '')
+        if not TOKEN or not hmac.compare_digest(supplied, TOKEN.encode()) :
             self.send_json({'ok': False, 'error': 'unauthorized'}, 401)
             return
         try:
