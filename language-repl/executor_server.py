@@ -88,12 +88,22 @@ def fit_response(payload):
         value = payload.get(key) or ''
         if not value:
             break
-        remove = max(1, min(len(value), overflow))
-        payload[key] = value[:-remove]
-        payload[key + 'Truncated'] = True
-        overflow = encoded_size() - RESPONSE_BUDGET_BYTES
+        low, high, best = 0, len(value), 0
+        while low <= high:
+            middle = (low + high) // 2
+            payload[key] = value[:middle]
+            if encoded_size() <= RESPONSE_BUDGET_BYTES:
+                best = middle
+                low = middle + 1
+            else:
+                high = middle - 1
+        payload[key] = value[:best]
+        payload[key + 'Truncated'] = best < len(value)
+        next_overflow = encoded_size() - RESPONSE_BUDGET_BYTES
+        if next_overflow >= overflow and next_overflow > 0:
+            break
+        overflow = next_overflow
     return payload
-
 
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, payload, status=200):
