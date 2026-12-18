@@ -30,7 +30,7 @@ const moveHistory = logseq.state<MoveToken[]>([])
 const scrambleMoves = logseq.state<MoveToken[]>([])
 const selectedTurnFace = logseq.state<Face>('U')
 const status = logseq.state('Solved cube. Scramble it or click a face/button to turn.')
-const canvasView = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272 }
+const canvasView = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272, compact: false }
 let pointerStart: { face: Face; x: number; y: number } | null = null
 let scrambleSeed = 0x9e3779b9
 
@@ -228,6 +228,7 @@ async function syncViewport(): Promise<void> {
     const height = typeof host?.height === 'number' && host.height > 0 ? host.height : 760
     const panelWidth = width < 560 ? 150 : width < 760 ? 200 : 292
     canvasView.panelWidth = panelWidth
+    canvasView.compact = height < 560
     const availableWidth = Math.max(80, width - panelWidth - 54)
     const availableHeight = Math.max(180, height - 16)
     const scale = Math.max(0.18, Math.min(1.08, Math.min(availableWidth / NET_WIDTH, availableHeight / NET_HEIGHT)))
@@ -370,15 +371,17 @@ void logseq.ready(async () => {
         ui.text({ content: 'Face turns', size: 11, weight: 700, color: MUTED }),
         ...moveRows,
       ]),
-      ui.column({ gap: 6 }, [
-        ui.text({ content: 'Scramble', size: 11, weight: 700, color: MUTED }),
-        ui.text({ content: scrambleText, size: 11, color: INK, mono: true, lineHeight: 16 }),
+      ...(canvasView.compact ? [] : [
+        ui.column({ gap: 6 }, [
+          ui.text({ content: 'Scramble', size: 11, weight: 700, color: MUTED }),
+          ui.text({ content: scrambleText, size: 11, color: INK, mono: true, lineHeight: 16 }),
+        ]),
+        ui.column({ gap: 6 }, [
+          ui.text({ content: 'Latest turns', size: 11, weight: 700, color: MUTED }),
+          ui.text({ content: latestText, size: 11, color: INK, mono: true, lineHeight: 16 }),
+        ]),
+        ui.text({ content: 'Click any sticker to turn that face clockwise, or select a face and apply clockwise, inverse, or half turns in standard notation.', size: 11, color: MUTED, lineHeight: 16 }),
       ]),
-      ui.column({ gap: 6 }, [
-        ui.text({ content: 'Latest turns', size: 11, weight: 700, color: MUTED }),
-        ui.text({ content: latestText, size: 11, color: INK, mono: true, lineHeight: 16 }),
-      ]),
-      ui.text({ content: 'Click any sticker to turn that face clockwise, or select a face and apply clockwise, inverse, or half turns in standard notation.', size: 11, color: MUTED, lineHeight: 16 }),
       labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'outline', "Close Rubik's Cube"),
     ])
 

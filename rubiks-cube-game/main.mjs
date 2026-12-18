@@ -45,8 +45,8 @@ function f(e) {
     if (typeof a == "number")
       return Number.isFinite(a) || o("Invalid_request"), a;
     (typeof a != "object" || n.has(a)) && o("Invalid_request");
-    const p = Array.isArray(a), v = Object.getPrototypeOf(a);
-    (p ? v !== Array.prototype : v !== Object.prototype && v !== null) && o("Invalid_request"), n.add(a);
+    const p = Array.isArray(a), k = Object.getPrototypeOf(a);
+    (p ? k !== Array.prototype : k !== Object.prototype && k !== null) && o("Invalid_request"), n.add(a);
     try {
       const w = Object.getOwnPropertyDescriptors(a);
       if (Reflect.ownKeys(w).some((U) => typeof U != "string") && o("Invalid_request"), p)
@@ -617,10 +617,10 @@ function Ke(e) {
     const l = Object.entries(r.headers);
     l.length > 32 && o("Resource_limit");
     const p = /* @__PURE__ */ new Set();
-    for (const [v, w] of l) {
-      (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(v) || q(v) > 64 || typeof w != "string" || /[\u0000-\u001f\u007f]/.test(w)) && o("Invalid_request"), q(w) > 2048 && o("Resource_limit");
-      const O = v.toLowerCase();
-      (Ut.has(O) || p.has(O)) && o("Invalid_request"), p.add(O), s[v] = w;
+    for (const [k, w] of l) {
+      (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(k) || q(k) > 64 || typeof w != "string" || /[\u0000-\u001f\u007f]/.test(w)) && o("Invalid_request"), q(w) > 2048 && o("Resource_limit");
+      const O = k.toLowerCase();
+      (Ut.has(O) || p.has(O)) && o("Invalid_request"), p.add(O), s[k] = w;
     }
   }
   r.body !== void 0 && (typeof r.body != "string" && o("Invalid_request"), q(r.body) > 24 * 1024 && o("Resource_limit"));
@@ -801,9 +801,9 @@ const _ = A({
     createBlock(e, t, r = {}) {
       const n = u(e), i = B(t), s = f(r);
       (!s || typeof s != "object" || Array.isArray(s)) && o("Invalid_request");
-      const { properties: a = {}, ...l } = s, p = oe(a), v = be(l);
+      const { properties: a = {}, ...l } = s, p = oe(a), k = be(l);
       return c(
-        (w) => w.createBlockWithProperties(n, i, v, p)
+        (w) => w.createBlockWithProperties(n, i, k, p)
       );
     },
     getCurrentPageBlocksTree() {
@@ -919,8 +919,8 @@ const _ = A({
       const i = u(e), s = J(t), a = f(r);
       if (a === null && o("Invalid_request"), Array.isArray(a) || n?.reset || n?.entityId) {
         const l = f(n ?? {});
-        for (const [p, v] of Object.entries(l))
-          (!["reset", "entityId"].includes(p) || typeof v != "boolean") && o("Invalid_request");
+        for (const [p, k] of Object.entries(l))
+          (!["reset", "entityId"].includes(p) || typeof k != "boolean") && o("Invalid_request");
         return m(
           "assignProperty",
           i,
@@ -1248,7 +1248,7 @@ async function nr(e) {
     V = !1;
   }
 }
-const P = ["U", "R", "F", "D", "L", "B"], Xe = ["", "'", "2"], D = 34, te = 4, W = D * 3 + te * 2, Re = 12, j = W + Re, I = 20, Se = I * 2 + W * 4 + Re * 3, Ce = I * 2 + W * 3 + Re * 2, Nt = "#111c2df2", Ht = "#31445f", re = "#e5edf7", ne = "#91a4bd", Ze = "#38bdf8", $t = "#172335", Ft = "#0f172a", N = _.state(0), ot = _.state(0), C = _.state([]), pe = _.state([]), z = _.state("U"), X = _.state("Solved cube. Scramble it or click a face/button to turn."), k = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272 };
+const P = ["U", "R", "F", "D", "L", "B"], Xe = ["", "'", "2"], D = 34, te = 4, W = D * 3 + te * 2, Re = 12, j = W + Re, I = 20, Se = I * 2 + W * 4 + Re * 3, Ce = I * 2 + W * 3 + Re * 2, Nt = "#111c2df2", Ht = "#31445f", re = "#e5edf7", ne = "#91a4bd", Ze = "#38bdf8", $t = "#172335", Ft = "#0f172a", N = _.state(0), ot = _.state(0), C = _.state([]), pe = _.state([]), z = _.state("U"), X = _.state("Solved cube. Scramble it or click a face/button to turn."), v = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272, compact: !1 };
 let fe = null, ke = 2654435769;
 const Ye = {
   U: "#f8fafc",
@@ -1373,17 +1373,17 @@ function er(e, t) {
 function tr(e) {
   const t = e;
   if (!t || typeof t.x != "number" || typeof t.y != "number") return null;
-  const r = k.scale || 1;
+  const r = v.scale || 1;
   return er(t.x / r, t.y / r)?.face ?? null;
 }
 async function rr() {
   try {
     const t = (await _.App.getHostInfo())?.viewport, r = typeof t?.width == "number" && t.width > 0 ? t.width : 1150, n = typeof t?.height == "number" && t.height > 0 ? t.height : 760, i = r < 560 ? 150 : r < 760 ? 200 : 292;
-    k.panelWidth = i;
+    v.panelWidth = i, v.compact = n < 560;
     const s = Math.max(80, r - i - 54), a = Math.max(180, n - 16), l = Math.max(0.18, Math.min(1.08, Math.min(s / Se, a / Ce)));
-    k.scale = l, k.offsetX = 12 + Math.max(0, (s - Se * l) / 2), k.offsetY = 8 + Math.max(0, (a - Ce * l) / 2);
+    v.scale = l, v.offsetX = 12 + Math.max(0, (s - Se * l) / 2), v.offsetY = 8 + Math.max(0, (a - Ce * l) / 2);
   } catch {
-    k.scale = 0.9, k.offsetX = 20, k.offsetY = 8;
+    v.scale = 0.9, v.offsetX = 20, v.offsetY = 8;
   }
   ot.value += 1;
 }
@@ -1408,7 +1408,7 @@ _.ready(async () => {
     e
   ), await _.UI.popup({ key: "main", title: "Rubik's Cube", width: 1, height: 1, chrome: "frameless" }, () => {
     N.value, ot.value;
-    const t = k.scale, r = (g) => g * t, n = (g) => Math.max(1, Math.round(r(g))), i = Zt(), s = C.value, a = s.length ? s[s.length - 1] : null, l = a ? a[0] : null, p = [
+    const t = v.scale, r = (g) => g * t, n = (g) => Math.max(1, Math.round(r(g))), i = Zt(), s = C.value, a = s.length ? s[s.length - 1] : null, l = a ? a[0] : null, p = [
       d.positioned({
         key: "net-surface",
         x: 0,
@@ -1452,7 +1452,7 @@ _.ready(async () => {
         }));
       });
     }
-    const v = s.slice(-10), w = v.length ? v.join(" ") : "No turns yet.", O = pe.value.length ? pe.value.join(" ") : "No active scramble.", U = [
+    const k = s.slice(-10), w = k.length ? k.join(" ") : "No turns yet.", O = pe.value.length ? pe.value.join(" ") : "No active scramble.", U = [
       d.row({ gap: 6, flexWrap: !0, cross: "center" }, [
         d.text({ content: `Face: ${z.value}`, size: 12, weight: 800, color: Ye[z.value] }),
         T("Change", () => {
@@ -1465,7 +1465,7 @@ _.ready(async () => {
         T("Inverse", () => de(F(z.value, "'")), "outline"),
         T("Half turn", () => de(F(z.value, "2")), "outline")
       ])
-    ], R = d.column({ gap: 11, padding: 16, width: k.panelWidth, background: Nt, borderColor: Ht, borderWidth: 1, cornerRadius: 16 }, [
+    ], R = d.column({ gap: 11, padding: 16, width: v.panelWidth, background: Nt, borderColor: Ht, borderWidth: 1, cornerRadius: 16 }, [
       d.row({ main: "space-between", cross: "center" }, [
         d.text({ content: "Rubik's Cube", size: 20, weight: 750, color: re }),
         d.text({ content: $() ? "solved" : "mixed", size: 11, weight: 700, color: $() ? "#34d399" : Ze })
@@ -1485,28 +1485,30 @@ _.ready(async () => {
         d.text({ content: "Face turns", size: 11, weight: 700, color: ne }),
         ...U
       ]),
-      d.column({ gap: 6 }, [
-        d.text({ content: "Scramble", size: 11, weight: 700, color: ne }),
-        d.text({ content: O, size: 11, color: re, mono: !0, lineHeight: 16 })
-      ]),
-      d.column({ gap: 6 }, [
-        d.text({ content: "Latest turns", size: 11, weight: 700, color: ne }),
-        d.text({ content: w, size: 11, color: re, mono: !0, lineHeight: 16 })
-      ]),
-      d.text({ content: "Click any sticker to turn that face clockwise, or select a face and apply clockwise, inverse, or half turns in standard notation.", size: 11, color: ne, lineHeight: 16 }),
+      ...v.compact ? [] : [
+        d.column({ gap: 6 }, [
+          d.text({ content: "Scramble", size: 11, weight: 700, color: ne }),
+          d.text({ content: O, size: 11, color: re, mono: !0, lineHeight: 16 })
+        ]),
+        d.column({ gap: 6 }, [
+          d.text({ content: "Latest turns", size: 11, weight: 700, color: ne }),
+          d.text({ content: w, size: 11, color: re, mono: !0, lineHeight: 16 })
+        ]),
+        d.text({ content: "Click any sticker to turn that face clockwise, or select a face and apply clockwise, inverse, or half turns in standard notation.", size: 11, color: ne, lineHeight: 16 })
+      ],
       T("Close", () => void _.UI.setPopupVisible("main", !1), "outline")
     ]);
     return d.overlay([
       d.canvas({
         children: p,
         background: "#1f2937",
-        offsetX: k.offsetX,
-        offsetY: k.offsetY,
+        offsetX: v.offsetX,
+        offsetY: v.offsetY,
         scale: 1,
         panEnabled: !0,
         onViewport: (g) => {
           const b = g;
-          !b || typeof b.offsetX != "number" || (k.offsetX = b.offsetX, k.offsetY = b.offsetY ?? k.offsetY);
+          !b || typeof b.offsetX != "number" || (v.offsetX = b.offsetX, v.offsetY = b.offsetY ?? v.offsetY);
         },
         onPointer: (g) => {
           const b = g, Y = tr(g);
