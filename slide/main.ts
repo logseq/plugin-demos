@@ -1,0 +1,583 @@
+import { logseq, ui } from '@logseq/libs'
+
+/* A portable slide deck designed for the declarative host runtime.
+
+   Design intent (not a port of the legacy reveal plugin): an outliner page is
+   already a structured deck outline. The presenter therefore uses semantic
+   defaults instead of slide-specific HTML/CSS properties: page title as the
+   cover, each top-level block as a slide, nested blocks as progressively
+   indented content. The presentation surface is a distraction-free stage with
+   keyboard-first navigation, adaptive type, a slide overview, blackout pause,
+   and native media/math rendering. */
+
+interface BlockNode {
+  uuid?: string
+  content?: string
+  children?: BlockNode[]
+  collapsed?: boolean
+  properties?: Record<string, unknown>
+}
+
+interface DeckSlide {
+  key: string
+  title: string
+  sourceUuid?: string
+  blocks: RenderBlock[]
+  cover?: boolean
+}
+
+type RenderBlock =
+  | { kind: 'text'; text: string; depth: number; heading: number; quote: boolean }
+  | { kind: 'code'; text: string; depth: number }
+  | { kind: 'image'; url: string; alt: string; depth: number }
+  | { kind: 'media'; url: string; mediaKind: 'audio' | 'video'; depth: number }
+  | { kind: 'math'; tex: string; display: boolean; depth: number }
+
+interface Theme {
+  key: 'light' | 'dark'
+  background: string
+  foreground: string
+  muted: string
+  subtle: string
+  accent: string
+  panel: string
+}
+
+const THEMES: Record<'light' | 'dark', Theme> = {
+  light: {
+    key: 'light',
+    background: '#f8fafc',
+    foreground: '#0f172a',
+    muted: '#475569',
+    subtle: '#cbd5e1',
+    accent: '#2563eb',
+    panel: '#ffffff',
+  },
+  dark: {
+    key: 'dark',
+    background: '#020617',
+    foreground: '#f8fafc',
+    muted: '#94a3b8',
+    subtle: '#334155',
+    accent: '#60a5fa',
+    panel: '#0f172a',
+  },
+}
+
+const IMAGE_PATTERN = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/
+const LINK_PATTERN = /\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
+const DISPLAY_MATH = /\$\$([\s\S]+?)\$\$/
+const INLINE_MATH = /(?<![$\\])\$([^$\n]+?)\$(?!\$)/
+const MEDIA_EXTENSIONS = /\.(mp4|webm|mov|m4v|mp3|wav|ogg|m4a)(\?.*)?$/i
+const VIDEO_EXTENSIONS = /\.(mp4|webm|mov|m4v)(\?.*)?$/i
+const AUDIO_EXTENSIONS = /\.(mp3|wav|ogg|m4a)(\?.*)?$/i
+const MAX_RENDER_BLOCKS = 24
+const MAX_DEPTH = 3
+
+function stripMarkup(text: string): string {
+  return text
+    .replace(LINK_PATTERN, '$1')
+    .replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, '$2')
+    .replace(/\[\[([^\]]*)\]\]/g, '$1')
+    .replace(/\(\(([^)]*)\)\)/g, '$1')
+    .replace(/(\*\*|__)(.*?)\1/g, '$2')
+    .replace(/(\*|_)(.*?)\1/g, '$2')
+    .replace(/~~(.*?)~~/g, '$1')
+    .replace(/==(.*?)==/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .trim()
+}
+
+function stripStructuralLines(raw: string): string {
+  return raw
+    .split('\n')
+    .filter((line) => !/^\s*[A-Za-z0-9_.-]+::\s*/.test(line))
+    .filter((line) => !/^\s*collapsed::/.test(line))
+    .join('\n')
+    .replace(/:LOGBOOK:[\s\S]*?:END:/m, '')
+    .trim()
+}
+
+function normalizeAssetUrl(url: string): string | null {
+  const trimmed = url.trim().replace(/^`+|`+$/g, '')
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  if (trimmed.startsWith('asset:')) return trimmed
+  if (trimmed.startsWith('../assets/')) return `asset:${trimmed.slice('../assets/'.length)}`
+  if (trimmed.startsWith('assets/')) return `asset:${trimmed.slice('assets/'.length)}`
+  return null
+}
+
+function headingLevel(line: string): number {
+  const match = /^(#{1,6})\s+/.exec(line)
+  return match ? match[1].length : 0
+}
+
+function withoutHeadingMarker(line: string): string {
+  return line.replace(/^#{1,6}\s+/, '').trim()
+}
+
+function titleOf(block: BlockNode, fallback: string): string {
+  const content = stripStructuralLines(String(block.content ?? ''))
+  const first = content.split('\n').map((line) => line.trim()).find(Boolean) ?? ''
+  const title = stripMarkup(withoutHeadingMarker(first))
+  return title || fallback
+}
+
+function blockHidden(block: BlockNode): boolean {
+  const content = String(block.content ?? '').toLowerCase()
+  const props = block.properties ?? {}
+  for (const key of Object.keys(props)) {
+    const normalized = key.toLowerCase()
+    if ((normalized.endsWith('visibility') || normalized.endsWith('hidden')) && props[key] === 'hidden') return true
+  }
+  return /(?:data|slide)-visibility::\s*hidden/i.test(content)
+}
+
+function linesToRenderBlocks(lines: string[], depth: number, output: RenderBlock[]): void {
+  let inCode = false
+  let codeLines: string[] = []
+  const flushCode = () => {
+    if (codeLines.length) output.push({ kind: 'code', text: codeLines.join('\n'), depth })
+    codeLines = []
+  }
+
+  for (const original of lines) {
+    const line = original.trimEnd()
+    if (/^```/.test(line.trim())) {
+      if (inCode) flushCode()
+      inCode = !inCode
+      continue
+    }
+    if (inCode) {
+      codeLines.push(line)
+      continue
+    }
+
+    const image = IMAGE_PATTERN.exec(line)
+    if (image) {
+      const url = normalizeAssetUrl(image[2])
+      if (url && MEDIA_EXTENSIONS.test(url)) {
+        const mediaKind = VIDEO_EXTENSIONS.test(url) ? 'video' : AUDIO_EXTENSIONS.test(url) ? 'audio' : null
+        if (mediaKind) output.push({ kind: 'media', url, mediaKind, depth })
+      } else if (url) {
+        output.push({ kind: 'image', url, alt: image[1] || 'slide image', depth })
+      }
+      const remainder = stripMarkup(line.replace(image[0], ''))
+      if (remainder) output.push({ kind: 'text', text: remainder, depth, heading: headingLevel(line), quote: false })
+      continue
+    }
+
+    const displayMath = DISPLAY_MATH.exec(line)
+    const inlineMath = displayMath ? null : INLINE_MATH.exec(line)
+    if (displayMath || inlineMath) {
+      output.push({
+        kind: 'math',
+        tex: String((displayMath ?? inlineMath)?.[1] ?? '').trim(),
+        display: displayMath != null,
+        depth,
+      })
+      const remainder = stripMarkup(line.replace((displayMath ?? inlineMath)?.[0] ?? '', ''))
+      if (remainder) output.push({ kind: 'text', text: remainder, depth, heading: headingLevel(line), quote: false })
+      continue
+    }
+
+    const clean = stripMarkup(line)
+    if (!clean) continue
+    output.push({
+      kind: 'text',
+      text: withoutHeadingMarker(clean),
+      depth,
+      heading: headingLevel(line),
+      quote: /^\s*>\s?/.test(line),
+    })
+  }
+  if (inCode) flushCode()
+}
+
+function collectRenderBlocks(block: BlockNode, depth: number, output: RenderBlock[]): void {
+  if (output.length >= MAX_RENDER_BLOCKS || blockHidden(block)) return
+  const content = stripStructuralLines(String(block.content ?? ''))
+  if (content) linesToRenderBlocks(content.split('\n'), depth, output)
+  if (block.collapsed || depth >= MAX_DEPTH) return
+  for (const child of block.children ?? []) {
+    if (output.length >= MAX_RENDER_BLOCKS) return
+    collectRenderBlocks(child, depth + 1, output)
+  }
+}
+
+function slideFromBlock(block: BlockNode, index: number): DeckSlide | null {
+  if (blockHidden(block)) return null
+  const blocks: RenderBlock[] = []
+  for (const child of block.children ?? []) collectRenderBlocks(child, 0, blocks)
+  return {
+    key: block.uuid ?? `slide-${index}`,
+    title: titleOf(block, `Slide ${index + 1}`),
+    sourceUuid: block.uuid,
+    blocks,
+  }
+}
+
+function flattenCount(blocks: RenderBlock[]): number {
+  return blocks.reduce((sum, block) => sum + (block.kind === 'code' ? block.text.split('\n').length : 1), 0)
+}
+
+void logseq.ready(async () => {
+  await logseq.useSettingsSchema([
+    {
+      key: 'themeMode',
+      type: 'enum',
+      title: 'Presentation theme',
+      description: 'Follow Logseq, or force a light/dark stage.',
+      default: 'auto',
+      choices: ['auto', 'light', 'dark'],
+    },
+    {
+      key: 'includeTitleSlide',
+      type: 'boolean',
+      title: 'Include title slide',
+      description: 'Start every deck with the current page title.',
+      default: true,
+    },
+    {
+      key: 'largeType',
+      type: 'boolean',
+      title: 'Large presentation type',
+      description: 'Use larger body text for projectors and small screens.',
+      default: false,
+    },
+  ] as never)
+
+  const slides = logseq.state<DeckSlide[]>([])
+  const index = logseq.state(0)
+  const loading = logseq.state(false)
+  const error = logseq.state('')
+  const overview = logseq.state(false)
+  const blackout = logseq.state(false)
+  const help = logseq.state(false)
+  const deckTitle = logseq.state('Untitled deck')
+  const themeMode = logseq.state<'auto' | 'light' | 'dark'>('auto')
+  const includeTitleSlide = logseq.state(true)
+  const largeType = logseq.state(false)
+  const hostDark = logseq.state(false)
+
+  async function reloadSettings(): Promise<void> {
+    const settings = (await logseq.Settings.all()) as Record<string, unknown>
+    const mode = String(settings.themeMode ?? 'auto')
+    themeMode.value = mode === 'light' || mode === 'dark' ? mode : 'auto'
+    includeTitleSlide.value = settings.includeTitleSlide !== false
+    largeType.value = settings.largeType === true
+  }
+
+  async function reloadHostTheme(): Promise<void> {
+    try {
+      const info = await logseq.App.getHostInfo()
+      const prefs = info.preferences as Record<string, unknown> | undefined
+      hostDark.value = prefs?.themeMode === 'dark'
+    } catch {
+      hostDark.value = false
+    }
+  }
+
+  function theme(): Theme {
+    const mode = themeMode.value === 'auto' ? (hostDark.value ? 'dark' : 'light') : themeMode.value
+    return THEMES[mode]
+  }
+
+  async function loadDeck(rootBlockUuid?: string): Promise<void> {
+    loading.value = true
+    error.value = ''
+    overview.value = false
+    blackout.value = false
+    help.value = false
+    try {
+      let roots: BlockNode[] = []
+      let title = 'Untitled deck'
+      if (rootBlockUuid) {
+        const root = (await logseq.Editor.getBlockTree(rootBlockUuid)) as BlockNode | null
+        roots = root?.children ?? []
+        title = root ? `${titleOf(root, 'Block deck')} — block deck` : 'Block deck'
+      } else {
+        const page = (await logseq.Editor.getCurrentPage()) as Record<string, unknown> | null
+        title = String(page?.originalName ?? page?.title ?? page?.name ?? 'Untitled deck')
+        roots = (await logseq.Editor.getCurrentPageBlocksTree()) as BlockNode[]
+      }
+
+      const mapped: DeckSlide[] = []
+      if (!rootBlockUuid && includeTitleSlide.value) {
+        mapped.push({ key: 'cover', title, blocks: [], cover: true })
+      }
+      for (const root of roots) {
+        const slide = slideFromBlock(root, mapped.length)
+        if (slide) mapped.push(slide)
+      }
+      slides.value = mapped
+      deckTitle.value = title
+      index.value = 0
+      if (mapped.length === 0) error.value = 'No visible blocks are available for a deck.'
+    } catch (cause) {
+      slides.value = []
+      error.value = cause instanceof Error ? cause.message : String(cause)
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function clampIndex(value: number): void {
+    const max = Math.max(0, slides.value.length - 1)
+    index.value = Math.max(0, Math.min(max, value))
+  }
+
+  function next(): void {
+    clampIndex(index.value + 1)
+  }
+
+  function previous(): void {
+    clampIndex(index.value - 1)
+  }
+
+  async function openDeck(rootBlockUuid?: string, forceVisible = false): Promise<void> {
+    await reloadSettings()
+    await loadDeck(rootBlockUuid)
+    if (forceVisible) await logseq.UI.setPopupVisible('main', true)
+  }
+
+  function closeDeck(): void {
+    void logseq.UI.setPopupVisible('main', false)
+  }
+
+  void logseq.UI.onKey((event) => {
+    if (event.ctrl || event.meta || event.alt) return
+    const key = event.key
+    if (key === 'q') {
+      closeDeck()
+    } else if (key === 'b' || key === '.') {
+      blackout.value = !blackout.value
+    } else if (key === 'o') {
+      overview.value = !overview.value
+    } else if (key === '?') {
+      help.value = !help.value
+    } else if (overview.value) {
+      if (key === 'ArrowRight' || key === 'n' || key === ' ') next()
+      else if (key === 'ArrowLeft' || key === 'p') previous()
+      else if (key === 'Enter') overview.value = false
+    } else if (key === 'ArrowRight' || key === 'ArrowDown' || key === 'PageDown' || key === ' ' || key === 'n') {
+      next()
+    } else if (key === 'ArrowLeft' || key === 'ArrowUp' || key === 'PageUp' || key === 'p') {
+      previous()
+    } else if (key === 'Home') {
+      clampIndex(0)
+    } else if (key === 'End') {
+      clampIndex(slides.value.length - 1)
+    }
+  })
+
+  function renderTextBlock(block: Extract<RenderBlock, { kind: 'text' }>, activeTheme: Theme, bodySize: number): unknown {
+    const headingSizes = [44, 38, 32, 28, 24, 22]
+    const size = block.heading ? headingSizes[block.heading - 1] : bodySize
+    const prefix = block.depth > 0 && !block.heading ? `${'  '.repeat(Math.min(block.depth, 3))}• ` : ''
+    return ui.text({
+      content: `${prefix}${block.text}`,
+      size,
+      weight: block.heading ? 650 : block.depth === 0 ? 500 : 400,
+      color: block.quote ? activeTheme.muted : activeTheme.foreground,
+      lineHeight: Math.round(size * 1.34),
+    })
+  }
+
+  function renderBlock(block: RenderBlock, activeTheme: Theme, bodySize: number): unknown {
+    if (block.kind === 'text') return renderTextBlock(block, activeTheme, bodySize)
+    if (block.kind === 'code') {
+      return ui.column({
+        gap: 2,
+        padding: 12,
+        maxWidth: 860,
+        background: activeTheme.panel,
+        borderColor: activeTheme.subtle,
+        borderWidth: 1,
+        cornerRadius: 10,
+      }, block.text.split('\n').slice(0, 14).map((line) =>
+        ui.text({ content: line || ' ', mono: true, size: Math.max(14, bodySize - 5), color: activeTheme.foreground, lineHeight: 20 })
+      ))
+    }
+    if (block.kind === 'image') {
+      return ui.image({ url: block.url, alt: block.alt, maxWidth: 760, maxHeight: 430 })
+    }
+    if (block.kind === 'media') {
+      return ui.media({ kind: block.mediaKind, url: block.url, width: block.mediaKind === 'video' ? 760 : 520, height: block.mediaKind === 'video' ? 420 : 54 })
+    }
+    return ui.math({ tex: block.tex, display: block.display, color: activeTheme.foreground, fontSize: bodySize + 4 })
+  }
+
+  function slideBody(slide: DeckSlide, activeTheme: Theme): unknown {
+    const count = flattenCount(slide.blocks)
+    const bodySize = (largeType.value ? 28 : 24) + (count <= 5 ? 4 : count <= 10 ? 0 : count <= 16 ? -3 : -6)
+    const content: unknown[] = []
+
+    if (slide.cover) {
+      content.push(ui.text({ content: slide.title, size: 58, weight: 750, color: activeTheme.foreground, align: 'center', lineHeight: 70 }))
+      content.push(ui.text({ content: `${slides.value.length - 1} content slides`, size: 18, color: activeTheme.muted, align: 'center' }))
+    } else {
+      content.push(ui.text({ content: slide.title, size: 42, weight: 720, color: activeTheme.foreground, lineHeight: 52 }))
+      if (slide.blocks.length === 0) {
+        content.push(ui.text({ content: 'No nested content', size: bodySize, color: activeTheme.muted }))
+      } else {
+        for (const block of slide.blocks) content.push(renderBlock(block, activeTheme, bodySize))
+        if (slide.blocks.length >= MAX_RENDER_BLOCKS) {
+          content.push(ui.text({ content: '…', size: bodySize + 4, color: activeTheme.muted }))
+        }
+      }
+    }
+
+    return ui.column({ gap: slide.cover ? 18 : 16, widthViewport: 0.84, maxWidth: 980, cross: slide.cover ? 'center' : 'start', main: 'center' }, content)
+  }
+
+  function progressRail(activeTheme: Theme): unknown {
+    const total = Math.max(1, slides.value.length)
+    const value = total <= 1 ? 1 : (index.value + 1) / total
+    return ui.column({ gap: 4, widthViewport: 0.84 }, [
+      ui.progress(value),
+      ui.row({ main: 'space-between' }, [
+        ui.text({ content: deckTitle.value, size: 12, color: activeTheme.muted }),
+        ui.text({ content: `${index.value + 1} / ${slides.value.length}`, size: 12, color: activeTheme.muted }),
+      ]),
+    ])
+  }
+
+  function overviewView(activeTheme: Theme): unknown {
+    const cards = slides.value.map((slide, cardIndex) => {
+      const selected = cardIndex === index.value
+      return ui.button({
+        label: `Open slide ${cardIndex + 1}: ${slide.title}`,
+        variant: selected ? 'primary' : 'outline',
+        onPress: () => {
+          index.value = cardIndex
+          overview.value = false
+        },
+        children: [ui.column({ gap: 8, padding: 10, width: 220, height: 118, main: 'space-between' }, [
+          ui.text({ content: String(cardIndex + 1).padStart(2, '0'), size: 12, weight: 700, color: selected ? '#ffffff' : activeTheme.accent }),
+          ui.text({ content: slide.title, size: 17, weight: 650, color: selected ? '#ffffff' : activeTheme.foreground, lineHeight: 23 }),
+          ui.text({ content: slide.cover ? 'Cover' : `${flattenCount(slide.blocks)} elements`, size: 11, color: selected ? '#e0edff' : activeTheme.muted }),
+        ])],
+      })
+    })
+
+    return ui.column({ gap: 18, padding: 28, widthViewport: 1, heightViewport: 1, background: activeTheme.background }, [
+      ui.row({ main: 'space-between', cross: 'center', widthViewport: 0.9 }, [
+        ui.column({ gap: 2 }, [
+          ui.text({ content: 'Slide overview', size: 26, weight: 720, color: activeTheme.foreground }),
+          ui.text({ content: 'Choose a slide. Press O to return to the stage.', size: 13, color: activeTheme.muted }),
+        ]),
+        ui.button({ label: 'Back to stage', variant: 'outline', onPress: () => { overview.value = false } }),
+      ]),
+      ui.scroll(ui.grid({ columns: 4, gap: 14, padding: 2 }, cards)),
+    ])
+  }
+
+  function helpView(activeTheme: Theme): unknown {
+    const rows: Array<[string, string]> = [
+      ['Space / → / N', 'Next slide'],
+      ['← / P', 'Previous slide'],
+      ['Home / End', 'First or last slide'],
+      ['O', 'Slide overview'],
+      ['B or .', 'Blackout pause'],
+      ['Q', 'End presentation'],
+      ['?', 'Toggle this help'],
+    ]
+    return ui.column({ gap: 12, padding: 22, width: 430, background: activeTheme.panel, borderColor: activeTheme.subtle, borderWidth: 1, cornerRadius: 14, shadow: true }, [
+      ui.text({ content: 'Presentation controls', size: 21, weight: 720, color: activeTheme.foreground }),
+      ...rows.map(([keys, action]) =>
+        ui.row({ main: 'space-between', gap: 16 }, [
+          ui.text({ content: keys, mono: true, size: 13, weight: 650, color: activeTheme.accent }),
+          ui.text({ content: action, size: 13, color: activeTheme.foreground }),
+        ])
+      ),
+      ui.button({ label: 'Close help', variant: 'outline', onPress: () => { help.value = false } }),
+    ])
+  }
+
+  await logseq.UI.popup({ key: 'main', title: 'Slides', width: 1, height: 1, chrome: 'frameless' }, () => {
+    const activeTheme = theme()
+
+    if (loading.value) {
+      return ui.column({ widthViewport: 1, heightViewport: 1, background: activeTheme.background, main: 'center', cross: 'center' }, [
+        ui.text({ content: 'Preparing deck…', size: 20, color: activeTheme.muted }),
+      ])
+    }
+
+    if (error.value) {
+      return ui.column({ widthViewport: 1, heightViewport: 1, background: activeTheme.background, main: 'center', cross: 'center', gap: 14 }, [
+        ui.text({ content: 'Could not create the deck', size: 28, weight: 700, color: activeTheme.foreground }),
+        ui.text({ content: error.value, size: 15, color: activeTheme.muted }),
+        ui.button({ label: 'Close', variant: 'outline', onPress: closeDeck }),
+      ])
+    }
+
+    if (blackout.value) {
+      return ui.overlay({ alignment: 'center', children: [
+        ui.column({ widthViewport: 1, heightViewport: 1, background: '#000000' }, []),
+        ui.align({ alignment: 'bottom-trailing', child: ui.column({ padding: 22 }, [
+          ui.button({ label: 'Resume', variant: 'outline', onPress: () => { blackout.value = false } }),
+        ]) }),
+      ] })
+    }
+
+    if (overview.value) return overviewView(activeTheme)
+
+    const slide = slides.value[index.value]
+    const stage = slide
+      ? slideBody(slide, activeTheme)
+      : ui.text({ content: 'This page has no slides.', size: 22, color: activeTheme.muted })
+
+    const controls = ui.row({ gap: 6, padding: 14 }, [
+      ui.button({ label: '←', variant: 'ghost', onPress: previous }),
+      ui.button({ label: '→', variant: 'ghost', onPress: next }),
+      ui.button({ label: 'Overview', variant: 'ghost', onPress: () => { overview.value = true } }),
+      ui.button({ label: 'Blackout', variant: 'ghost', onPress: () => { blackout.value = true } }),
+      ui.button({ label: '?', variant: 'ghost', onPress: () => { help.value = !help.value } }),
+      ui.button({ label: 'Quit', variant: 'ghost', onPress: closeDeck }),
+    ])
+
+    return ui.overlay({ alignment: 'center', children: [
+      ui.column({ widthViewport: 1, heightViewport: 1, background: activeTheme.background, main: 'center', cross: 'center' }, [stage]),
+      ui.align({ alignment: 'bottom', child: ui.column({ paddingVertical: 12, cross: 'center' }, [progressRail(activeTheme)]) }),
+      ui.align({ alignment: 'top-leading', child: controls }),
+      ...(help.value ? [ui.align({ alignment: 'center', child: helpView(activeTheme) })] : []),
+    ] })
+  })
+
+  await logseq.App.registerToolbarItem(
+    { key: 'slide-present', label: 'Present page as slides', icon: 'presentation' },
+    () => void openDeck()
+  )
+
+  await logseq.App.registerShortcut(
+    { key: 'slide-open', label: 'Present page as slides', binding: 'ctrl+alt+s' },
+    () => openDeck(undefined, true)
+  )
+
+  await logseq.App.registerCommandPalette(
+    { key: 'slide-palette', label: 'Slides: present current page' },
+    () => openDeck(undefined, true)
+  )
+
+  await logseq.Commands.registerEditorCommand(
+    { key: 'slide-present-page', label: 'Slides: present page' },
+    () => {
+      void openDeck(undefined, true)
+      return []
+    }
+  )
+
+  await logseq.Editor.registerBlockContextMenuItem(
+    { key: 'slide-present-block', label: 'Present block as slides' },
+    (event) => {
+      const uuid = typeof event?.blockUuid === 'string' ? event.blockUuid : undefined
+      void openDeck(uuid, true)
+    }
+  )
+
+  await reloadSettings()
+  await reloadHostTheme()
+  void logseq.App.onSettingsChanged(() => reloadSettings())
+  void logseq.App.onThemeModeChanged(() => reloadHostTheme())
+})
