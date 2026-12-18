@@ -48,15 +48,15 @@ function y(e) {
     const _ = Array.isArray(a), w = Object.getPrototypeOf(a);
     (_ ? w !== Array.prototype : w !== Object.prototype && w !== null) && i("Invalid_request"), n.add(a);
     try {
-      const b = Object.getOwnPropertyDescriptors(a);
-      if (Reflect.ownKeys(b).some((B) => typeof B != "string") && i("Invalid_request"), _)
-        return a.length > 4096 && i("Resource_limit"), Object.keys(b).length !== a.length + 1 && i("Invalid_request"), Array.from({ length: a.length }, (B, C) => {
-          const q = b[String(C)];
-          return (!q || !("value" in q)) && i("Invalid_request"), s(q.value, u + 1);
+      const k = Object.getOwnPropertyDescriptors(a);
+      if (Reflect.ownKeys(k).some((B) => typeof B != "string") && i("Invalid_request"), _)
+        return a.length > 4096 && i("Resource_limit"), Object.keys(k).length !== a.length + 1 && i("Invalid_request"), Array.from({ length: a.length }, (B, C) => {
+          const P = k[String(C)];
+          return (!P || !("value" in P)) && i("Invalid_request"), s(P.value, u + 1);
         });
       const S = /* @__PURE__ */ Object.create(null);
-      for (const B of Object.keys(b)) {
-        const C = b[B];
+      for (const B of Object.keys(k)) {
+        const C = k[B];
         "value" in C || i("Invalid_request"), C.value !== void 0 && (S[o(B)] = s(C.value, u + 1));
       }
       return S;
@@ -84,7 +84,7 @@ function Qe(e) {
   const t = e.startsWith(":") ? e.slice(1) : e;
   return /^[^\u0000-\u0020\u007f:/]+\/[^\u0000-\u0020\u007f:/]+$/u.test(t) || i("Invalid_request"), t;
 }
-function P(e) {
+function q(e) {
   return new Proxy(Object.freeze(e), {
     get(t, r, n) {
       if (r !== "then")
@@ -158,20 +158,20 @@ function et(e, t, r = !1) {
 }
 function tt(e) {
   const t = e.grantedCapabilities;
-  return Array.isArray(t) || i("Unsupported"), (typeof e.id != "string" || e.runtime !== "quickjs" || t.length > qe.length || t.some((r) => !qe.includes(r)) || new Set(t).size !== t.length) && i("Invalid_request"), P({
+  return Array.isArray(t) || i("Unsupported"), (typeof e.id != "string" || e.runtime !== "quickjs" || t.length > qe.length || t.some((r) => !qe.includes(r)) || new Set(t).size !== t.length) && i("Invalid_request"), q({
     id: e.id,
     runtime: e.runtime,
     grantedCapabilities: Object.freeze([...t])
   });
 }
-let M = null, D = null, fe = !1, N = !1;
-const $ = /* @__PURE__ */ new Set(), de = [], G = [];
+let N = null, H = null, fe = !1, $ = !1;
+const D = /* @__PURE__ */ new Set(), de = [], G = [];
 let ye = 0;
 function me(e) {
-  return $.add(e), Promise.prototype.then.call(
+  return D.add(e), Promise.prototype.then.call(
     e,
-    () => $.delete(e),
-    () => $.delete(e)
+    () => D.delete(e),
+    () => D.delete(e)
   ), e;
 }
 class rt extends Promise {
@@ -180,8 +180,8 @@ class rt extends Promise {
   }
 }
 function c(e) {
-  if (!M) return Promise.reject(new x("Invalid_request"));
-  const t = e(M).catch((r) => {
+  if (!N) return Promise.reject(new x("Invalid_request"));
+  const t = e(N).catch((r) => {
     throw typeof r == "string" && Je.has(r) ? new x(r) : r;
   });
   return me(t);
@@ -192,7 +192,7 @@ function nt(e) {
   );
 }
 const it = 32, ot = 8192, st = 2048;
-let z = 0;
+let M = 0;
 function at(e) {
   if (e instanceof Error) {
     const t = Object.getOwnPropertyDescriptor(e, "message");
@@ -217,9 +217,9 @@ function ct(e, t) {
   }
   return n;
 }
-function R(e, t) {
+function E(e, t) {
   if (G.length >= it) {
-    z++;
+    M++;
     return;
   }
   const r = ct(
@@ -227,7 +227,7 @@ function R(e, t) {
     st
   ), n = I(r);
   if (ye + n > ot) {
-    z++;
+    M++;
     return;
   }
   ye += n, G.push({ level: e, text: r });
@@ -274,7 +274,7 @@ function Me(e) {
 }
 function Ne(e) {
   e.length !== 0 && Promise.all(e).then((t) => c((r) => r.releaseCallbacks(t))).catch(
-    (t) => R("warn", [
+    (t) => E("warn", [
       "released callback slots not returned to the host",
       t instanceof Error ? t : String(t)
     ])
@@ -333,7 +333,7 @@ const be = /* @__PURE__ */ new Map();
 let ge = !1, pe = !1, he = !1;
 function $e() {
   if (be.size !== 0) {
-    if (!M) {
+    if (!N) {
       he = !0;
       return;
     }
@@ -356,7 +356,7 @@ async function pt() {
       try {
         await ke(e, t);
       } catch (r) {
-        R("error", [r instanceof Error ? r : String(r)]);
+        E("error", [r instanceof Error ? r : String(r)]);
       }
   }
   ge = !1;
@@ -384,7 +384,7 @@ function h(e, t) {
 function g(e, t) {
   return Object.freeze({ type: e, ...t });
 }
-const d = P({
+const d = q({
   text(e) {
     return typeof e == "string" ? g("text", { content: e }) : (h(e, ["content", "size", "weight", "lineHeight", "color", "mono", "align"]), g("text", e));
   },
@@ -515,7 +515,7 @@ const d = P({
   }
 });
 function te(e, t, r) {
-  if (!N) return Promise.reject(new x("Unsupported"));
+  if (!$) return Promise.reject(new x("Unsupported"));
   typeof r != "function" && i("Invalid_request");
   const n = y(t);
   (!n || typeof n.key != "string" || typeof n.label != "string" || !n.key.length || !n.label.length || n.key.length > 64 || n.label.length > 128 || !/^[a-zA-Z0-9_.-]+$/.test(n.key)) && i("Invalid_request"), e === "shortcut" && typeof n.binding != "string" && i("Invalid_request");
@@ -617,10 +617,10 @@ function Te(e) {
     const u = Object.entries(r.headers);
     u.length > 32 && i("Resource_limit");
     const _ = /* @__PURE__ */ new Set();
-    for (const [w, b] of u) {
-      (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(w) || I(w) > 64 || typeof b != "string" || /[\u0000-\u001f\u007f]/.test(b)) && i("Invalid_request"), I(b) > 2048 && i("Resource_limit");
+    for (const [w, k] of u) {
+      (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(w) || I(w) > 64 || typeof k != "string" || /[\u0000-\u001f\u007f]/.test(k)) && i("Invalid_request"), I(k) > 2048 && i("Resource_limit");
       const S = w.toLowerCase();
-      (vt.has(S) || _.has(S)) && i("Invalid_request"), _.add(S), s[w] = b;
+      (vt.has(S) || _.has(S)) && i("Invalid_request"), _.add(S), s[w] = k;
     }
   }
   r.body !== void 0 && (typeof r.body != "string" && i("Invalid_request"), I(r.body) > 24 * 1024 && i("Resource_limit"));
@@ -631,7 +631,7 @@ function bt(e) {
   const t = y(e);
   (!t || typeof t != "object" || Array.isArray(t)) && i("Invalid_request");
   const r = t;
-  return (typeof r.status != "number" || !Number.isInteger(r.status) || !r.headers || typeof r.headers != "object" || Array.isArray(r.headers) || typeof r.body != "string") && i("Invalid_request"), P({
+  return (typeof r.status != "number" || !Number.isInteger(r.status) || !r.headers || typeof r.headers != "object" || Array.isArray(r.headers) || typeof r.body != "string") && i("Invalid_request"), q({
     status: r.status,
     headers: ze(r.headers),
     body: r.body
@@ -688,13 +688,13 @@ async function le(e, t, r) {
   const n = It(e, t), o = n.key;
   await c((s) => s.registerSurface(n)), r !== void 0 && (await ke(o, r), be.set(o, r));
 }
-function v(e, ...t) {
+function b(e, ...t) {
   const r = y([e, ...t]);
   return c((n) => n.graphSchema(r));
 }
 const re = /* @__PURE__ */ new Set();
 function Be(e) {
-  typeof e != "function" && i("Invalid_request"), (!D?.grantedCapabilities.includes("graph_read") || !D.grantedCapabilities.includes("db_query")) && i("Permission_denied"), Z.db.length || T("db", async (r) => {
+  typeof e != "function" && i("Invalid_request"), (!H?.grantedCapabilities.includes("graph_read") || !H.grantedCapabilities.includes("db_query")) && i("Permission_denied"), Z.db.length || T("db", async (r) => {
     for (const n of [...re])
       re.has(n) && await n(r);
   });
@@ -703,55 +703,55 @@ function Be(e) {
     re.delete(t);
   };
 }
-const m = P({
+const m = q({
   ready: nt,
   get baseInfo() {
-    return D || i("Invalid_request"), D;
+    return H || i("Invalid_request"), H;
   },
-  Editor: P({
-    getAllTags: () => v("getAllTags"),
-    getAllProperties: () => v("getAllProperties"),
-    getTagsByName: (e) => v("getTagsByName", e),
-    getTag: (e) => v("getTag", f(e)),
-    getTagObjects: (e) => v("getTagObjects", f(e)),
-    getProperty: (e) => v("getProperty", e),
+  Editor: q({
+    getAllTags: () => b("getAllTags"),
+    getAllProperties: () => b("getAllProperties"),
+    getTagsByName: (e) => b("getTagsByName", e),
+    getTag: (e) => b("getTag", f(e)),
+    getTagObjects: (e) => b("getTagObjects", f(e)),
+    getProperty: (e) => b("getProperty", e),
     async createTag(e, t = {}) {
       const { tagProperties: r, ...n } = t;
       if (r === void 0)
-        return v("createTag", e, n);
+        return b("createTag", e, n);
       const o = y(r);
       Array.isArray(o) || i("Invalid_request"), o.length > 32 && i("Resource_limit");
       for (const s of o)
         (!s || typeof s != "object" || Array.isArray(s)) && i("Invalid_request"), F(s.name);
-      return v("createTagWithProperties", e, n, o);
+      return b("createTagWithProperties", e, n, o);
     },
     upsertProperty(e, t = {}, r = {}) {
-      return v("upsertProperty", e, t, r);
+      return b("upsertProperty", e, t, r);
     },
-    removeProperty: (e) => v("removeProperty", e),
+    removeProperty: (e) => b("removeProperty", e),
     addBlockTag(e, t) {
-      return v("addBlockTag", f(e), f(t));
+      return b("addBlockTag", f(e), f(t));
     },
     removeBlockTag(e, t) {
-      return v("removeBlockTag", f(e), f(t));
+      return b("removeBlockTag", f(e), f(t));
     },
     addTagProperty(e, t) {
-      return v("addTagProperty", f(e), f(t));
+      return b("addTagProperty", f(e), f(t));
     },
     removeTagProperty(e, t) {
-      return v("removeTagProperty", f(e), f(t));
+      return b("removeTagProperty", f(e), f(t));
     },
     addTagExtends(e, t) {
-      return v("addTagExtends", f(e), f(t));
+      return b("addTagExtends", f(e), f(t));
     },
     removeTagExtends(e, t) {
-      return v("removeTagExtends", f(e), f(t));
+      return b("removeTagExtends", f(e), f(t));
     },
     setPropertyNodeTags(e, t) {
-      return v("setPropertyNodeTags", f(e), t);
+      return b("setPropertyNodeTags", f(e), t);
     },
     addPropertyValueChoices(e, t) {
-      return v("addPropertyValueChoices", f(e), t.map(f));
+      return b("addPropertyValueChoices", f(e), t.map(f));
     },
     /* Inline macro renderer occurrence input. Payload: slot, name,
        arguments, blockUuid. The plugin responds by pushing a declarative
@@ -803,7 +803,7 @@ const m = P({
       (!s || typeof s != "object" || Array.isArray(s)) && i("Invalid_request");
       const { properties: a = {}, ...u } = s, _ = K(a), w = ae(u);
       return c(
-        (b) => b.createBlockWithProperties(n, o, w, _)
+        (k) => k.createBlockWithProperties(n, o, w, _)
       );
     },
     getCurrentPageBlocksTree() {
@@ -921,7 +921,7 @@ const m = P({
         const u = y(n ?? {});
         for (const [_, w] of Object.entries(u))
           (!["reset", "entityId"].includes(_) || typeof w != "boolean") && i("Invalid_request");
-        return v(
+        return b(
           "assignProperty",
           o,
           s,
@@ -946,7 +946,7 @@ const m = P({
       return te("block-context-menu", e, t);
     }
   }),
-  DB: P({
+  DB: q({
     onChanged: Be,
     onBlockChanged(e, t) {
       return (typeof e != "string" || !e || typeof t != "function") && i("Invalid_request"), Be(({ blocks: r, txData: n, txMeta: o }) => {
@@ -961,7 +961,7 @@ const m = P({
   state: ht,
   ui: d,
   useSettingsSchema(e) {
-    if (!N) return Promise.reject(new x("Unsupported"));
+    if (!$) return Promise.reject(new x("Unsupported"));
     (!Array.isArray(e) || e.length > 64) && i("Invalid_request");
     const t = e.map((r) => {
       const n = y(r);
@@ -969,7 +969,7 @@ const m = P({
     });
     return c((r) => r.useSettingsSchema(t));
   },
-  Settings: P({
+  Settings: q({
     async all() {
       const e = await c((t) => t.getSettings());
       return (!e || typeof e != "object" || Array.isArray(e)) && i("Invalid_request"), e;
@@ -986,7 +986,7 @@ const m = P({
       return typeof r != "boolean" && typeof r != "number" && typeof r != "string" && i("Unsupported"), c((n) => n.updateSetting(e, r));
     }
   }),
-  Network: P({
+  Network: q({
     /* Host-mediated non-streaming fetch. The request is performed inside the
        current invocation and is therefore intentionally short-timeout and
        small-response; use fetchStream for LLM-length or incremental output. */
@@ -1006,7 +1006,7 @@ const m = P({
         o.streamId
       )) && i("Invalid_request");
       const s = o.streamId;
-      return Q.set(s, n), P({
+      return Q.set(s, n), q({
         streamId: s,
         async cancel() {
           Q.delete(s), await c((a) => a.networkCancelStream(s));
@@ -1014,7 +1014,7 @@ const m = P({
       });
     }
   }),
-  UI: P({
+  UI: q({
     /* Write plain text to the host clipboard. The host owns clipboard
        permission/policy; the plugin only supplies text. */
     async writeClipboardText(e) {
@@ -1088,7 +1088,7 @@ const m = P({
       return T("key", e);
     }
   }),
-  App: P({
+  App: q({
     navigate(e) {
       return c((t) => t.navigate(xe(e)));
     },
@@ -1152,9 +1152,9 @@ const m = P({
       return (!e || typeof e != "object" || Array.isArray(e)) && i("Invalid_request"), e;
     }
   }),
-  Commands: P({
+  Commands: q({
     registerEditorCommand(e, t) {
-      if (!N) return Promise.reject(new x("Unsupported"));
+      if (!$) return Promise.reject(new x("Unsupported"));
       typeof t != "function" && i("Invalid_request");
       const r = y(e);
       (!r || typeof r != "object" || Array.isArray(r) || Object.keys(r).length !== 2 || typeof r.key != "string" || typeof r.label != "string" || !/^[a-zA-Z0-9_.-]+$/.test(r.key) || !r.label.length || Array.from(r.label).some((o) => {
@@ -1176,20 +1176,20 @@ const m = P({
 });
 Object.defineProperty(globalThis, "logseq", { value: m });
 Object.defineProperty(globalThis, "console", {
-  value: P({
-    log: (...e) => R("info", e),
-    info: (...e) => R("info", e),
-    warn: (...e) => R("warn", e),
-    error: (...e) => R("error", e),
-    debug: (...e) => R("debug", e)
+  value: q({
+    log: (...e) => E("info", e),
+    info: (...e) => E("info", e),
+    warn: (...e) => E("warn", e),
+    error: (...e) => E("error", e),
+    debug: (...e) => E("debug", e)
   })
 });
 async function De() {
   for (; ; ) {
-    for (; $.size; ) await Promise.allSettled([...$]);
+    for (; D.size; ) await Promise.allSettled([...D]);
     let e = !1;
     for (let t = 0; t < 8; t++)
-      if (await Promise.resolve(), $.size) {
+      if (await Promise.resolve(), D.size) {
         e = !0;
         break;
       }
@@ -1197,7 +1197,7 @@ async function De() {
   }
 }
 async function X(e, t) {
-  M && i("Invalid_request"), M = e;
+  N && i("Invalid_request"), N = e;
   try {
     const r = await t();
     return he && (he = !1, $e()), await De(), r;
@@ -1207,29 +1207,29 @@ async function X(e, t) {
         const r = G.shift();
         await c((n) => n.log(r.level, r.text));
       }
-      if (z) {
-        const r = z;
-        z = 0, await c(
+      if (M) {
+        const r = M;
+        M = 0, await c(
           (n) => n.log("warn", `${r} diagnostic messages dropped`)
         );
       }
     } catch {
     } finally {
-      G.length = 0, ye = 0, z = 0, M = null;
+      G.length = 0, ye = 0, M = 0, N = null;
     }
   }
 }
 async function At(e) {
-  if (N && i("Invalid_request"), fe) return [];
-  N = !0;
+  if ($ && i("Invalid_request"), fe) return [];
+  $ = !0;
   try {
     return await X(e, async () => {
-      D = tt(await c((r) => r.getPluginInfo())), fe = !0;
+      H = tt(await c((r) => r.getPluginInfo())), fe = !0;
       const t = [];
       for (const r of de.splice(0))
         t.push(
           Promise.resolve().then(() => {
-            const n = r.callback?.(D);
+            const n = r.callback?.(H);
             return r.resolve(), n;
           }).then(
             () => r.resolve(),
@@ -1245,10 +1245,10 @@ async function At(e) {
       r.reject(t);
     throw t;
   } finally {
-    N = !1;
+    $ = !1;
   }
 }
-const Ce = "#e2e8f0", U = "#94a3b8", Pt = "#0f172a", Ue = "#334155";
+const Ce = "#e2e8f0", R = "#94a3b8", Pt = "#0f172a", Ue = "#334155";
 function Re(e) {
   const r = e?.preferences?.themeMode ?? e?.themeMode ?? e?.mode;
   return r === "dark" || r === "light" ? r : null;
@@ -1256,7 +1256,7 @@ function Re(e) {
 function A(e) {
   return typeof e == "string" ? e : "";
 }
-function E(e, t) {
+function z(e, t) {
   const r = Array.from(e);
   return r.length > t ? `${r.slice(0, t - 1).join("")}…` : e;
 }
@@ -1267,7 +1267,7 @@ function Ee(e) {
 function He(e) {
   return (e?.artists ?? []).map((t) => A(t.name)).filter(Boolean).join(", ");
 }
-function We(e) {
+function Ve(e) {
   const t = e?.album?.images ?? [];
   return A(t[0]?.url ?? t[1]?.url);
 }
@@ -1277,7 +1277,7 @@ function ue(e) {
     trackName: A(t?.name) || "Nothing playing",
     artists: He(t) || "Open Spotify on a device, then refresh.",
     album: A(t?.album?.name),
-    imageUrl: We(t),
+    imageUrl: Ve(t),
     previewUrl: A(t?.preview_url),
     isPlaying: e?.is_playing === !0,
     progressMs: e?.progress_ms ?? 0,
@@ -1292,7 +1292,7 @@ function qt(e) {
     name: A(e.name),
     artists: He(e),
     uri: A(e.uri),
-    imageUrl: We(e)
+    imageUrl: Ve(e)
   };
 }
 m.ready(async () => {
@@ -1315,8 +1315,8 @@ m.ready(async () => {
   function w() {
     return u.value === "dark" ? Ce : "#0f172a";
   }
-  function b() {
-    return u.value === "dark" ? U : "#475569";
+  function k() {
+    return u.value === "dark" ? R : "#475569";
   }
   function S() {
     return u.value === "dark" ? Ue : "#cbd5e1";
@@ -1325,22 +1325,22 @@ m.ready(async () => {
     return u.value === "dark" ? "#fca5a5" : "#dc2626";
   }
   async function C() {
-    const l = await m.Settings.all(), p = A(l.accessToken).trim(), k = (A(l.apiBase).trim() || "https://api.spotify.com/v1").replace(/\/+$/, "");
+    const l = await m.Settings.all(), p = A(l.accessToken).trim(), v = (A(l.apiBase).trim() || "https://api.spotify.com/v1").replace(/\/+$/, "");
     if (_.value = !p, !p) throw new Error("Paste a Spotify user access token in the plugin settings, then refresh.");
-    return { token: p, base: k };
+    return { token: p, base: v };
   }
-  async function q(l, p = "GET", k) {
-    const { token: V, base: Pe } = await C(), j = await m.Network.fetch({
+  async function P(l, p = "GET", v) {
+    const { token: U, base: Pe } = await C(), j = await m.Network.fetch({
       url: `${Pe}${l}`,
       method: p,
       headers: {
         /* A saved Spotify credential is scoped to Spotify's origin. Custom
            loopback endpoints are for local protocol testing and must not
            receive the production bearer token. */
-        ...Pe === "https://api.spotify.com/v1" ? { Authorization: `Bearer ${V}` } : {},
+        ...Pe === "https://api.spotify.com/v1" ? { Authorization: `Bearer ${U}` } : {},
         "Content-Type": "application/json"
       },
-      ...k === void 0 ? {} : { body: JSON.stringify(k) }
+      ...v === void 0 ? {} : { body: JSON.stringify(v) }
     });
     if (j.status === 204) return null;
     let ee = null;
@@ -1360,7 +1360,7 @@ m.ready(async () => {
     if (!r.value) {
       r.value = !0;
       try {
-        const l = await q("/me/player");
+        const l = await P("/me/player");
         e.value = ue(l), t.value = l?.item ? `${l.is_playing ? "Playing" : "Paused"} on ${e.value.deviceName}` : "No active playback. Open Spotify on a device, then refresh.";
       } catch (l) {
         t.value = l instanceof Error ? l.message : String(l);
@@ -1369,34 +1369,34 @@ m.ready(async () => {
       }
     }
   }
-  async function H(l, p) {
+  async function V(l, p) {
     if (!n.value) {
       n.value = !0;
       try {
         await p();
-        const k = await q("/me/player");
-        e.value = ue(k), t.value = `${l} — ${e.value.isPlaying ? "playing" : "paused"} on ${e.value.deviceName}`;
-      } catch (k) {
-        t.value = k instanceof Error ? k.message : String(k);
+        const v = await P("/me/player");
+        e.value = ue(v), t.value = `${l} — ${e.value.isPlaying ? "playing" : "paused"} on ${e.value.deviceName}`;
+      } catch (v) {
+        t.value = v instanceof Error ? v.message : String(v);
       } finally {
         n.value = !1;
       }
     }
   }
-  const Ve = () => H(
+  const We = () => V(
     e.value.isPlaying ? "Paused" : "Playing",
-    () => q(e.value.isPlaying ? "/me/player/pause" : "/me/player/play", "PUT", {})
-  ), Le = () => H("Next track", () => q("/me/player/next", "POST")), Fe = () => H("Previous track", () => q("/me/player/previous", "POST")), _e = (l) => H("Volume updated", () => {
-    const p = Math.max(0, Math.min(100, e.value.volume + l));
-    return q(`/me/player/volume?volume_percent=${encodeURIComponent(String(p))}`, "PUT");
+    () => P(e.value.isPlaying ? "/me/player/pause" : "/me/player/play", "PUT", {})
+  ), Le = () => V("Next track", () => P("/me/player/next", "POST")), Fe = () => V("Previous track", () => P("/me/player/previous", "POST")), _e = (l) => V("Volume updated", async () => {
+    const v = (await P("/me/player"))?.device?.volume_percent ?? e.value.volume, U = Math.max(0, Math.min(100, v + l));
+    await P(`/me/player/volume?volume_percent=${encodeURIComponent(String(U))}`, "PUT");
   });
   async function Ie() {
     const l = o.value.trim();
     if (!(!l || s.value)) {
       s.value = !0;
       try {
-        const p = await q(`/search?q=${encodeURIComponent(l)}&type=track&limit=4`);
-        a.value = (p?.tracks?.items ?? []).slice(0, 4).map(qt).filter((k) => k.uri), t.value = a.value.length ? `Found ${a.value.length} tracks.` : "No matching tracks.";
+        const p = await P(`/search?q=${encodeURIComponent(l)}&type=track&limit=4`);
+        a.value = (p?.tracks?.items ?? []).slice(0, 4).map(qt).filter((v) => v.uri), t.value = a.value.length ? `Found ${a.value.length} tracks.` : "No matching tracks.";
       } catch (p) {
         t.value = p instanceof Error ? p.message : String(p);
       } finally {
@@ -1405,50 +1405,50 @@ m.ready(async () => {
     }
   }
   async function Ze(l) {
-    await H(
-      `Playing “${E(l.name, 32)}”`,
-      () => q("/me/player/play", "PUT", { uris: [l.uri] })
+    await V(
+      `Playing “${z(l.name, 32)}”`,
+      () => P("/me/player/play", "PUT", { uris: [l.uri] })
     );
   }
-  function Y(l, p, k = "outline", V = l) {
+  function Y(l, p, v = "outline", U = l) {
     return d.button({
-      label: V,
-      variant: k,
+      label: U,
+      variant: v,
       onPress: p,
       children: [
         d.row({ paddingHorizontal: 12, paddingVertical: 8, main: "center", cross: "center" }, [
-          d.text({ content: l, size: 13, weight: k === "primary" ? 650 : 550 })
+          d.text({ content: l, size: 13, weight: v === "primary" ? 650 : 550 })
         ])
       ]
     });
   }
-  function W(l, p, k = !1, V = l) {
-    return Y(n.value ? "…" : l, p, k ? "primary" : "outline", V);
+  function W(l, p, v = !1, U = l) {
+    return Y(n.value ? "…" : l, p, v ? "primary" : "outline", U);
   }
   function Ke() {
     const l = e.value, p = l.durationMs > 0 ? Math.max(0, Math.min(1, l.progressMs / l.durationMs)) : 0;
     return d.column({ gap: 10, padding: 12, height: 175, background: Pt, borderColor: Ue, borderWidth: 1, cornerRadius: 14 }, [
       d.row({ gap: 12, cross: "center" }, [
         l.imageUrl ? d.image({ url: l.imageUrl, alt: l.album || "Album artwork", width: 72, height: 72 }) : d.column({ width: 72, height: 72, background: "#1e293b", cornerRadius: 8, main: "center", cross: "center" }, [
-          d.text({ content: "♪", size: 28, color: U })
+          d.text({ content: "♪", size: 28, color: R })
         ]),
         d.column({ gap: 3, shrink: 1 }, [
-          d.text({ content: E(l.trackName, 44), size: 17, weight: 700, color: Ce, lineHeight: 22 }),
-          d.text({ content: E(l.artists, 54), size: 13, color: l.empty ? U : "#cbd5e1", lineHeight: 18 }),
-          d.text({ content: l.album ? E(l.album, 54) : l.deviceName, size: 12, color: U, lineHeight: 16 })
+          d.text({ content: z(l.trackName, 44), size: 17, weight: 700, color: Ce, lineHeight: 22 }),
+          d.text({ content: z(l.artists, 54), size: 13, color: l.empty ? R : "#cbd5e1", lineHeight: 18 }),
+          d.text({ content: l.album ? z(l.album, 54) : l.deviceName, size: 12, color: R, lineHeight: 16 })
         ])
       ]),
       d.row({ gap: 8, cross: "center" }, [
-        d.text({ content: Ee(l.progressMs), size: 11, color: U }),
+        d.text({ content: Ee(l.progressMs), size: 11, color: R }),
         d.column({ widthViewport: 0.24 }, [d.progress(p)]),
-        d.text({ content: Ee(l.durationMs), size: 11, color: U })
+        d.text({ content: Ee(l.durationMs), size: 11, color: R })
       ]),
       d.row({ gap: 8, cross: "center", flexWrap: !0 }, [
         W("Prev", Fe, !1, "Previous track"),
-        W(l.isPlaying ? "Pause" : "Play", Ve, !0, "Play or pause"),
+        W(l.isPlaying ? "Pause" : "Play", We, !0, "Play or pause"),
         W("Next", Le, !1, "Next track"),
         W("−", () => void _e(-10), !1, "Decrease volume"),
-        d.text({ content: `${l.volume}%`, size: 12, color: U }),
+        d.text({ content: `${l.volume}%`, size: 12, color: R }),
         W("+", () => void _e(10), !1, "Increase volume"),
         Y(r.value ? "Refreshing…" : "Refresh", () => void we(), "outline", "Refresh")
       ]),
@@ -1459,8 +1459,8 @@ m.ready(async () => {
     return d.row({ gap: 10, cross: "center", padding: 8, widthViewport: 0.42, borderColor: S(), borderWidth: 1, cornerRadius: 10 }, [
       l.imageUrl ? d.image({ url: l.imageUrl, alt: l.name, width: 40, height: 40 }) : d.column({ width: 40, height: 40, background: "#1e293b", cornerRadius: 6 }, []),
       d.column({ gap: 2, widthViewport: 0.28 }, [
-        d.text({ content: E(l.name, 36), size: 13, weight: 650, color: w(), lineHeight: 17 }),
-        d.text({ content: E(l.artists, 42), size: 11, color: b(), lineHeight: 15 })
+        d.text({ content: z(l.name, 36), size: 13, weight: 650, color: w(), lineHeight: 17 }),
+        d.text({ content: z(l.artists, 42), size: 11, color: k(), lineHeight: 15 })
       ]),
       Y("Play", () => void Ze(l))
     ]);
@@ -1475,7 +1475,7 @@ m.ready(async () => {
     p && (u.value = p);
   }), await m.UI.popup({ key: "main", title: "Spotify Player", width: 0.46, height: 0.84, chrome: "framed" }, () => d.column({ gap: 10, padding: 2 }, [
     Ke(),
-    d.text({ content: t.value, size: 12, color: _.value ? B() : b(), lineHeight: 17 }),
+    d.text({ content: t.value, size: 12, color: _.value ? B() : k(), lineHeight: 17 }),
     d.column({ gap: 8, padding: 10, borderColor: S(), borderWidth: 1, cornerRadius: 12 }, [
       d.text({ content: "Play a track", size: 13, weight: 700, color: w() }),
       d.row({ gap: 8, cross: "end" }, [
@@ -1494,14 +1494,14 @@ m.ready(async () => {
       ...a.value.length ? [d.column({ gap: 8 }, a.value.map(Ge))] : [
         d.column({ height: 300, main: "center", cross: "center", gap: 6 }, [
           d.text({ content: s.value ? "Searching Spotify…" : "Search results will appear here.", size: 13, weight: 600, color: w() }),
-          d.text({ content: "Pick a result to start it on the active Spotify device.", size: 11, color: b() })
+          d.text({ content: "Pick a result to start it on the active Spotify device.", size: 11, color: k() })
         ])
       ]
     ]),
     d.text({
       content: "Controls the active Spotify device; audio keeps playing there. Manual tokens expire and are stored as ordinary plugin settings.",
       size: 11,
-      color: b(),
+      color: k(),
       lineHeight: 16
     })
   ]));

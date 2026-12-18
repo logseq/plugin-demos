@@ -230,9 +230,11 @@ void logseq.ready(async () => {
   )
   const next = () => action('Next track', () => spotify('/me/player/next', 'POST'))
   const previous = () => action('Previous track', () => spotify('/me/player/previous', 'POST'))
-  const volumeBy = (delta: number) => action('Volume updated', () => {
-    const nextVolume = Math.max(0, Math.min(100, player.value.volume + delta))
-    return spotify(`/me/player/volume?volume_percent=${encodeURIComponent(String(nextVolume))}`, 'PUT')
+  const volumeBy = (delta: number) => action('Volume updated', async () => {
+    const playback = (await spotify('/me/player')) as Playback | null
+    const currentVolume = playback?.device?.volume_percent ?? player.value.volume
+    const nextVolume = Math.max(0, Math.min(100, currentVolume + delta))
+    await spotify(`/me/player/volume?volume_percent=${encodeURIComponent(String(nextVolume))}`, 'PUT')
   })
 
   async function search(): Promise<void> {
