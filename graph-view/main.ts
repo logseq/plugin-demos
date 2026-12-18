@@ -37,6 +37,7 @@ type GraphModel = {
 const MAX_NODES = 180
 const MAX_EDGES = 540
 const MAX_ACTIVE_LABELS = 24
+const LOCAL_EXPANSION_LIMIT = 80
 const FIT_WIDTH = 1120
 const FIT_HEIGHT = 680
 const EDGE_QUERY_PREFIX = `[:find ?st ?su ?tt ?tu
@@ -312,32 +313,87 @@ void logseq.ready(async () => {
     ) as RawEdge[]
   }
 
-  function scopedEdgeQuery(ids: string[]): string | null {
+  function scopedEdgeQuery(ids: string[], mode: 'either' | 'both'): string | null {
     const valid = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
     if (!valid.length) return null
     const literals = valid.map((id) => `#uuid "${id}"`).join(' ')
+    const predicate = mode === 'both'
+      ? `[(contains? ?ids ?su)]
+        [(contains? ?ids ?tu)]`
+      : `(or-join [?su ?tu ?ids]
+        [(contains? ?ids ?su)]
+        [(contains? ?ids ?tu)])`
     return `${EDGE_QUERY_PREFIX}
-      (or-join [?su ?tu]
-        [(contains? #{${literals}} ?su)]
-        [(contains? #{${literals}} ?tu)])${EDGE_QUERY_SUFFIX}`
+      [(ground #{${literals}}) ?ids]
+      ${predicate}${EDGE_QUERY_SUFFIX}`
   }
 
   async function queryEdges(queryText: string): Promise<RawEdge[]> {
     return normalizeRows(await logseq.DB.q(queryText))
   }
 
-  async function localEdgeRows(centerId: string, localDepth: 1 | 2): Promise<RawEdge[]> {
-    const firstQuery = scopedEdgeQuery([centerId])
-    if (!firstQuery) return queryEdges(`${EDGE_QUERY_PREFIX}${EDGE_QUERY_SUFFIX}`)
-    const firstRows = await queryEdges(firstQuery)
-    if (localDepth === 1) return firstRows
-    const neighborhood = new Set<string>([centerId])
-    for (const row of firstRows) {
-      neighborhood.add(row[1])
-      neighborhood.add(row[3])
+  async function queryScopedEdges(ids: string[], mode: 'either' | 'both'): Promise<RawEdge[]> {
+    const queryText = scopedEdgeQuery(ids, mode)
+    return queryText ? queryEdges(queryText) : []
+  }
+
+  function mergeRows(...rowLists: RawEdge[][]): RawEdge[] {
+    const seen = new Set<string>()
+    const merged: RawEdge[] = []
+    for (const rows of rowLists) {
+      for (const row of rows) {
+        const key = edgeKey(row[1], row[3])
+        if (seen.has(key)) continue
+        seen.add(key)
+        merged.push(row)
+      }
     }
-    const expandedQuery = scopedEdgeQuery([...neighborhood])
-    return expandedQuery ? queryEdges(expandedQuery) : firstRows
+    return merged
+  }
+
+  function directNeighbors(rows: RawEdge[], centerId: string): Array<{ id: string; title: string }> {
+    const neighbors = new Map<string, string>()
+    for (const row of rows) {
+      if (row[1] === centerId && row[3] !== centerId) neighbors.set(row[3], row[2] || row[3])
+      else if (row[3] === centerId && row[1] !== centerId) neighbors.set(row[1], row[0] || row[1])
+    }
+    return [...neighbors.entries()]
+      .map(([id, title]) => ({ id, title }))
+      .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
+  }
+
+  function rankedCandidateIds(rows: RawEdge[], centerId: string, titles: Map<string, string>): string[] {
+    const degrees = new Map<string, number>()
+    for (const row of rows) {
+      degrees.set(row[1], (degrees.get(row[1]) ?? 0) + 1)
+      degrees.set(row[3], (degrees.get(row[3]) ?? 0) + 1)
+    }
+    return [...degrees.keys()].sort((a, b) => {
+      if (a === centerId) return -1
+      if (b === centerId) return 1
+      return (degrees.get(b) ?? 0) - (degrees.get(a) ?? 0) ||
+        (titles.get(a) ?? a).localeCompare(titles.get(b) ?? b) || a.localeCompare(b)
+    })
+  }
+
+  async function localEdgeRows(centerId: string, localDepth: 1 | 2): Promise<RawEdge[]> {
+    const firstRows = await queryScopedEdges([centerId], 'either')
+    if (!firstRows.length) return firstRows
+    const direct = directNeighbors(firstRows, centerId)
+    const depthOneIds = [centerId, ...direct.slice(0, MAX_NODES - 1).map((neighbor) => neighbor.id)]
+    const depthOneRows = await queryScopedEdges(depthOneIds, 'both')
+    if (localDepth === 1) return mergeRows(firstRows, depthOneRows)
+
+    const expansionIds = [centerId, ...direct.slice(0, LOCAL_EXPANSION_LIMIT).map((neighbor) => neighbor.id)]
+    const touchingRows = await queryScopedEdges(expansionIds, 'either')
+    const titles = new Map<string, string>()
+    for (const row of touchingRows) {
+      titles.set(row[1], row[0] || row[1])
+      titles.set(row[3], row[2] || row[3])
+    }
+    const selectedIds = rankedCandidateIds(touchingRows, centerId, titles).slice(0, MAX_NODES)
+    const selectedRows = await queryScopedEdges(selectedIds, 'both')
+    return mergeRows(firstRows, touchingRows, selectedRows)
   }
 
   async function refresh(): Promise<void> {
