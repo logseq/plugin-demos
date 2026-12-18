@@ -31,7 +31,7 @@ const scrambleMoves = logseq.state<MoveToken[]>([])
 const selectedTurnFace = logseq.state<Face>('U')
 const status = logseq.state('Solved cube. Scramble it or click a face/button to turn.')
 const canvasView = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272, compact: false }
-let pointerStart: { face: Face; x: number; y: number } | null = null
+let pointerStart: { face: Face | null; x: number; y: number; mode: 'turn' | 'pan' } | null = null
 let measuredViewportWidth = 0
 let measuredViewportHeight = 0
 let scrambleSeed = 0x9e3779b9
@@ -439,7 +439,7 @@ void logseq.ready(async () => {
         offsetX: canvasView.offsetX,
         offsetY: canvasView.offsetY,
         scale: 1,
-        panEnabled: true,
+        panEnabled: false,
         onViewport: (args: unknown) => {
           const viewport = args as { offsetX?: number; offsetY?: number } | null
           if (!viewport || typeof viewport.offsetX !== 'number') return
@@ -460,8 +460,8 @@ void logseq.ready(async () => {
           const event = args as { type?: string; x?: number; y?: number } | null
           const face = pointerFace(args)
           if (event?.type === 'down') {
-            pointerStart = face && typeof event.x === 'number' && typeof event.y === 'number'
-              ? { face, x: event.x, y: event.y }
+            pointerStart = typeof event.x === 'number' && typeof event.y === 'number'
+              ? { face, x: event.x, y: event.y, mode: face ? 'turn' : 'pan' }
               : null
             return
           }
@@ -469,11 +469,22 @@ void logseq.ready(async () => {
             pointerStart = null
             return
           }
+          if (event?.type === 'move') {
+            const start = pointerStart
+            if (!start || start.mode !== 'pan' || typeof event.x !== 'number' || typeof event.y !== 'number') return
+            const zoom = canvasView.scale || 1
+            canvasView.offsetX += (event.x - start.x) * zoom
+            canvasView.offsetY += (event.y - start.y) * zoom
+            pointerStart = { ...start, x: event.x, y: event.y }
+            layoutVersion.value += 1
+            return
+          }
           if (event?.type !== 'up') return
           const start = pointerStart
           pointerStart = null
-          if (!start || face !== start.face || typeof event.x !== 'number' || typeof event.y !== 'number') return
-          const distance = Math.hypot(event.x - start.x, event.y - start.y)
+          if (!start || start.mode !== 'turn' || !start.face || face !== start.face || typeof event.x !== 'number' || typeof event.y !== 'number') return
+          const zoom = canvasView.scale || 1
+          const distance = Math.hypot(event.x - start.x, event.y - start.y) * zoom
           if (distance <= 8) applyMove(moveToken(start.face, ''))
         },
       }),
