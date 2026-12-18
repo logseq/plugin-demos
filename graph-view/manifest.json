@@ -1,0 +1,7 @@
+{
+  "id": "graph-view",
+  "name": "Graph View",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": ["editor-command", "editor-read", "graph-read", "db-query"]
+}
