@@ -164,14 +164,14 @@ function bt(e) {
     grantedCapabilities: Object.freeze([...t])
   });
 }
-let F = null, K = null, Ie = !1, L = !1;
-const V = /* @__PURE__ */ new Set(), _e = [], ne = [];
+let F = null, K = null, Ie = !1, V = !1;
+const L = /* @__PURE__ */ new Set(), _e = [], ne = [];
 let qe = 0;
 function Oe(e) {
-  return V.add(e), Promise.prototype.then.call(
+  return L.add(e), Promise.prototype.then.call(
     e,
-    () => V.delete(e),
-    () => V.delete(e)
+    () => L.delete(e),
+    () => L.delete(e)
   ), e;
 }
 class mt extends Promise {
@@ -515,7 +515,7 @@ const d = q({
   }
 });
 function le(e, t, r) {
-  if (!L) return Promise.reject(new j("Unsupported"));
+  if (!V) return Promise.reject(new j("Unsupported"));
   typeof r != "function" && o("Invalid_request");
   const n = f(t);
   (!n || typeof n.key != "string" || typeof n.label != "string" || !n.key.length || !n.label.length || n.key.length > 64 || n.label.length > 128 || !/^[a-zA-Z0-9_.-]+$/.test(n.key)) && o("Invalid_request"), e === "shortcut" && typeof n.binding != "string" && o("Invalid_request");
@@ -601,7 +601,7 @@ const Bt = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], Et = /* @__PURE__ 
   "connection",
   "proxy-authorization"
 ]);
-function Le(e) {
+function Ve(e) {
   const t = f(e);
   (!t || typeof t != "object" || Array.isArray(t)) && o("Invalid_request");
   const r = t;
@@ -693,7 +693,7 @@ function b(e, ...t) {
   return c((n) => n.graphSchema(r));
 }
 const ue = /* @__PURE__ */ new Set();
-function Ve(e) {
+function Le(e) {
   typeof e != "function" && o("Invalid_request"), (!K?.grantedCapabilities.includes("graph_read") || !K.grantedCapabilities.includes("db_query")) && o("Permission_denied"), Q.db.length || B("db", async (r) => {
     for (const n of [...ue])
       ue.has(n) && await n(r);
@@ -947,9 +947,9 @@ const I = q({
     }
   }),
   DB: q({
-    onChanged: Ve,
+    onChanged: Le,
     onBlockChanged(e, t) {
-      return (typeof e != "string" || !e || typeof t != "function") && o("Invalid_request"), Ve(({ blocks: r, txData: n, txMeta: i }) => {
+      return (typeof e != "string" || !e || typeof t != "function") && o("Invalid_request"), Le(({ blocks: r, txData: n, txMeta: i }) => {
         const s = r.find((a) => a.uuid === e);
         if (s) return t(s, n, i);
       });
@@ -961,7 +961,7 @@ const I = q({
   state: Tt,
   ui: d,
   useSettingsSchema(e) {
-    if (!L) return Promise.reject(new j("Unsupported"));
+    if (!V) return Promise.reject(new j("Unsupported"));
     (!Array.isArray(e) || e.length > 64) && o("Invalid_request");
     const t = e.map((r) => {
       const n = f(r);
@@ -991,7 +991,7 @@ const I = q({
        current invocation and is therefore intentionally short-timeout and
        small-response; use fetchStream for LLM-length or incremental output. */
     async fetch(e) {
-      const t = Le(e);
+      const t = Ve(e);
       return Ut(await c((r) => r.networkFetch(t)));
     },
     /* Start a host-owned streaming request. The returned promise resolves
@@ -999,7 +999,7 @@ const I = q({
        finishes. Response/chunk/done/error notifications arrive as later
        network event invocations after the initiating invocation retires. */
     async fetchStream(e, t = {}) {
-      const r = Le(e), n = Rt(t);
+      const r = Ve(e), n = Rt(t);
       await Dt();
       const i = f(await c((a) => a.networkFetchStream(r)));
       (!i || typeof i != "object" || Array.isArray(i) || typeof i.streamId != "number" || !Number.isInteger(
@@ -1154,7 +1154,7 @@ const I = q({
   }),
   Commands: q({
     registerEditorCommand(e, t) {
-      if (!L) return Promise.reject(new j("Unsupported"));
+      if (!V) return Promise.reject(new j("Unsupported"));
       typeof t != "function" && o("Invalid_request");
       const r = f(e);
       (!r || typeof r != "object" || Array.isArray(r) || Object.keys(r).length !== 2 || typeof r.key != "string" || typeof r.label != "string" || !/^[a-zA-Z0-9_.-]+$/.test(r.key) || !r.label.length || Array.from(r.label).some((i) => {
@@ -1186,10 +1186,10 @@ Object.defineProperty(globalThis, "console", {
 });
 async function tt() {
   for (; ; ) {
-    for (; V.size; ) await Promise.allSettled([...V]);
+    for (; L.size; ) await Promise.allSettled([...L]);
     let e = !1;
     for (let t = 0; t < 8; t++)
-      if (await Promise.resolve(), V.size) {
+      if (await Promise.resolve(), L.size) {
         e = !0;
         break;
       }
@@ -1220,8 +1220,8 @@ async function se(e, t) {
   }
 }
 async function rr(e) {
-  if (L && o("Invalid_request"), Ie) return [];
-  L = !0;
+  if (V && o("Invalid_request"), Ie) return [];
+  V = !0;
   try {
     return await se(e, async () => {
       K = bt(await c((r) => r.getPluginInfo())), Ie = !0;
@@ -1245,7 +1245,7 @@ async function rr(e) {
       r.reject(t);
     throw t;
   } finally {
-    L = !1;
+    V = !1;
   }
 }
 const A = ["U", "R", "F", "D", "L", "B"], Ke = ["", "'", "2"], z = 34, J = 4, M = z * 3 + J * 2, Ue = 12, x = M + Ue, w = 20, je = w * 2 + M * 4 + Ue * 3, Se = w * 2 + M * 3 + Ue * 2, Wt = "#111c2df2", Nt = "#31445f", ee = "#e5edf7", te = "#91a4bd", Ge = "#38bdf8", Ht = "#172335", $t = "#0f172a", W = I.state(0), rt = I.state(0), S = I.state([]), he = I.state([]), R = I.state("U"), G = I.state("Solved cube. Scramble it or click a face/button to turn."), v = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272 };
@@ -1257,7 +1257,7 @@ const Xe = {
   D: "#facc15",
   L: "#f97316",
   B: "#2563eb"
-}, Ft = /* @__PURE__ */ new Set(["U", "D"]), Lt = { U: 0, R: 1, F: 2, D: 3, L: 4, B: 5 }, nt = [
+}, Ft = /* @__PURE__ */ new Set(["U", "D"]), Vt = { U: 0, R: 1, F: 2, D: 3, L: 4, B: 5 }, nt = [
   { face: "U", x: w + x, y: w },
   { face: "L", x: w, y: w + x },
   { face: "F", x: w + x, y: w + x },
@@ -1271,12 +1271,12 @@ const Xe = {
   D: { normal: [0, -1, 0], right: [1, 0, 0], down: [0, 0, -1] },
   L: { normal: [-1, 0, 0], right: [0, 0, 1], down: [0, -1, 0] },
   B: { normal: [0, 0, -1], right: [-1, 0, 0], down: [0, -1, 0] }
-}, it = (e, t) => e[0] * t[0] + e[1] * t[1] + e[2] * t[2], Vt = (e, t) => [
+}, it = (e, t) => e[0] * t[0] + e[1] * t[1] + e[2] * t[2], Lt = (e, t) => [
   e[1] * t[2] - e[2] * t[1],
   e[2] * t[0] - e[0] * t[2],
   e[0] * t[1] - e[1] * t[0]
 ], Ze = (e, t) => {
-  const r = Vt(e, t), n = it(e, t);
+  const r = Lt(e, t), n = it(e, t);
   return [
     -r[0] + e[0] * n,
     -r[1] + e[1] * n,
@@ -1326,7 +1326,7 @@ function Gt(e) {
 function Xt() {
   const e = {};
   for (const t of A) {
-    const r = Lt[t] * 9;
+    const r = Vt[t] * 9;
     e[t] = X.slice(r, r + 9);
   }
   return e;
@@ -1465,7 +1465,7 @@ I.ready(async () => {
         O("Inverse", () => fe($(R.value, "'")), "outline"),
         O("Half turn", () => fe($(R.value, "2")), "outline")
       ])
-    ], U = d.column({ gap: 11, padding: 16, width: v.panelWidth, background: Wt, borderColor: Nt, borderWidth: 1, cornerRadius: 16 }, [
+    ], U = d.column({ gap: 11, padding: 16, width: v.panelWidth, heightViewport: 0.94, background: Wt, borderColor: Nt, borderWidth: 1, cornerRadius: 16 }, [
       d.row({ main: "space-between", cross: "center" }, [
         d.text({ content: "Rubik's Cube", size: 20, weight: 750, color: ee }),
         d.text({ content: H() ? "solved" : "mixed", size: 11, weight: 700, color: H() ? "#34d399" : Ge })
@@ -1513,7 +1513,7 @@ I.ready(async () => {
           P?.type === "up" && ae && fe($(ae, ""));
         }
       }),
-      d.align({ alignment: "top-trailing", child: d.column({ padding: 18 }, [U]) })
+      d.align({ alignment: "top-trailing", child: d.column({ padding: 18 }, [d.scroll(U)]) })
     ]);
   });
 });

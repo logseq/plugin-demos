@@ -349,7 +349,7 @@ void logseq.ready(async () => {
       ]),
     ]
 
-    const panel = ui.column({ gap: 11, padding: 16, width: canvasView.panelWidth, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 16 }, [
+    const panel = ui.column({ gap: 11, padding: 16, width: canvasView.panelWidth, heightViewport: 0.94, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 16 }, [
       ui.row({ main: 'space-between', cross: 'center' }, [
         ui.text({ content: "Rubik's Cube", size: 20, weight: 750, color: INK }),
         ui.text({ content: cubeIsSolved() ? 'solved' : 'mixed', size: 11, weight: 700, color: cubeIsSolved() ? '#34d399' : ACCENT }),
@@ -401,7 +401,7 @@ void logseq.ready(async () => {
           if (event?.type === 'up' && face) applyMove(moveToken(face, ''))
         },
       }),
-      ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 18 }, [panel]) }),
+      ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 18 }, [ui.scroll(panel)]) }),
     ])
   })
 })
