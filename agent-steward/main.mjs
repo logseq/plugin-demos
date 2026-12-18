@@ -1,4 +1,4 @@
-const Ue = [
+const Re = [
   "editor_read",
   "editor_command",
   "graph_read",
@@ -51,8 +51,8 @@ function g(e) {
       const _ = Object.getOwnPropertyDescriptors(a);
       if (Reflect.ownKeys(_).some((T) => typeof T != "string") && i("Invalid_request"), w)
         return a.length > 4096 && i("Resource_limit"), Object.keys(_).length !== a.length + 1 && i("Invalid_request"), Array.from({ length: a.length }, (T, D) => {
-          const W = _[String(D)];
-          return (!W || !("value" in W)) && i("Invalid_request"), s(W.value, f + 1);
+          const H = _[String(D)];
+          return (!H || !("value" in H)) && i("Invalid_request"), s(H.value, f + 1);
         });
       const E = /* @__PURE__ */ Object.create(null);
       for (const T of Object.keys(_)) {
@@ -74,7 +74,7 @@ function d(e) {
   const t = g(e);
   return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).length !== 1 || typeof t.uuid != "string") && i("Invalid_request"), { uuid: t.uuid };
 }
-function Re(e) {
+function ze(e) {
   if (e === void 0) return !1;
   const t = g(e);
   return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((r) => r !== "includeChildren") || "includeChildren" in t && typeof t.includeChildren != "boolean") && i("Invalid_request"), t.includeChildren === !0;
@@ -139,7 +139,7 @@ function lt(e) {
   };
   return (Array.isArray(t) ? t : [t]).map(o);
 }
-function ze(e) {
+function De(e) {
   const t = g(e);
   return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((r) => r !== "properties")) && i("Invalid_request"), ee("properties" in t ? t.properties : {});
 }
@@ -158,16 +158,16 @@ function ut(e, t, r = !1) {
 }
 function dt(e) {
   const t = e.grantedCapabilities;
-  return Array.isArray(t) || i("Unsupported"), (typeof e.id != "string" || e.runtime !== "quickjs" || t.length > Ue.length || t.some((r) => !Ue.includes(r)) || new Set(t).size !== t.length) && i("Invalid_request"), q({
+  return Array.isArray(t) || i("Unsupported"), (typeof e.id != "string" || e.runtime !== "quickjs" || t.length > Re.length || t.some((r) => !Re.includes(r)) || new Set(t).size !== t.length) && i("Invalid_request"), q({
     id: e.id,
     runtime: e.runtime,
     grantedCapabilities: Object.freeze([...t])
   });
 }
-let V = null, Z = null, Ae = !1, K = !1;
-const F = /* @__PURE__ */ new Set(), _e = [], te = [];
-let Pe = 0;
-function Te(e) {
+let V = null, Z = null, _e = !1, K = !1;
+const F = /* @__PURE__ */ new Set(), Pe = [], te = [];
+let qe = 0;
+function $e(e) {
   return F.add(e), Promise.prototype.then.call(
     e,
     () => F.delete(e),
@@ -176,7 +176,7 @@ function Te(e) {
 }
 class ft extends Promise {
   then(t, r) {
-    return Te(super.then(t, r));
+    return $e(super.then(t, r));
   }
 }
 function l(e) {
@@ -184,11 +184,11 @@ function l(e) {
   const t = e(V).catch((r) => {
     throw typeof r == "string" && st.has(r) ? new B(r) : r;
   });
-  return Te(t);
+  return $e(t);
 }
 function gt(e) {
-  return e !== void 0 && typeof e != "function" ? Promise.reject(new B("Unsupported")) : Ae ? e === void 0 ? Promise.resolve() : Promise.reject(new B("Unsupported")) : new ft(
-    (t, r) => _e.push({ callback: e, resolve: t, reject: r })
+  return e !== void 0 && typeof e != "function" ? Promise.reject(new B("Unsupported")) : _e ? e === void 0 ? Promise.resolve() : Promise.reject(new B("Unsupported")) : new ft(
+    (t, r) => Pe.push({ callback: e, resolve: t, reject: r })
   );
 }
 const yt = 32, pt = 8192, ht = 2048;
@@ -217,7 +217,7 @@ function mt(e, t) {
   }
   return n;
 }
-function N(e, t) {
+function W(e, t) {
   if (te.length >= yt) {
     G++;
     return;
@@ -226,13 +226,13 @@ function N(e, t) {
     t.map(bt).join(" "),
     ht
   ), n = P(r);
-  if (Pe + n > pt) {
+  if (qe + n > pt) {
     G++;
     return;
   }
-  Pe += n, te.push({ level: e, text: r });
+  qe += n, te.push({ level: e, text: r });
 }
-function De(e, ...t) {
+function Ne(e, ...t) {
   (typeof e != "string" || !e.length) && i("Invalid_request");
   const r = g({ query: e, inputs: t });
   return l(
@@ -245,7 +245,7 @@ function vt(e) {
   for (const r of Object.keys(t)) r !== "text" && i("Unsupported");
   return l((r) => r.querySimple(t));
 }
-const $e = /* @__PURE__ */ new Map(), ge = /* @__PURE__ */ new Map(), de = /* @__PURE__ */ new Map();
+const Be = /* @__PURE__ */ new Map(), ge = /* @__PURE__ */ new Map(), de = /* @__PURE__ */ new Map();
 function kt(e) {
   let t = "";
   for (const r of e) t += `${r.length}:${r}`;
@@ -263,18 +263,18 @@ function It(e, t, r) {
   r.set(n, t);
   let o = ge.get(n);
   return o || (o = wt((s) => {
-    const a = $e.get(n);
+    const a = Be.get(n);
     if (a) return a(s);
   }), ge.set(n, o)), o;
 }
 function Ze(e) {
-  $e.delete(e);
+  Be.delete(e);
   const t = ge.get(e);
   return t ? (ge.delete(e), t) : null;
 }
 function Je(e) {
   e.length !== 0 && Promise.all(e).then((t) => l((r) => r.releaseCallbacks(t))).catch(
-    (t) => N("warn", [
+    (t) => W("warn", [
       "released callback slots not returned to the host",
       t instanceof Error ? t : String(t)
     ])
@@ -296,7 +296,7 @@ function _t(e, t) {
       const o = Ze(n);
       o && r.push(o);
     }
-  for (const [n, o] of t) $e.set(n, o);
+  for (const [n, o] of t) Be.set(n, o);
   t.size === 0 ? de.delete(e) : de.set(e, new Set(t.keys())), Je(r);
 }
 async function fe(e, t, r, n) {
@@ -329,18 +329,18 @@ async function fe(e, t, r, n) {
   }
   i("Invalid_request");
 }
-const Be = /* @__PURE__ */ new Map();
-let qe = !1, je = !1, Se = !1;
+const Ee = /* @__PURE__ */ new Map();
+let je = !1, Se = !1, Oe = !1;
 function Qe() {
-  if (Be.size !== 0) {
+  if (Ee.size !== 0) {
     if (!V) {
-      Se = !0;
+      Oe = !0;
       return;
     }
-    je = !0, !qe && (qe = !0, Te(Promise.resolve().then(Pt)));
+    Se = !0, !je && (je = !0, $e(Promise.resolve().then(Pt)));
   }
 }
-async function Ee(e, t) {
+async function xe(e, t) {
   const r = /* @__PURE__ */ new Map();
   try {
     const n = await fe(await t(), 0, [e], r);
@@ -350,16 +350,16 @@ async function Ee(e, t) {
   }
 }
 async function Pt() {
-  for (; je; ) {
-    je = !1;
-    for (const [e, t] of Be)
+  for (; Se; ) {
+    Se = !1;
+    for (const [e, t] of Ee)
       try {
-        await Ee(e, t);
+        await xe(e, t);
       } catch (r) {
-        N("error", [r instanceof Error ? r : String(r)]);
+        W("error", [r instanceof Error ? r : String(r)]);
       }
   }
-  qe = !1;
+  je = !1;
 }
 const re = /* @__PURE__ */ new WeakSet();
 function qt(e) {
@@ -531,7 +531,7 @@ function ce(e, t, r) {
     )
   );
 }
-function Ne(e) {
+function We(e) {
   const t = g(e);
   (!t || typeof t != "object" || Array.isArray(t)) && i("Invalid_request");
   const r = t.kind, n = Object.keys(t);
@@ -564,7 +564,7 @@ const X = {
   network: [],
   "link-hover": [],
   "macro-render": []
-}, We = {
+}, He = {
   db: !1,
   settings: !1,
   theme: !1,
@@ -575,7 +575,7 @@ const X = {
   "macro-render": !1
 };
 function z(e, t) {
-  return typeof t != "function" && i("Invalid_request"), X[e].push(t), We[e] ? Promise.resolve() : l(
+  return typeof t != "function" && i("Invalid_request"), X[e].push(t), He[e] ? Promise.resolve() : l(
     (r) => r.subscribeEvent(
       e,
       (n, o) => ie(n, async () => {
@@ -586,7 +586,7 @@ function z(e, t) {
     )
   ).then(
     () => {
-      We[e] = !0;
+      He[e] = !0;
     },
     (r) => {
       const n = X[e].indexOf(t);
@@ -601,7 +601,7 @@ const jt = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], St = /* @__PURE__ 
   "connection",
   "proxy-authorization"
 ]);
-function He(e) {
+function Me(e) {
   const t = g(e);
   (!t || typeof t != "object" || Array.isArray(t)) && i("Invalid_request");
   const r = t;
@@ -686,14 +686,14 @@ function Et(e, t) {
 async function be(e, t, r) {
   r !== void 0 && typeof r != "function" && i("Invalid_request");
   const n = Et(e, t), o = n.key;
-  await l((s) => s.registerSurface(n)), r !== void 0 && (await Ee(o, r), Be.set(o, r));
+  await l((s) => s.registerSurface(n)), r !== void 0 && (await xe(o, r), Ee.set(o, r));
 }
 function k(e, ...t) {
   const r = g([e, ...t]);
   return l((n) => n.graphSchema(r));
 }
 const le = /* @__PURE__ */ new Set();
-function Me(e) {
+function Le(e) {
   typeof e != "function" && i("Invalid_request"), (!Z?.grantedCapabilities.includes("graph_read") || !Z.grantedCapabilities.includes("db_query")) && i("Permission_denied"), X.db.length || z("db", async (r) => {
     for (const n of [...le])
       le.has(n) && await n(r);
@@ -773,13 +773,13 @@ const b = q({
       return l((a) => a.insertBatchBlock(n, o, s));
     },
     prependBlockInPage(e, t, r = {}) {
-      const n = d(e), o = R(t), s = ze(r);
+      const n = d(e), o = R(t), s = De(r);
       return l(
         (a) => a.insertPageBlock(n, o, "prepend", s)
       );
     },
     appendBlockInPage(e, t, r = {}) {
-      const n = d(e), o = R(t), s = ze(r);
+      const n = d(e), o = R(t), s = De(r);
       return l(
         (a) => a.insertPageBlock(n, o, "append", s)
       );
@@ -880,13 +880,13 @@ const b = q({
     getCurrentBlock: () => l((e) => e.getCurrentBlock()),
     getCurrentPage: () => l((e) => e.getCurrentPage()),
     getBlock(e, t) {
-      const r = Re(t), n = d(e);
+      const r = ze(t), n = d(e);
       return l(
         (o) => r ? o.getBlockTree(n) : o.getBlock(n)
       );
     },
     getPage(e, t) {
-      Re(t) && i("Unsupported");
+      ze(t) && i("Unsupported");
       const r = d(e);
       return l((n) => n.getPage(r));
     },
@@ -947,15 +947,15 @@ const b = q({
     }
   }),
   DB: q({
-    onChanged: Me,
+    onChanged: Le,
     onBlockChanged(e, t) {
-      return (typeof e != "string" || !e || typeof t != "function") && i("Invalid_request"), Me(({ blocks: r, txData: n, txMeta: o }) => {
+      return (typeof e != "string" || !e || typeof t != "function") && i("Invalid_request"), Le(({ blocks: r, txData: n, txMeta: o }) => {
         const s = r.find((a) => a.uuid === e);
         if (s) return t(s, n, o);
       });
     },
-    q: De,
-    datascriptQuery: De,
+    q: Ne,
+    datascriptQuery: Ne,
     querySimple: vt
   }),
   state: qt,
@@ -991,7 +991,7 @@ const b = q({
        current invocation and is therefore intentionally short-timeout and
        small-response; use fetchStream for LLM-length or incremental output. */
     async fetch(e) {
-      const t = He(e);
+      const t = Me(e);
       return Ot(await l((r) => r.networkFetch(t)));
     },
     /* Start a host-owned streaming request. The returned promise resolves
@@ -999,7 +999,7 @@ const b = q({
        finishes. Response/chunk/done/error notifications arrive as later
        network event invocations after the initiating invocation retires. */
     async fetchStream(e, t = {}) {
-      const r = He(e), n = Tt(t);
+      const r = Me(e), n = Tt(t);
       await Bt();
       const o = g(await l((a) => a.networkFetchStream(r)));
       (!o || typeof o != "object" || Array.isArray(o) || typeof o.streamId != "number" || !Number.isInteger(
@@ -1036,7 +1036,7 @@ const b = q({
     },
     async setTree(e, t) {
       const r = he(e);
-      await Ee(r, () => t);
+      await xe(r, () => t);
     },
     async panel(e, t) {
       return typeof t != "function" && i("Invalid_request"), be("panel", e, t);
@@ -1090,10 +1090,10 @@ const b = q({
   }),
   App: q({
     navigate(e) {
-      return l((t) => t.navigate(Ne(e)));
+      return l((t) => t.navigate(We(e)));
     },
     openInSidebar(e) {
-      return l((t) => t.openInSidebar(Ne(e)));
+      return l((t) => t.openInSidebar(We(e)));
     },
     /* Browser-style navigation history. These are the portable equivalent
        of Logseq's go/backward and go/forward command invocations. */
@@ -1177,11 +1177,11 @@ const b = q({
 Object.defineProperty(globalThis, "logseq", { value: b });
 Object.defineProperty(globalThis, "console", {
   value: q({
-    log: (...e) => N("info", e),
-    info: (...e) => N("info", e),
-    warn: (...e) => N("warn", e),
-    error: (...e) => N("error", e),
-    debug: (...e) => N("debug", e)
+    log: (...e) => W("info", e),
+    info: (...e) => W("info", e),
+    warn: (...e) => W("warn", e),
+    error: (...e) => W("error", e),
+    debug: (...e) => W("debug", e)
   })
 });
 async function Ye() {
@@ -1200,7 +1200,7 @@ async function ie(e, t) {
   V && i("Invalid_request"), V = e;
   try {
     const r = await t();
-    return Se && (Se = !1, Qe()), await Ye(), r;
+    return Oe && (Oe = !1, Qe()), await Ye(), r;
   } finally {
     try {
       for (; te.length; ) {
@@ -1215,18 +1215,18 @@ async function ie(e, t) {
       }
     } catch {
     } finally {
-      te.length = 0, Pe = 0, G = 0, V = null;
+      te.length = 0, qe = 0, G = 0, V = null;
     }
   }
 }
 async function Gt(e) {
-  if (K && i("Invalid_request"), Ae) return [];
+  if (K && i("Invalid_request"), _e) return [];
   K = !0;
   try {
     return await ie(e, async () => {
-      Z = dt(await l((r) => r.getPluginInfo())), Ae = !0;
+      Z = dt(await l((r) => r.getPluginInfo())), _e = !0;
       const t = [];
-      for (const r of _e.splice(0))
+      for (const r of Pe.splice(0))
         t.push(
           Promise.resolve().then(() => {
             const n = r.callback?.(Z);
@@ -1241,22 +1241,22 @@ async function Gt(e) {
       return await Promise.all(t), await Ye(), [];
     });
   } catch (t) {
-    for (const r of _e.splice(0))
+    for (const r of Pe.splice(0))
       r.reject(t);
     throw t;
   } finally {
     K = !1;
   }
 }
-const Ct = `[:find ?st ?su ?tt ?tu
+const xt = `[:find ?st ?su ?tt ?tu
   :where
   [?b :block/page ?sp]
   [?b :block/refs ?tp]
   [?sp :block/title ?st]
   [?sp :block/uuid ?su]
   [?tp :block/title ?tt]
-  [?tp :block/uuid ?tu]]`, me = "Agent Steward", xt = 14, L = "#e2e8f0", ue = "#94a3b8", Ut = "#0f172a", Rt = "#334155", ve = "#38bdf8", zt = "#34d399", Le = "#a78bfa", Ge = "#fbbf24";
-function Ve(e, t = 180) {
+  [?tp :block/uuid ?tu]]`, me = "Agent Steward", Ct = 14, N = "#e2e8f0", ue = "#94a3b8", Ut = "#0f172a", Rt = "#334155", ve = "#38bdf8", zt = "#34d399", Ge = "#a78bfa", Ve = "#fbbf24";
+function ke(e, t = 180) {
   const r = Array.from(e);
   return r.length > t ? `${r.slice(0, t - 1).join("")}…` : e;
 }
@@ -1288,14 +1288,14 @@ function Wt(e) {
   let t = e.toLowerCase().replace(/[^a-z0-9]+/g, "");
   return t.length > 4 && t.endsWith("s") && (t = t.slice(0, -1)), t;
 }
-function ke(e) {
+function we(e) {
   const t = `${e.title} ${e.name}`.toLowerCase();
   return /\d{1,2}(st|nd|rd|th), \d{4}/.test(t) || /(january|february|march|april|may|june|july|august|september|october|november|december)/.test(t) || /^\d{4}[-_]\d{2}[-_]\d{2}/.test(t);
 }
-function Oe(e, t = [], r = 0) {
+function Te(e, t = [], r = 0) {
   for (const n of e) {
     const o = String(n.content ?? "").trim();
-    o && t.push(`${"  ".repeat(Math.min(r, 4))}${o}`), Array.isArray(n.children) && Oe(n.children, t, r + 1);
+    o && t.push(`${"  ".repeat(Math.min(r, 4))}${o}`), Array.isArray(n.children) && Te(n.children, t, r + 1);
   }
   return t;
 }
@@ -1321,10 +1321,10 @@ function Mt(e) {
   }
   return t;
 }
-function we(e) {
+function Ie(e) {
   return e instanceof Error && e.message ? e.message : String(e ?? "unknown error");
 }
-function Ie(e, t, r) {
+function Ae(e, t, r) {
   const n = e[t];
   return typeof n == "string" && n.trim() ? n.trim() : r;
 }
@@ -1354,14 +1354,14 @@ b.ready(async () => {
     const u = ++a;
     e.value = [], s.value = "", o.value = "Agents are scanning the graph…";
     try {
-      const m = (await b.Editor.getAllPages()).filter((c) => c?.uuid && c.title && c.title !== me), H = Nt(await b.DB.q(Ct)), C = new Map(m.map((c) => [c.uuid, c])), x = /* @__PURE__ */ new Map(), O = /* @__PURE__ */ new Map(), ye = /* @__PURE__ */ new Set(), $ = [];
-      for (const c of H) {
+      const m = (await b.Editor.getAllPages()).filter((c) => c?.uuid && c.title && c.title !== me), M = Nt(await b.DB.q(xt)), x = new Map(m.map((c) => [c.uuid, c])), C = /* @__PURE__ */ new Map(), O = /* @__PURE__ */ new Map(), ye = /* @__PURE__ */ new Set(), $ = [];
+      for (const c of M) {
         const [, h, , A] = c;
-        if (!C.has(h) || !C.has(A) || h === A) continue;
-        const M = `${h}->${A}`;
-        ye.has(M) || (ye.add(M), $.push(c)), O.has(h) || O.set(h, /* @__PURE__ */ new Set()), x.has(A) || x.set(A, /* @__PURE__ */ new Set()), O.get(h).add(A), x.get(A).add(h);
+        if (!x.has(h) || !x.has(A) || h === A) continue;
+        const L = `${h}->${A}`;
+        ye.has(L) || (ye.add(L), $.push(c)), O.has(h) || O.set(h, /* @__PURE__ */ new Set()), C.has(A) || C.set(A, /* @__PURE__ */ new Set()), O.get(h).add(A), C.get(A).add(h);
       }
-      const j = (c) => (x.get(c)?.size ?? 0) + (O.get(c)?.size ?? 0), S = [], et = m.filter((c) => !ke(c) && j(c.uuid) === 0).sort((c, h) => (h.updatedAt ?? 0) - (c.updatedAt ?? 0)).slice(0, 4);
+      const j = (c) => (C.get(c)?.size ?? 0) + (O.get(c)?.size ?? 0), S = [], et = m.filter((c) => !we(c) && j(c.uuid) === 0).sort((c, h) => (h.updatedAt ?? 0) - (c.updatedAt ?? 0)).slice(0, 4);
       for (const c of et)
         S.push({
           id: `orphan:${c.uuid}`,
@@ -1388,7 +1388,7 @@ b.ready(async () => {
         });
       const oe = /* @__PURE__ */ new Map();
       for (const c of m) {
-        if (ke(c)) continue;
+        if (we(c)) continue;
         const h = Wt(c.title);
         h && (oe.has(h) || oe.set(h, []), oe.get(h).push(c));
       }
@@ -1406,13 +1406,13 @@ b.ready(async () => {
           report: `Merge review: ${h.map((A) => `[[${A}]]`).join(" / ")} — compare scope, choose a canonical page, then manually move or rewrite references.`
         });
       }
-      const it = m.filter((c) => !ke(c) && j(c.uuid) >= 2).sort((c, h) => j(h.uuid) - j(c.uuid)).slice(0, 8);
+      const it = m.filter((c) => !we(c) && j(c.uuid) >= 2).sort((c, h) => j(h.uuid) - j(c.uuid)).slice(0, 8);
       let Ce = 0;
       for (const c of it) {
         if (Ce >= 3) break;
         try {
           const h = await b.Editor.getPageBlocksTree(c.uuid);
-          if (Oe(h).slice(0, 12).some((J) => /(^|\s)(type|tags)::/i.test(J) || /#(?:\w|-)+/.test(J))) continue;
+          if (Te(h).slice(0, 12).some((J) => /(^|\s)(type|tags)::/i.test(J) || /#(?:\w|-)+/.test(J))) continue;
           const ae = /(^|\/)projects?(\/|$)/i.test(c.name) || /project/i.test(c.title) ? "project" : /(^|\/)people(\/|$)|(^|\/)persons?(\/|$)/i.test(c.name) ? "person" : "concept";
           S.push({
             id: `entity:${c.uuid}`,
@@ -1430,7 +1430,7 @@ b.ready(async () => {
       }
       const se = await w();
       if (se?.uuid) {
-        const c = await b.Editor.getPageBlocksTree(se.uuid), h = Oe(c), A = Xe(c).map(Ht), M = A.filter((U) => ["TODO", "DOING", "NOW", "LATER"].includes(U)).length, ae = A.filter((U) => U === "DONE").length, J = [...Mt(h).entries()].sort((U, xe) => xe[1] - U[1] || U[0].localeCompare(xe[0])).slice(0, 3).map(([U]) => `[[${U}]]`), ot = `Agent Steward insight: ${M} open task${M === 1 ? "" : "s"}, ${ae} completed${J.length ? `; active topics ${J.join(", ")}` : "; no strong recurring page topics yet"}.`;
+        const c = await b.Editor.getPageBlocksTree(se.uuid), h = Te(c), A = Xe(c).map(Ht), L = A.filter((U) => ["TODO", "DOING", "NOW", "LATER"].includes(U)).length, ae = A.filter((U) => U === "DONE").length, J = [...Mt(h).entries()].sort((U, Ue) => Ue[1] - U[1] || U[0].localeCompare(Ue[0])).slice(0, 3).map(([U]) => `[[${U}]]`), ot = `Agent Steward insight: ${L} open task${L === 1 ? "" : "s"}, ${ae} completed${J.length ? `; active topics ${J.join(", ")}` : "; no strong recurring page topics yet"}.`;
         S.unshift({
           id: `journal:${se.uuid}`,
           agent: "Journal Analyst",
@@ -1443,9 +1443,9 @@ b.ready(async () => {
         });
       }
       if (u !== a) return;
-      e.value = S.slice(0, xt), o.value = S.length ? `${S.length} evidence-backed suggestion${S.length === 1 ? "" : "s"} across ${m.length} pages and ${$.length} unique page links.` : `No stewardship suggestions found across ${m.length} pages and ${$.length} unique page links.`;
+      e.value = S.slice(0, Ct), o.value = S.length ? `${S.length} evidence-backed suggestion${S.length === 1 ? "" : "s"} across ${m.length} pages and ${$.length} unique page links.` : `No stewardship suggestions found across ${m.length} pages and ${$.length} unique page links.`;
     } catch (m) {
-      o.value = `Scan failed: ${we(m)}`;
+      o.value = `Scan failed: ${Ie(m)}`;
     } finally {
       u === a && (r.value = !1);
     }
@@ -1479,7 +1479,7 @@ b.ready(async () => {
         }
         t.value = [...t.value, u.id], o.value = `Applied: ${u.title}`;
       } catch (m) {
-        o.value = `Apply failed: ${we(m)}`;
+        o.value = `Apply failed: ${Ie(m)}`;
       }
     }
   }
@@ -1491,10 +1491,10 @@ b.ready(async () => {
       }
       n.value = !0, s.value = "", o.value = "AI agent is refining the evidence brief…";
       try {
-        const u = await b.Settings.all(), m = Ie(u, "baseUrl", "http://127.0.0.1:11434/v1").replace(/\/+$/, ""), H = Ie(u, "model", "llama3.1"), C = Ie(u, "apiKey", "");
+        const u = await b.Settings.all(), m = Ae(u, "baseUrl", "http://127.0.0.1:11434/v1").replace(/\/+$/, ""), M = Ae(u, "model", "llama3.1"), x = Ae(u, "apiKey", "");
         if (Lt(m))
           throw new Error("cleartext HTTP is only allowed for loopback providers; use HTTPS or a local Ollama endpoint");
-        const x = e.value.slice(0, 10).map(
+        const C = e.value.slice(0, 10).map(
           (j, S) => `${S + 1}. [${j.agent}] ${j.title}
 Evidence: ${j.evidence}`
         ).join(`
@@ -1503,10 +1503,10 @@ Evidence: ${j.evidence}`
           method: "POST",
           headers: {
             "content-type": "application/json",
-            ...C ? { authorization: `Bearer ${C}` } : {}
+            ...x ? { authorization: `Bearer ${x}` } : {}
           },
           body: JSON.stringify({
-            model: H,
+            model: M,
             stream: !1,
             messages: [
               {
@@ -1517,29 +1517,29 @@ Evidence: ${j.evidence}`
                 role: "user",
                 content: `Write a short operations brief with the three highest-value next actions.
 
-${Ke(x, 6e3)}`
+${Ke(C, 6e3)}`
               }
             ]
           })
         });
         if (O.status < 200 || O.status >= 300)
-          throw new Error(`provider returned HTTP ${O.status}: ${Ve(O.body ?? "", 160)}`);
+          throw new Error(`provider returned HTTP ${O.status}: ${ke(O.body ?? "", 160)}`);
         const $ = JSON.parse(O.body).choices?.[0]?.message?.content;
         if (typeof $ != "string" || !$.trim()) throw new Error("provider returned an empty brief");
         s.value = Ke($.trim(), 5e3), o.value = "AI brief ready. Deterministic scan results remain the source of truth.";
       } catch (u) {
-        o.value = `AI brief unavailable: ${we(u)}`;
+        o.value = `AI brief unavailable: ${Ie(u)}`;
       } finally {
         n.value = !1;
       }
     }
   }
-  function T(u, m, H) {
-    const C = e.value.filter((x) => x.agent === u).length;
-    return p.column({ gap: 4, padding: 10, widthViewport: 0.22, background: "#111827", borderColor: H, borderWidth: 1, cornerRadius: 10 }, [
-      p.text({ content: u, size: 13, weight: 750, color: H }),
+  function T(u, m, M) {
+    const x = e.value.filter((C) => C.agent === u).length;
+    return p.column({ gap: 4, padding: 10, widthViewport: 0.22, background: "#111827", borderColor: M, borderWidth: 1, cornerRadius: 10 }, [
+      p.text({ content: u, size: 13, weight: 750, color: M }),
       p.text({ content: m, size: 11, color: ue, lineHeight: 15 }),
-      p.text({ content: `${C} suggestion${C === 1 ? "" : "s"}`, size: 11, weight: 700, color: L })
+      p.text({ content: `${x} suggestion${x === 1 ? "" : "s"}`, size: 11, weight: 700, color: N })
     ]);
   }
   function D(u) {
@@ -1547,8 +1547,8 @@ ${Ke(x, 6e3)}`
     return p.column({ gap: 6, padding: 10, background: "#111827", borderColor: m ? zt : Rt, borderWidth: 1, cornerRadius: 10 }, [
       p.row({ main: "space-between", cross: "center", gap: 8 }, [
         p.column({ gap: 2, widthViewport: 0.52 }, [
-          p.text({ content: u.title, size: 14, weight: 700, color: L, lineHeight: 19 }),
-          p.text({ content: u.agent, size: 11, weight: 700, color: u.agent === "Graph Gardener" ? ve : u.agent === "Journal Analyst" ? Ge : Le })
+          p.text({ content: u.title, size: 14, weight: 700, color: N, lineHeight: 19 }),
+          p.text({ content: u.agent, size: 11, weight: 700, color: u.agent === "Graph Gardener" ? ve : u.agent === "Journal Analyst" ? Ve : Ge })
         ]),
         p.button({
           label: m ? "Applied" : u.actionLabel,
@@ -1558,7 +1558,8 @@ ${Ke(x, 6e3)}`
           }
         })
       ]),
-      p.text({ content: Ve(u.evidence, 260), size: 12, color: ue, lineHeight: 17 })
+      p.text({ content: ke(u.evidence, 260), size: 12, color: ue, lineHeight: 17 }),
+      ...u.report ? [p.text({ content: ke(u.report, 340), size: 12, color: N, lineHeight: 17 })] : []
     ]);
   }
   await b.UI.popup(
@@ -1568,7 +1569,7 @@ ${Ke(x, 6e3)}`
       return p.column({ gap: 10, padding: 14, background: Ut }, [
         p.row({ main: "space-between", cross: "center" }, [
           p.column({ gap: 3 }, [
-            p.text({ content: "Agent Steward", size: 22, weight: 800, color: L }),
+            p.text({ content: "Agent Steward", size: 22, weight: 800, color: N }),
             p.text({ content: "Review-first multi-agent graph maintenance", size: 12, color: ue })
           ]),
           p.row({ gap: 8 }, [
@@ -1579,30 +1580,30 @@ ${Ke(x, 6e3)}`
         ]),
         p.row({ gap: 8, flexWrap: !0 }, [
           T("Graph Gardener", "Orphans, duplicate concepts, and missing backlinks", ve),
-          T("Journal Analyst", "Daily insight and knowledge-gap signals", Ge),
-          T("Entity Curator", "Entity classification and maintenance suggestions", Le)
+          T("Journal Analyst", "Daily insight and knowledge-gap signals", Ve),
+          T("Entity Curator", "Entity classification and maintenance suggestions", Ge)
         ]),
-        p.text({ content: o.value, size: 12, color: L, lineHeight: 17 }),
+        p.text({ content: o.value, size: 12, color: N, lineHeight: 17 }),
         ...s.value ? [p.column({ gap: 5, padding: 10, background: "#172033", borderColor: "#4263eb", borderWidth: 1, cornerRadius: 10 }, [
           p.text({ content: "Coordinating agent brief", size: 12, weight: 800, color: ve }),
-          p.text({ content: s.value, size: 12, color: L, lineHeight: 17 })
+          p.text({ content: s.value, size: 12, color: N, lineHeight: 17 })
         ])] : [],
         ...u.length ? [p.scroll(p.column({ gap: 8, padding: 2 }, u))] : [p.column({ main: "center", cross: "center", gap: 8, padding: 30 }, [
-          p.text({ content: "No queue yet", size: 16, weight: 750, color: L }),
+          p.text({ content: "No queue yet", size: 16, weight: 750, color: N }),
           p.text({ content: "Run a scan to inspect the real graph. Structural analysis works locally; AI enrichment is optional.", size: 12, color: ue })
         ])]
       ]);
     }
   );
-  const W = () => {
+  const H = () => {
     b.UI.setPopupVisible("main", !0), !e.value.length && !r.value && I();
   };
   await b.App.registerToolbarItem(
     { key: "agent-steward", label: "Open Agent Steward", icon: "hierarchy" },
-    W
+    H
   ), await b.App.registerCommandPalette(
     { key: "agent-steward-open", label: "Agent Steward: open console" },
-    W
+    H
   );
 });
 export {

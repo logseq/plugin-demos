@@ -457,6 +457,7 @@ void logseq.ready(async () => {
         }),
       ]),
       ui.text({ content: clip(finding.evidence, 260), size: 12, color: MUTED, lineHeight: 17 }),
+      ...(finding.report ? [ui.text({ content: clip(finding.report, 340), size: 12, color: INK, lineHeight: 17 })] : []),
     ])
   }
 
