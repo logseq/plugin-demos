@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+import json
+import subprocess
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlparse
+
+MAX_CODE_BYTES = 24 * 1024
+TIMEOUT_SECONDS = 5
+
+
+def completed(language, started, process, stdout=None, stderr=None):
+    out = process.stdout if stdout is None else stdout
+    err = process.stderr if stderr is None else stderr
+    if language == 'ocaml':
+        lines = []
+        skipped_banner = False
+        for line in out.splitlines():
+            if line.startswith('OCaml version') or line.startswith('Enter #help'):
+                skipped_banner = True
+                continue
+            lines.append(line)
+        out = '\n'.join(lines).strip('\n')
+        if skipped_banner and out.startswith('\n'):
+            out = out[1:]
+    failed = process.returncode != 0 or 'Error:' in out or 'Error:' in err
+    return {
+        'ok': not failed,
+        'language': language,
+        'stdout': out,
+        'stderr': err,
+        'exitCode': process.returncode,
+        'durationMs': round((time.monotonic() - started) * 1000),
+    }
+
+
+def execute(language, code):
+    started = time.monotonic()
+    try:
+        if language == 'python':
+            command = [sys.executable, '-I', '-c', code]
+            process = subprocess.run(command, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        elif language == 'clojure':
+            command = ['bb', '-e', code]
+            process = subprocess.run(command, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        elif language == 'ocaml':
+            command = ['ocaml', '-noinit', '-noprompt']
+            process = subprocess.run(command, input=code + '\n', capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+        else:
+            return {'ok': False, 'error': 'Unsupported language.'}
+        return completed(language, started, process)
+    except FileNotFoundError as error:
+        missing = 'bb' if language == 'clojure' else 'ocaml' if language == 'ocaml' else sys.executable
+        return {'ok': False, 'error': f'Executor runtime not found: {missing}', 'durationMs': round((time.monotonic() - started) * 1000)}
+    except subprocess.TimeoutExpired as error:
+        return {
+            'ok': False,
+            'error': f'Execution timed out after {TIMEOUT_SECONDS} seconds.',
+            'stdout': error.stdout or '',
+            'stderr': error.stderr or '',
+            'durationMs': round((time.monotonic() - started) * 1000),
+        }
+    except Exception as error:
+        return {'ok': False, 'error': str(error), 'durationMs': round((time.monotonic() - started) * 1000)}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send_json(self, payload, status=200):
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header('content-type', 'application/json')
+        self.send_header('content-length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if urlparse(self.path).path == '/health':
+            self.send_json({'ok': True, 'languages': ['python', 'clojure', 'ocaml']})
+        else:
+            self.send_json({'ok': False, 'error': 'not found'}, 404)
+
+    def do_POST(self):
+        if urlparse(self.path).path != '/execute':
+            self.send_json({'ok': False, 'error': 'not found'}, 404)
+            return
+        try:
+            length = int(self.headers.get('content-length') or 0)
+        except ValueError:
+            length = 0
+        if length <= 0 or length > MAX_CODE_BYTES + 4096:
+            self.send_json({'ok': False, 'error': 'invalid request size'}, 413)
+            return
+        try:
+            payload = json.loads(self.rfile.read(length))
+        except Exception:
+            self.send_json({'ok': False, 'error': 'invalid JSON'}, 400)
+            return
+        language = payload.get('language')
+        code = payload.get('code')
+        if not isinstance(code, str) or len(code.encode()) > MAX_CODE_BYTES:
+            self.send_json({'ok': False, 'error': 'missing or oversized code'}, 400)
+            return
+        self.send_json(execute(language, code))
+
+
+if __name__ == '__main__':
+    print('language-repl executor listening on http://127.0.0.1:8789', flush=True)
+    HTTPServer(('127.0.0.1', 8789), Handler).serve_forever()

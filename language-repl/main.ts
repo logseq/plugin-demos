@@ -1,0 +1,319 @@
+import { logseq, ui } from '@logseq/libs'
+
+/* A block-oriented notebook bridge. The portable runtime deliberately has no
+   subprocess or WebAssembly API, so execution is delegated to an explicit
+   loopback service instead of pretending that partial in-plugin interpreters
+   are full Python/Clojure/OCaml runtimes. */
+
+type Language = 'python' | 'clojure' | 'ocaml'
+
+type Execution = {
+  ok?: boolean
+  error?: string
+  stdout?: string
+  stderr?: string
+  exitCode?: number
+  durationMs?: number
+}
+
+const TEXT = '#e2e8f0'
+const MUTED = '#94a3b8'
+const SURFACE = '#0f172a'
+const BORDER = '#334155'
+const ACCENT = '#2563eb'
+
+const examples: Record<Language, string> = {
+  python: 'total = sum(range(1, 11))\nprint(f"sum 1..10 = {total}")\nprint({"language": "python", "rows": 3})',
+  clojure: '(println "Hello from Clojure")\n(reduce + (range 1 11))',
+  ocaml: 'print_endline "Hello from OCaml";;\nList.fold_left (+) 0 [1; 2; 3; 4];;',
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function clip(value: string, length: number): string {
+  const chars = Array.from(value)
+  return chars.length > length ? `${chars.slice(0, length - 1).join('')}…` : value
+}
+
+function preferenceTheme(payload: Record<string, unknown>): 'light' | 'dark' | null {
+  const preferences = payload?.preferences as Record<string, unknown> | undefined
+  const mode = preferences?.themeMode ?? payload?.themeMode ?? payload?.mode
+  return mode === 'dark' || mode === 'light' ? mode : null
+}
+
+function extraction(content: string): { code: string; language: Language | null } {
+  const fenced = content.match(/```([A-Za-z0-9_-]+)?\s*\n([\s\S]*?)```/)
+  if (!fenced) return { code: content.trim(), language: null }
+  const label = (fenced[1] || '').toLowerCase()
+  const language = label === 'python' || label === 'py'
+    ? 'python'
+    : label === 'clojure' || label === 'clj' || label === 'cljs'
+      ? 'clojure'
+      : label === 'ocaml' || label === 'ml'
+        ? 'ocaml'
+        : null
+  return { code: (fenced[2] || '').trim(), language }
+}
+
+function formatExecution(result: Execution): string {
+  const parts: string[] = []
+  if (text(result.error)) parts.push(`error\n${text(result.error)}`)
+  if (text(result.stdout)) parts.push(`stdout\n${text(result.stdout)}`)
+  if (text(result.stderr)) parts.push(`stderr\n${text(result.stderr)}`)
+  if (!parts.length) parts.push('(no output)')
+  if (typeof result.exitCode === 'number') parts.push(`exit code ${result.exitCode}`)
+  return clip(parts.join('\n\n'), 1800)
+}
+
+void logseq.ready(async () => {
+  await logseq.useSettingsSchema([
+    {
+      key: 'executorUrl',
+      type: 'string',
+      title: 'Local executor URL',
+      default: 'http://127.0.0.1:8789',
+      description: 'Loopback executor service URL. Start executor_server.py before running code.',
+    },
+  ])
+
+  const source = logseq.state('')
+  const sourceLabel = logseq.state('No source loaded')
+  const sourceUuid = logseq.state('')
+  const language = logseq.state<Language>('python')
+  const output = logseq.state('')
+  const outputOk = logseq.state(false)
+  const hasOutput = logseq.state(false)
+  const running = logseq.state(false)
+  const status = logseq.state('Load the current block or insert an example, then run it.')
+  const themeMode = logseq.state<'light' | 'dark'>('light')
+
+  function ink(): string {
+    return themeMode.value === 'dark' ? TEXT : '#0f172a'
+  }
+
+  function soft(): string {
+    return themeMode.value === 'dark' ? MUTED : '#475569'
+  }
+
+  function line(): string {
+    return themeMode.value === 'dark' ? BORDER : '#cbd5e1'
+  }
+
+  function danger(): string {
+    return themeMode.value === 'dark' ? '#fca5a5' : '#dc2626'
+  }
+
+  function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline', accessibilityLabel = label): unknown {
+    return ui.button({
+      label: accessibilityLabel,
+      variant,
+      onPress,
+      children: [
+        ui.row({ paddingHorizontal: 12, paddingVertical: 8, main: 'center', cross: 'center' }, [
+          ui.text({ content: label, size: 13, weight: variant === 'primary' ? 650 : 550 }),
+        ]),
+      ],
+    })
+  }
+
+  async function executorUrl(): Promise<string> {
+    const settings = await logseq.Settings.all()
+    return (text(settings.executorUrl).trim() || 'http://127.0.0.1:8789').replace(/\/+$/, '')
+  }
+
+  function findCodeBlock(blocks: any[]): any | null {
+    for (const block of blocks ?? []) {
+      const parsed = extraction(text(block?.content))
+      if (parsed.language) return block
+      const child = findCodeBlock(block?.children ?? [])
+      if (child) return child
+    }
+    return null
+  }
+
+  async function loadCurrentBlock(): Promise<void> {
+    try {
+      let block = await logseq.Editor.getCurrentBlock() as any
+      let fallbackUsed = false
+      if (!text(block?.content).trim()) {
+        const tree = await logseq.Editor.getCurrentPageBlocksTree() as any[]
+        block = findCodeBlock(tree)
+        fallbackUsed = true
+      }
+      const content = text(block?.content).trim()
+      if (!content) {
+        status.value = 'No focused or page code block was found. Add a fenced code block to the page, then reload.'
+        return
+      }
+      const parsed = extraction(content)
+      if (!parsed.code) {
+        status.value = 'The selected block does not contain runnable code.'
+        return
+      }
+      source.value = parsed.code
+      sourceUuid.value = text(block?.uuid)
+      if (parsed.language) language.value = parsed.language
+      sourceLabel.value = `${fallbackUsed ? 'Page code block' : 'Current block'}${parsed.language ? ` · detected ${parsed.language}` : ' · plain text'}`
+      status.value = 'Source loaded. Choose a language and run it.'
+    } catch (error) {
+      status.value = error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  function loadExample(): void {
+    source.value = examples[language.value]
+    sourceUuid.value = ''
+    sourceLabel.value = `${language.value[0].toUpperCase()}${language.value.slice(1)} example`
+    output.value = ''
+    hasOutput.value = false
+    status.value = 'Example loaded. Run it or choose another language.'
+  }
+
+  async function run(): Promise<void> {
+    if (running.value) return
+    if (!source.value.trim()) {
+      status.value = 'There is no source to run.'
+      return
+    }
+    running.value = true
+    output.value = ''
+    hasOutput.value = false
+    status.value = `Running ${language.value}…`
+    try {
+      const base = await executorUrl()
+      const response = await logseq.Network.fetch({
+        url: `${base}/execute`,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ language: language.value, code: source.value }),
+      })
+      let payload: Execution = {}
+      try {
+        payload = response.body ? JSON.parse(response.body) : {}
+      } catch {
+        payload = { ok: false, error: 'The executor returned invalid JSON.' }
+      }
+      if (response.status < 200 || response.status >= 300) {
+        payload = { ok: false, error: text(payload.error) || `Executor request failed with status ${response.status}.` }
+      }
+      output.value = formatExecution(payload)
+      outputOk.value = payload.ok === true
+      hasOutput.value = true
+      status.value = payload.ok
+        ? `${language.value} finished in ${payload.durationMs ?? 0} ms.`
+        : text(payload.error) || `${language.value} execution failed.`
+    } catch (error) {
+      output.value = ''
+      hasOutput.value = false
+      outputOk.value = false
+      status.value = `Executor unavailable. Start executor_server.py on the configured loopback endpoint. ${error instanceof Error ? error.message : String(error)}`
+    } finally {
+      running.value = false
+    }
+  }
+
+  async function appendOutput(): Promise<void> {
+    if (!hasOutput.value || !outputOk.value || !sourceUuid.value) {
+      status.value = 'Only a successful result loaded from a graph block can be appended.'
+      return
+    }
+    try {
+      const content = `REPL ${language.value} result\n\`\`\`text\n${output.value}\n\`\`\``
+      await logseq.Editor.insertBlock(sourceUuid.value, content, { sibling: true })
+      status.value = 'Result appended below the source block.'
+    } catch (error) {
+      status.value = error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  function languageButton(kind: Language, label: string): unknown {
+    return labeledButton(label, () => {
+      language.value = kind
+      status.value = `${label} selected.`
+    }, language.value === kind ? 'primary' : 'outline', `Use ${label}`)
+  }
+
+  function sourceCard(): unknown {
+    return ui.column({ gap: 8, padding: 12, background: SURFACE, borderColor: BORDER, borderWidth: 1, cornerRadius: 14 }, [
+      ui.row({ main: 'space-between', cross: 'center' }, [
+        ui.text({ content: 'Source', size: 13, weight: 700, color: TEXT }),
+        ui.text({ content: sourceLabel.value, size: 11, color: MUTED }),
+      ]),
+      ui.column({ height: 112, padding: 10, background: '#020617', borderColor: BORDER, borderWidth: 1, cornerRadius: 10 }, [
+        ui.text({ content: source.value ? clip(source.value, 700) : 'No code loaded.', size: 12, color: source.value ? TEXT : MUTED, mono: true, lineHeight: 17 }),
+      ]),
+      ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+        labeledButton('Load block', () => void loadCurrentBlock(), 'outline', 'Load current block'),
+        labeledButton('Example', loadExample, 'outline', 'Insert example'),
+        labeledButton('Clear output', () => {
+          output.value = ''
+          hasOutput.value = false
+          status.value = 'Output cleared.'
+        }, 'outline', 'Clear output'),
+      ]),
+    ])
+  }
+
+  function outputCard(): unknown {
+    return ui.column({ gap: 8, padding: 12, background: SURFACE, borderColor: BORDER, borderWidth: 1, cornerRadius: 14 }, [
+      ui.row({ main: 'space-between', cross: 'center' }, [
+        ui.text({ content: 'Output', size: 13, weight: 700, color: TEXT }),
+        ui.text({ content: running.value ? 'running' : hasOutput.value ? outputOk.value ? 'success' : 'error' : 'idle', size: 11, color: running.value ? '#93c5fd' : outputOk.value ? '#86efac' : hasOutput.value ? '#fca5a5' : MUTED }),
+      ]),
+      ui.column({ height: 158, padding: 10, background: '#020617', borderColor: BORDER, borderWidth: 1, cornerRadius: 10 }, [
+        ui.text({ content: output.value || 'Run a snippet to see stdout, errors, exit status, and elapsed time here.', size: 12, color: output.value ? TEXT : MUTED, mono: true, lineHeight: 17 }),
+      ]),
+      ui.row({ gap: 8, cross: 'center' }, [
+        labeledButton('Append result block', () => void appendOutput(), 'outline', 'Append result block'),
+      ]),
+    ])
+  }
+
+  try {
+    const info = await logseq.App.getHostInfo()
+    const mode = preferenceTheme(info)
+    if (mode) themeMode.value = mode
+  } catch {
+    /* Hosts without theme projection keep the light defaults. */
+  }
+  void logseq.App.onThemeModeChanged((payload: Record<string, unknown>) => {
+    const mode = preferenceTheme(payload)
+    if (mode) themeMode.value = mode
+  })
+
+  await logseq.UI.popup({ key: 'main', title: 'Language REPL', width: 0.5, height: 0.82, chrome: 'framed' }, () => {
+    return ui.column({ gap: 10, padding: 2 }, [
+      ui.text({ content: status.value, size: 12, color: status.value.includes('unavailable') || status.value.includes('failed') ? danger() : soft(), lineHeight: 17 }),
+      sourceCard(),
+      ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+        languageButton('python', 'Python'),
+        languageButton('clojure', 'Clojure'),
+        languageButton('ocaml', 'OCaml'),
+        labeledButton(running.value ? 'Running…' : 'Run', () => void run(), 'primary', 'Run source'),
+      ]),
+      outputCard(),
+      ui.text({
+        content: 'Execution uses the configured local service and can run arbitrary code. Start only an executor you trust; the portable plugin itself never spawns processes.',
+        size: 11,
+        color: soft(),
+        lineHeight: 16,
+      }),
+    ])
+  })
+
+  async function open(): Promise<void> {
+    await logseq.UI.setPopupVisible('main', true)
+    if (!source.value) void loadCurrentBlock()
+  }
+
+  await logseq.App.registerToolbarItem(
+    { key: 'language-repl', label: 'Open language REPL', icon: 'terminal' },
+    open
+  )
+  await logseq.App.registerCommandPalette(
+    { key: 'language-repl-open', label: 'Language REPL: open runner' },
+    open
+  )
+})
