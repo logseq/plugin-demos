@@ -226,11 +226,12 @@ async function syncViewport(): Promise<void> {
     const host = (info as any)?.viewport
     const width = typeof host?.width === 'number' && host.width > 0 ? host.width : 1150
     const height = typeof host?.height === 'number' && host.height > 0 ? host.height : 760
-    const panelWidth = width < 560 ? 150 : width < 760 ? 200 : 292
+    const compact = width < 560 || height < 560
+    const panelWidth = compact ? 150 : width < 760 ? 200 : 292
     canvasView.panelWidth = panelWidth
-    canvasView.compact = height < 560
-    const availableWidth = Math.max(80, width - panelWidth - 54)
-    const availableHeight = Math.max(180, height - 16)
+    canvasView.compact = compact
+    const availableWidth = Math.max(80, compact ? width - 24 : width - panelWidth - 54)
+    const availableHeight = Math.max(140, compact ? height - 186 : height - 16)
     const scale = Math.max(0.18, Math.min(1.08, Math.min(availableWidth / NET_WIDTH, availableHeight / NET_HEIGHT)))
     canvasView.scale = scale
     canvasView.offsetX = 12 + Math.max(0, (availableWidth - NET_WIDTH * scale) / 2)
@@ -351,6 +352,36 @@ void logseq.ready(async () => {
       ]),
     ]
 
+    const closeButton = labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'outline')
+    const compactPanel = ui.column({ gap: 8, padding: 10, widthViewport: 1, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1 }, [
+      ui.row({ main: 'space-between', cross: 'center' }, [
+        ui.text({ content: "Rubik's Cube", size: 16, weight: 750, color: INK }),
+        ui.text({ content: cubeIsSolved() ? 'solved' : 'mixed', size: 11, weight: 700, color: cubeIsSolved() ? '#34d399' : ACCENT }),
+        closeButton,
+      ]),
+      ui.text({ content: status.value, size: 12, color: INK, lineHeight: 17 }),
+      ui.row({ gap: 6, flexWrap: true }, [
+        labeledButton('Scramble', scramble, 'primary'),
+        labeledButton('Undo', undo, 'outline'),
+        labeledButton('Reset', resetSolved, 'outline'),
+      ]),
+      ui.row({ gap: 6, flexWrap: true, cross: 'center' }, [
+        ui.text({ content: `Face: ${selectedTurnFace.value}`, size: 12, weight: 800, color: faceColors[selectedTurnFace.value] }),
+        labeledButton('Change', () => {
+          const index = FACES.indexOf(selectedTurnFace.value)
+          selectedTurnFace.value = FACES[(index + 1) % FACES.length]
+          positionVersion.value += 1
+        }, 'outline'),
+        labeledButton('Clockwise', () => applyMove(moveToken(selectedTurnFace.value, '')), 'primary'),
+        labeledButton('Inverse', () => applyMove(moveToken(selectedTurnFace.value, "'")), 'outline'),
+        labeledButton('Half', () => applyMove(moveToken(selectedTurnFace.value, '2')), 'outline'),
+      ]),
+      ui.row({ gap: 10, flexWrap: true }, [
+        ui.text({ content: `Turns ${history.length}`, size: 11, color: MUTED }),
+        ui.text({ content: `Last ${lastMove ?? '—'}`, size: 11, color: MUTED }),
+      ]),
+    ])
+
     const panel = ui.column({ gap: 11, padding: 16, width: canvasView.panelWidth, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 16 }, [
       ui.row({ main: 'space-between', cross: 'center' }, [
         ui.text({ content: "Rubik's Cube", size: 20, weight: 750, color: INK }),
@@ -382,8 +413,10 @@ void logseq.ready(async () => {
         ]),
         ui.text({ content: 'Click any sticker to turn that face clockwise, or select a face and apply clockwise, inverse, or half turns in standard notation.', size: 11, color: MUTED, lineHeight: 16 }),
       ]),
-      labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'outline', "Close Rubik's Cube"),
+      closeButton,
     ])
+
+    const activePanel = canvasView.compact ? compactPanel : panel
 
     return ui.overlay([
       ui.canvas({
@@ -420,7 +453,7 @@ void logseq.ready(async () => {
           if (distance <= 8) applyMove(moveToken(start.face, ''))
         },
       }),
-      ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 18 }, [ui.scroll(panel)]) }),
+      ui.align({ alignment: canvasView.compact ? 'bottom' : 'top-trailing', child: ui.column({ padding: canvasView.compact ? 6 : 18 }, [ui.scroll(activePanel)]) }),
     ])
   })
 })
