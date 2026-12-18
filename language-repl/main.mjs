@@ -1355,7 +1355,6 @@ p.ready(async () => {
     return null;
   }
   async function ke() {
-    H();
     try {
       let d = await p.Editor.getCurrentBlock(), v = !1;
       if (!_(d?.content).trim()) {
@@ -1372,7 +1371,7 @@ p.ready(async () => {
         y.value = "The selected block does not contain runnable code.";
         return;
       }
-      e.value = q.code, r.value = _(d?.uuid), q.language && (n.value = q.language), t.value = `${v ? "Page code block" : "Current block"}${q.language ? ` · detected ${q.language}` : " · plain text"}`, y.value = "Source loaded. Choose a language and run it.";
+      H(), e.value = q.code, r.value = _(d?.uuid), q.language && (n.value = q.language), t.value = `${v ? "Page code block" : "Current block"}${q.language ? ` · detected ${q.language}` : " · plain text"}`, y.value = "Source loaded. Choose a language and run it.";
     } catch (d) {
       y.value = d instanceof Error ? d.message : String(d);
     }

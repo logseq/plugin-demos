@@ -172,7 +172,6 @@ void logseq.ready(async () => {
   }
 
   async function loadCurrentBlock(): Promise<void> {
-    clearResultState()
     try {
       let block = await logseq.Editor.getCurrentBlock() as any
       let fallbackUsed = false
@@ -191,6 +190,7 @@ void logseq.ready(async () => {
         status.value = 'The selected block does not contain runnable code.'
         return
       }
+      clearResultState()
       source.value = parsed.code
       sourceUuid.value = text(block?.uuid)
       if (parsed.language) language.value = parsed.language
