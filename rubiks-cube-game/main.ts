@@ -388,6 +388,13 @@ void logseq.ready(async () => {
         offsetX: canvasView.offsetX,
         offsetY: canvasView.offsetY,
         scale: 1,
+        panEnabled: true,
+        onViewport: (args: unknown) => {
+          const viewport = args as { offsetX?: number; offsetY?: number } | null
+          if (!viewport || typeof viewport.offsetX !== 'number') return
+          canvasView.offsetX = viewport.offsetX
+          canvasView.offsetY = viewport.offsetY ?? canvasView.offsetY
+        },
         onPointer: (args: unknown) => {
           const event = args as { type?: string } | null
           const face = pointerFace(args)
