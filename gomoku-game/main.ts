@@ -273,6 +273,7 @@ void logseq.ready(async () => {
     void layoutVersion.value
     const zoom = canvasView.scale
     const scaled = (value: number) => value * zoom
+    const scaledPx = (value: number) => Math.max(1, Math.round(scaled(value)))
     const scaledPoint = (index: number) => {
       const point = boardPoint(index)
       return { x: scaled(point.x), y: scaled(point.y) }
@@ -282,7 +283,7 @@ void logseq.ready(async () => {
         key: 'board-surface',
         x: 0,
         y: 0,
-        child: ui.column({ width: scaled(BOARD_SIZE), height: scaled(BOARD_SIZE), background: BOARD, borderColor: BOARD_EDGE, borderWidth: Math.max(1, scaled(2)), cornerRadius: scaled(12) }, []),
+        child: ui.column({ width: scaledPx(BOARD_SIZE), height: scaledPx(BOARD_SIZE), background: BOARD, borderColor: BOARD_EDGE, borderWidth: scaledPx(2), cornerRadius: scaledPx(12) }, []),
       }),
     ]
 
@@ -302,7 +303,7 @@ void logseq.ready(async () => {
           key: `hoshi-${row}-${column}`,
           x: x - scaled(3),
           y: y - scaled(3),
-          child: ui.circle({ diameter: scaled(6), fill: GRID }),
+          child: ui.circle({ diameter: scaledPx(6), fill: GRID }),
         }))
       }
     }
@@ -319,7 +320,7 @@ void logseq.ready(async () => {
         x: point.x - scaled(14),
         y: point.y - scaled(14),
         child: ui.circle({
-          diameter: scaled(28),
+          diameter: scaledPx(28),
           fill: stone === BLACK ? '#111827' : '#f8fafc',
           stroke: isWinning ? WIN : isLast ? ACCENT : stone === BLACK ? '#020617' : '#64748b',
           strokeWidth: Math.max(1, scaled(isWinning || isLast ? 3 : 1)),
@@ -334,7 +335,7 @@ void logseq.ready(async () => {
         x: point.x - scaled(13),
         y: point.y - scaled(13),
         child: ui.circle({
-          diameter: scaled(26),
+          diameter: scaledPx(26),
           fill: turn.value === BLACK ? '#11182755' : '#f8fafc66',
           stroke: ACCENT,
           strokeWidth: Math.max(1, scaled(2)),
