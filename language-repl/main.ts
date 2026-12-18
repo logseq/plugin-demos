@@ -91,6 +91,7 @@ void logseq.ready(async () => {
   const language = logseq.state<Language>('python')
   const output = logseq.state('')
   const outputOk = logseq.state(false)
+  const resultLanguage = logseq.state<Language | null>(null)
   const hasOutput = logseq.state(false)
   const running = logseq.state(false)
   const status = logseq.state('Load the current block or insert an example, then run it.')
@@ -133,6 +134,13 @@ void logseq.ready(async () => {
     }
   }
 
+  function clearResultState(): void {
+    output.value = ''
+    outputOk.value = false
+    hasOutput.value = false
+    resultLanguage.value = null
+  }
+
   function findCodeBlock(blocks: any[]): any | null {
     for (const block of blocks ?? []) {
       const parsed = extraction(text(block?.content))
@@ -144,6 +152,7 @@ void logseq.ready(async () => {
   }
 
   async function loadCurrentBlock(): Promise<void> {
+    clearResultState()
     try {
       let block = await logseq.Editor.getCurrentBlock() as any
       let fallbackUsed = false
@@ -176,8 +185,7 @@ void logseq.ready(async () => {
     source.value = examples[language.value]
     sourceUuid.value = ''
     sourceLabel.value = `${language.value[0].toUpperCase()}${language.value.slice(1)} example`
-    output.value = ''
-    hasOutput.value = false
+    clearResultState()
     status.value = 'Example loaded. Run it or choose another language.'
   }
 
@@ -188,9 +196,9 @@ void logseq.ready(async () => {
       return
     }
     running.value = true
-    output.value = ''
-    hasOutput.value = false
-    status.value = `Running ${language.value}…`
+    clearResultState()
+    const runLanguage = language.value
+    status.value = `Running ${runLanguage}…`
     try {
       const { base, token } = await executorConfig()
       const response = await logseq.Network.fetch({
@@ -211,13 +219,12 @@ void logseq.ready(async () => {
       output.value = formatExecution(payload)
       outputOk.value = payload.ok === true
       hasOutput.value = true
+      resultLanguage.value = runLanguage
       status.value = payload.ok
-        ? `${language.value} finished in ${payload.durationMs ?? 0} ms.`
-        : text(payload.error) || `${language.value} execution failed.`
+        ? `${runLanguage} finished in ${payload.durationMs ?? 0} ms.`
+        : text(payload.error) || `${runLanguage} execution failed.`
     } catch (error) {
-      output.value = ''
-      hasOutput.value = false
-      outputOk.value = false
+      clearResultState()
       status.value = `Executor unavailable or token rejected. Start executor_server.py with LANGUAGE_REPL_TOKEN and configure the same token. ${error instanceof Error ? error.message : String(error)}`
     } finally {
       running.value = false
@@ -230,7 +237,7 @@ void logseq.ready(async () => {
       return
     }
     try {
-      const content = `REPL ${language.value} result\n\`\`\`text\n${output.value}\n\`\`\``
+      const content = `REPL ${resultLanguage.value ?? language.value} result\n\`\`\`text\n${output.value}\n\`\`\``
       await logseq.Editor.insertBlock(sourceUuid.value, content, { sibling: true })
       status.value = 'Result appended below the source block.'
     } catch (error) {
@@ -258,8 +265,7 @@ void logseq.ready(async () => {
         labeledButton('Load block', () => void loadCurrentBlock(), 'outline', 'Load current block'),
         labeledButton('Example', loadExample, 'outline', 'Insert example'),
         labeledButton('Clear output', () => {
-          output.value = ''
-          hasOutput.value = false
+          clearResultState()
           status.value = 'Output cleared.'
         }, 'outline', 'Clear output'),
       ]),
