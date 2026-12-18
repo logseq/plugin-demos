@@ -1449,7 +1449,7 @@ B.ready(async () => {
     };
   }
   function Ie(c) {
-    const y = V(), w = Math.max(0.04, Math.min(1, (c - y.railStart) / Math.max(1, y.railEnd - y.railStart)));
+    const y = V(), w = Math.max(0, Math.min(1, (c - y.railStart) / Math.max(1, y.railEnd - y.railStart)));
     Math.abs(w - r.value) > 4e-3 && (r.value = w);
   }
   function nt(c, y) {

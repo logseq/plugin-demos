@@ -406,7 +406,7 @@ void logseq.ready(async () => {
 
   function updateTimeFromX(x: number): void {
     const m = metrics()
-    const next = Math.max(0.04, Math.min(1, (x - m.railStart) / Math.max(1, m.railEnd - m.railStart)))
+    const next = Math.max(0, Math.min(1, (x - m.railStart) / Math.max(1, m.railEnd - m.railStart)))
     if (Math.abs(next - timeRatio.value) > 0.004) timeRatio.value = next
   }
 
