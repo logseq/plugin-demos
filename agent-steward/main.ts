@@ -53,6 +53,14 @@ const GREEN = '#34d399'
 const PURPLE = '#a78bfa'
 const AMBER = '#fbbf24'
 
+function shortHash(value: string): string {
+  let hash = 5381
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (((hash << 5) + hash) ^ value.charCodeAt(index)) >>> 0
+  }
+  return hash.toString(36)
+}
+
 function clip(value: string, length = 180): string {
   const chars = Array.from(value)
   return chars.length > length ? `${chars.slice(0, length - 1).join('')}…` : value
@@ -317,7 +325,7 @@ void logseq.ready(async () => {
           .map(([name]) => `[[${name}]]`)
         const report = `Agent Steward insight: ${openTasks} open task${openTasks === 1 ? '' : 's'}, ${doneTasks} completed${topics.length ? `; active topics ${topics.join(', ')}` : '; no strong recurring page topics yet'}.`
         next.unshift({
-          id: `journal:${today.uuid}`,
+          id: `journal:${today.uuid}:${shortHash(report)}`,
           agent: 'Journal Analyst',
           kind: 'journal-insight',
           title: 'Today insight is ready',
