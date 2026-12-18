@@ -601,7 +601,7 @@ const Pt = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], qt = /* @__PURE__ 
   "connection",
   "proxy-authorization"
 ]);
-function Me(e) {
+function He(e) {
   const t = g(e);
   (!t || typeof t != "object" || Array.isArray(t)) && i("Invalid_request");
   const r = t;
@@ -693,7 +693,7 @@ function k(e, ...t) {
   return l((n) => n.graphSchema(r));
 }
 const le = /* @__PURE__ */ new Set();
-function He(e) {
+function Me(e) {
   typeof e != "function" && i("Invalid_request"), (!F?.grantedCapabilities.includes("graph_read") || !F.grantedCapabilities.includes("db_query")) && i("Permission_denied"), X.db.length || z("db", async (r) => {
     for (const n of [...le])
       le.has(n) && await n(r);
@@ -947,9 +947,9 @@ const b = q({
     }
   }),
   DB: q({
-    onChanged: He,
+    onChanged: Me,
     onBlockChanged(e, t) {
-      return (typeof e != "string" || !e || typeof t != "function") && i("Invalid_request"), He(({ blocks: r, txData: n, txMeta: o }) => {
+      return (typeof e != "string" || !e || typeof t != "function") && i("Invalid_request"), Me(({ blocks: r, txData: n, txMeta: o }) => {
         const s = r.find((a) => a.uuid === e);
         if (s) return t(s, n, o);
       });
@@ -991,7 +991,7 @@ const b = q({
        current invocation and is therefore intentionally short-timeout and
        small-response; use fetchStream for LLM-length or incremental output. */
     async fetch(e) {
-      const t = Me(e);
+      const t = He(e);
       return jt(await l((r) => r.networkFetch(t)));
     },
     /* Start a host-owned streaming request. The returned promise resolves
@@ -999,7 +999,7 @@ const b = q({
        finishes. Response/chunk/done/error notifications arrive as later
        network event invocations after the initiating invocation retires. */
     async fetchStream(e, t = {}) {
-      const r = Me(e), n = St(t);
+      const r = He(e), n = St(t);
       await Ot();
       const o = g(await l((a) => a.networkFetchStream(r)));
       (!o || typeof o != "object" || Array.isArray(o) || typeof o.streamId != "number" || !Number.isInteger(
@@ -1219,7 +1219,7 @@ async function ie(e, t) {
     }
   }
 }
-async function Wt(e) {
+async function Ht(e) {
   if (V && i("Invalid_request"), _e) return [];
   V = !0;
   try {
@@ -1255,7 +1255,7 @@ const Bt = `[:find ?st ?su ?tt ?tu
   [?sp :block/title ?st]
   [?sp :block/uuid ?su]
   [?tp :block/title ?tt]
-  [?tp :block/uuid ?tu]]`, me = "Agent Steward", Et = 14, H = "#e2e8f0", ue = "#94a3b8", Ct = "#0f172a", xt = "#334155", ve = "#38bdf8", Ut = "#34d399", Le = "#a78bfa", Ge = "#fbbf24";
+  [?tp :block/uuid ?tu]]`, me = "Agent Steward", Et = 14, M = "#e2e8f0", ue = "#94a3b8", xt = "#0f172a", Ct = "#334155", ve = "#38bdf8", Ut = "#34d399", Le = "#a78bfa", Ge = "#fbbf24";
 function Ve(e, t = 180) {
   const r = Array.from(e);
   return r.length > t ? `${r.slice(0, t - 1).join("")}…` : e;
@@ -1317,6 +1317,11 @@ function Ie(e, t, r) {
   const n = e[t];
   return typeof n == "string" && n.trim() ? n.trim() : r;
 }
+function Wt(e) {
+  if (!/^http:\/\//i.test(e)) return !1;
+  let r = e.slice(7).split(/[/?#]/)[0].split("@").pop() ?? "";
+  return r.startsWith("[") ? r = r.slice(1, r.indexOf("]")) : (r.match(/:/g) ?? []).length === 1 && (r = r.slice(0, r.indexOf(":"))), r = r.toLowerCase(), !(r === "localhost" || r === "::1" || r.startsWith("127."));
+}
 b.ready(async () => {
   await b.useSettingsSchema([
     { key: "baseUrl", type: "string", title: "OpenAI-compatible base URL", default: "http://127.0.0.1:11434/v1" },
@@ -1338,14 +1343,14 @@ b.ready(async () => {
     const u = ++a;
     e.value = [], s.value = "", o.value = "Agents are scanning the graph…";
     try {
-      const m = (await b.Editor.getAllPages()).filter((c) => c?.uuid && c.title && c.title !== me), M = zt(await b.DB.q(Bt)), C = new Map(m.map((c) => [c.uuid, c])), x = /* @__PURE__ */ new Map(), T = /* @__PURE__ */ new Map(), ye = /* @__PURE__ */ new Set(), $ = [];
-      for (const c of M) {
+      const m = (await b.Editor.getAllPages()).filter((c) => c?.uuid && c.title && c.title !== me), H = zt(await b.DB.q(Bt)), x = new Map(m.map((c) => [c.uuid, c])), C = /* @__PURE__ */ new Map(), T = /* @__PURE__ */ new Map(), ye = /* @__PURE__ */ new Set(), $ = [];
+      for (const c of H) {
         const [, p, , _] = c;
-        if (!C.has(p) || !C.has(_) || p === _) continue;
+        if (!x.has(p) || !x.has(_) || p === _) continue;
         const Z = `${p}->${_}`;
-        ye.has(Z) || (ye.add(Z), $.push(c)), T.has(p) || T.set(p, /* @__PURE__ */ new Set()), x.has(_) || x.set(_, /* @__PURE__ */ new Set()), T.get(p).add(_), x.get(_).add(p);
+        ye.has(Z) || (ye.add(Z), $.push(c)), T.has(p) || T.set(p, /* @__PURE__ */ new Set()), C.has(_) || C.set(_, /* @__PURE__ */ new Set()), T.get(p).add(_), C.get(_).add(p);
       }
-      const j = (c) => (x.get(c)?.size ?? 0) + (T.get(c)?.size ?? 0), S = [], Xe = m.filter((c) => !ke(c) && j(c.uuid) === 0).sort((c, p) => (p.updatedAt ?? 0) - (c.updatedAt ?? 0)).slice(0, 4);
+      const j = (c) => (C.get(c)?.size ?? 0) + (T.get(c)?.size ?? 0), S = [], Xe = m.filter((c) => !ke(c) && j(c.uuid) === 0).sort((c, p) => (p.updatedAt ?? 0) - (c.updatedAt ?? 0)).slice(0, 4);
       for (const c of Xe)
         S.push({
           id: `orphan:${c.uuid}`,
@@ -1391,9 +1396,9 @@ b.ready(async () => {
         });
       }
       const nt = m.filter((c) => !ke(c) && j(c.uuid) >= 2).sort((c, p) => j(p.uuid) - j(c.uuid)).slice(0, 8);
-      let Ce = 0;
+      let xe = 0;
       for (const c of nt) {
-        if (Ce >= 3) break;
+        if (xe >= 3) break;
         try {
           const p = await b.Editor.getPageBlocksTree(c.uuid);
           if (Te(p).slice(0, 12).some((ae) => /(^|\s)(type|tags)::/i.test(ae) || /#(?:\w|-)+/.test(ae))) continue;
@@ -1408,13 +1413,13 @@ b.ready(async () => {
             targetTitle: c.title,
             targetUuid: c.uuid,
             entityType: J
-          }), Ce += 1;
+          }), xe += 1;
         } catch {
         }
       }
       const se = await w();
       if (se?.uuid) {
-        const c = await b.Editor.getPageBlocksTree(se.uuid), p = Te(c), _ = p.filter((U) => /\b(TODO|DOING|NOW|LATER)\b/.test(U)).length, Z = p.filter((U) => /\bDONE\b/.test(U)).length, J = [...Nt(p).entries()].sort((U, xe) => xe[1] - U[1] || U[0].localeCompare(xe[0])).slice(0, 3).map(([U]) => `[[${U}]]`), ae = `Agent Steward insight: ${_} open task${_ === 1 ? "" : "s"}, ${Z} completed${J.length ? `; active topics ${J.join(", ")}` : "; no strong recurring page topics yet"}.`;
+        const c = await b.Editor.getPageBlocksTree(se.uuid), p = Te(c), _ = p.filter((U) => /\b(TODO|DOING|NOW|LATER)\b/.test(U)).length, Z = p.filter((U) => /\bDONE\b/.test(U)).length, J = [...Nt(p).entries()].sort((U, Ce) => Ce[1] - U[1] || U[0].localeCompare(Ce[0])).slice(0, 3).map(([U]) => `[[${U}]]`), ae = `Agent Steward insight: ${_} open task${_ === 1 ? "" : "s"}, ${Z} completed${J.length ? `; active topics ${J.join(", ")}` : "; no strong recurring page topics yet"}.`;
         S.push({
           id: `journal:${se.uuid}`,
           agent: "Journal Analyst",
@@ -1475,7 +1480,10 @@ b.ready(async () => {
       }
       n.value = !0, s.value = "", o.value = "AI agent is refining the evidence brief…";
       try {
-        const u = await b.Settings.all(), m = Ie(u, "baseUrl", "http://127.0.0.1:11434/v1").replace(/\/+$/, ""), M = Ie(u, "model", "llama3.1"), C = Ie(u, "apiKey", ""), x = e.value.slice(0, 10).map(
+        const u = await b.Settings.all(), m = Ie(u, "baseUrl", "http://127.0.0.1:11434/v1").replace(/\/+$/, ""), H = Ie(u, "model", "llama3.1"), x = Ie(u, "apiKey", "");
+        if (Wt(m))
+          throw new Error("cleartext HTTP is only allowed for loopback providers; use HTTPS or a local Ollama endpoint");
+        const C = e.value.slice(0, 10).map(
           (j, S) => `${S + 1}. [${j.agent}] ${j.title}
 Evidence: ${j.evidence}`
         ).join(`
@@ -1484,10 +1492,10 @@ Evidence: ${j.evidence}`
           method: "POST",
           headers: {
             "content-type": "application/json",
-            ...C ? { authorization: `Bearer ${C}` } : {}
+            ...x ? { authorization: `Bearer ${x}` } : {}
           },
           body: JSON.stringify({
-            model: M,
+            model: H,
             stream: !1,
             messages: [
               {
@@ -1498,7 +1506,7 @@ Evidence: ${j.evidence}`
                 role: "user",
                 content: `Write a short operations brief with the three highest-value next actions.
 
-${Ke(x, 6e3)}`
+${Ke(C, 6e3)}`
               }
             ]
           })
@@ -1515,20 +1523,20 @@ ${Ke(x, 6e3)}`
       }
     }
   }
-  function O(u, m, M) {
-    const C = e.value.filter((x) => x.agent === u).length;
-    return h.column({ gap: 4, padding: 10, widthViewport: 0.22, background: "#111827", borderColor: M, borderWidth: 1, cornerRadius: 10 }, [
-      h.text({ content: u, size: 13, weight: 750, color: M }),
+  function O(u, m, H) {
+    const x = e.value.filter((C) => C.agent === u).length;
+    return h.column({ gap: 4, padding: 10, widthViewport: 0.22, background: "#111827", borderColor: H, borderWidth: 1, cornerRadius: 10 }, [
+      h.text({ content: u, size: 13, weight: 750, color: H }),
       h.text({ content: m, size: 11, color: ue, lineHeight: 15 }),
-      h.text({ content: `${C} suggestion${C === 1 ? "" : "s"}`, size: 11, weight: 700, color: H })
+      h.text({ content: `${x} suggestion${x === 1 ? "" : "s"}`, size: 11, weight: 700, color: M })
     ]);
   }
   function D(u) {
     const m = t.value.includes(u.id);
-    return h.column({ gap: 6, padding: 10, background: "#111827", borderColor: m ? Ut : xt, borderWidth: 1, cornerRadius: 10 }, [
+    return h.column({ gap: 6, padding: 10, background: "#111827", borderColor: m ? Ut : Ct, borderWidth: 1, cornerRadius: 10 }, [
       h.row({ main: "space-between", cross: "center", gap: 8 }, [
         h.column({ gap: 2, widthViewport: 0.52 }, [
-          h.text({ content: u.title, size: 14, weight: 700, color: H, lineHeight: 19 }),
+          h.text({ content: u.title, size: 14, weight: 700, color: M, lineHeight: 19 }),
           h.text({ content: u.agent, size: 11, weight: 700, color: u.agent === "Graph Gardener" ? ve : u.agent === "Journal Analyst" ? Ge : Le })
         ]),
         h.button({
@@ -1546,10 +1554,10 @@ ${Ke(x, 6e3)}`
     { key: "main", title: "Agent Steward", width: 0.82, height: 0.84, chrome: "framed" },
     () => {
       const u = e.value.map(D);
-      return h.column({ gap: 10, padding: 14, background: Ct }, [
+      return h.column({ gap: 10, padding: 14, background: xt }, [
         h.row({ main: "space-between", cross: "center" }, [
           h.column({ gap: 3 }, [
-            h.text({ content: "Agent Steward", size: 22, weight: 800, color: H }),
+            h.text({ content: "Agent Steward", size: 22, weight: 800, color: M }),
             h.text({ content: "Review-first multi-agent graph maintenance", size: 12, color: ue })
           ]),
           h.row({ gap: 8 }, [
@@ -1563,13 +1571,13 @@ ${Ke(x, 6e3)}`
           O("Journal Analyst", "Daily insight and knowledge-gap signals", Ge),
           O("Entity Curator", "Entity classification and maintenance suggestions", Le)
         ]),
-        h.text({ content: o.value, size: 12, color: H, lineHeight: 17 }),
+        h.text({ content: o.value, size: 12, color: M, lineHeight: 17 }),
         ...s.value ? [h.column({ gap: 5, padding: 10, background: "#172033", borderColor: "#4263eb", borderWidth: 1, cornerRadius: 10 }, [
           h.text({ content: "Coordinating agent brief", size: 12, weight: 800, color: ve }),
-          h.text({ content: s.value, size: 12, color: H, lineHeight: 17 })
+          h.text({ content: s.value, size: 12, color: M, lineHeight: 17 })
         ])] : [],
         ...u.length ? [h.scroll(h.column({ gap: 8, padding: 2 }, u))] : [h.column({ main: "center", cross: "center", gap: 8, padding: 30 }, [
-          h.text({ content: "No queue yet", size: 16, weight: 750, color: H }),
+          h.text({ content: "No queue yet", size: 16, weight: 750, color: M }),
           h.text({ content: "Run a scan to inspect the real graph. Structural analysis works locally; AI enrichment is optional.", size: 12, color: ue })
         ])]
       ]);
@@ -1587,5 +1595,5 @@ ${Ke(x, 6e3)}`
   );
 });
 export {
-  Wt as run
+  Ht as run
 };

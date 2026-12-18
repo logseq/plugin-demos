@@ -130,6 +130,16 @@ function settingString(settings: Record<string, unknown>, key: string, fallback:
   return typeof value === 'string' && value.trim() ? value.trim() : fallback
 }
 
+function insecureRemoteHttp(value: string): boolean {
+  if (!/^http:\/\//i.test(value)) return false
+  const authority = value.slice(7).split(/[/?#]/)[0].split('@').pop() ?? ''
+  let host = authority
+  if (host.startsWith('[')) host = host.slice(1, host.indexOf(']'))
+  else if ((host.match(/:/g) ?? []).length === 1) host = host.slice(0, host.indexOf(':'))
+  host = host.toLowerCase()
+  return !(host === 'localhost' || host === '::1' || host.startsWith('127.'))
+}
+
 void logseq.ready(async () => {
   await logseq.useSettingsSchema([
     { key: 'baseUrl', type: 'string', title: 'OpenAI-compatible base URL', default: 'http://127.0.0.1:11434/v1' },
@@ -361,6 +371,9 @@ void logseq.ready(async () => {
       const baseUrl = settingString(settings, 'baseUrl', 'http://127.0.0.1:11434/v1').replace(/\/+$/, '')
       const model = settingString(settings, 'model', 'llama3.1')
       const apiKey = settingString(settings, 'apiKey', '')
+      if (insecureRemoteHttp(baseUrl)) {
+        throw new Error('cleartext HTTP is only allowed for loopback providers; use HTTPS or a local Ollama endpoint')
+      }
       const brief = findings.value.slice(0, 10).map((finding, index) =>
         `${index + 1}. [${finding.agent}] ${finding.title}\nEvidence: ${finding.evidence}`,
       ).join('\n')
