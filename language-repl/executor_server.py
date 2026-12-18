@@ -35,7 +35,7 @@ def completed(language, started, process, stdout=None, stderr=None):
         out = '\n'.join(lines).strip('\n')
         if skipped_banner and out.startswith('\n'):
             out = out[1:]
-    ocaml_diagnostic = language == 'ocaml' and re.search(r'(?m)^Line \d+, characters \d+-\d+:\n(?:.*\n){0,5}Error:', out)
+    ocaml_diagnostic = language == 'ocaml' and re.search(r'(?m)^Lines? \d+(?:-\d+)?, characters \d+-\d+:\n(?:.*\n){0,5}Error:', out)
     failed = process.returncode != 0 or bool(ocaml_diagnostic)
     return {
         'ok': not failed,
