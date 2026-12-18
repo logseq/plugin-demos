@@ -42,6 +42,26 @@ const glyphs: Record<string, string> = {
 }
 const pieceValues: Record<string, number> = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 }
 
+function isCheckmate(): boolean {
+  return typeof game.isCheckmate === 'function' ? game.isCheckmate() : isCheckmate()
+}
+
+function isStalemate(): boolean {
+  return typeof game.isStalemate === 'function' ? game.isStalemate() : isStalemate()
+}
+
+function isDraw(): boolean {
+  return typeof game.isDraw === 'function' ? game.isDraw() : isDraw()
+}
+
+function isCheck(): boolean {
+  return typeof game.isCheck === 'function' ? game.isCheck() : isCheck()
+}
+
+function isGameOver(): boolean {
+  return typeof game.isGameOver === 'function' ? game.isGameOver() : isGameOver()
+}
+
 function colorName(color: 'w' | 'b'): string {
   return color === 'w' ? 'White' : 'Black'
 }
@@ -86,20 +106,20 @@ function kingSquare(color: 'w' | 'b'): Square | null {
 }
 
 function refreshStatus(): void {
-  if (game.in_checkmate()) {
+  if (isCheckmate()) {
     const winner = game.turn() === 'w' ? 'Black' : 'White'
     status.value = `Checkmate. ${winner} wins. Start a new game or undo to review.`
     return
   }
-  if (game.in_stalemate()) {
+  if (isStalemate()) {
     status.value = 'Stalemate. The game is drawn.'
     return
   }
-  if (game.in_draw()) {
+  if (isDraw()) {
     status.value = 'Draw by insufficient material, repetition, or the fifty-move rule.'
     return
   }
-  const suffix = game.in_check() ? ' — check.' : '.'
+  const suffix = isCheck() ? ' — check.' : '.'
   const actor = mode.value === 'ai' && game.turn() === 'w' ? 'Your move as White' : `${colorName(game.turn())} to move`
   status.value = `${actor}${suffix}`
 }
@@ -131,7 +151,7 @@ function afterMove(): void {
   selected.value = null
   pendingPromotion.value = null
   positionVersion.value += 1
-  if (!game.game_over() && mode.value === 'ai' && game.turn() === 'b') {
+  if (!isGameOver() && mode.value === 'ai' && game.turn() === 'b') {
     const aiMove = chooseAiMove()
     if (aiMove) {
       game.move({ from: aiMove.from, to: aiMove.to, promotion: aiMove.promotion })
@@ -172,7 +192,7 @@ function completePromotion(piece: PromotionPiece): void {
 }
 
 function pressSquare(square: Square): void {
-  if (game.game_over() || pendingPromotion.value) return
+  if (isGameOver() || pendingPromotion.value) return
   if (mode.value === 'ai' && game.turn() !== 'w') return
   const piece = game.get(square)
   const current = selected.value
@@ -319,7 +339,7 @@ void logseq.ready(async () => {
     }
     const history = game.history({ verbose: true }) as Move[]
     const lastMove = history.length ? history[history.length - 1] : null
-    const checkedKing = game.in_check() ? kingSquare(currentTurn) : null
+    const checkedKing = isCheck() ? kingSquare(currentTurn) : null
 
     for (let row = 0; row < 8; row += 1) {
       for (let file = 0; file < 8; file += 1) {
@@ -351,7 +371,7 @@ void logseq.ready(async () => {
 
     for (const [target, moves] of destinationMap) {
       const point = pointFor(target)
-      const capture = Boolean(game.get(target)) || moves.some((move) => move.flags.includes('e'))
+      const capture = Boolean(game.get(target)) || moves.some((move) => (typeof move.isEnPassant === 'function' ? move.isEnPassant() : move.flags.includes('e')))
       children.push(ui.positioned({
         key: `dest-${target}`,
         x: point.x - scaled(capture ? 19 : 8),
@@ -405,11 +425,11 @@ void logseq.ready(async () => {
         ui.text({ content: 'Chess', size: 21, weight: 750, color: INK }),
         ui.text({ content: mode.value === 'ai' ? 'vs computer' : 'two players', size: 11, color: ACCENT }),
       ]),
-      ui.text({ content: status.value, size: 13, color: game.game_over() ? '#fda4af' : INK, lineHeight: 19 }),
+      ui.text({ content: status.value, size: 13, color: isGameOver() ? '#fda4af' : INK, lineHeight: 19 }),
       ui.column({ gap: 7 }, [
-        stat('Turn', game.game_over() ? 'Finished' : colorName(game.turn())),
+        stat('Turn', isGameOver() ? 'Finished' : colorName(game.turn())),
         stat('Half moves', String(history.length)),
-        stat('Check', game.in_check() ? colorName(game.turn()) : '—'),
+        stat('Check', isCheck() ? colorName(game.turn()) : '—'),
       ]),
       ...promotionControls,
       ui.row({ gap: 8, flexWrap: true }, [
