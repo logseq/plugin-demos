@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 MAX_CODE_BYTES = 24 * 1024
 TIMEOUT_SECONDS = 5
+RESPONSE_BUDGET_BYTES = 20 * 1024
 TOKEN = os.environ.get('LANGUAGE_REPL_TOKEN', '')
 
 
@@ -76,9 +77,27 @@ def execute(language, code):
         return {'ok': False, 'error': str(error), 'durationMs': round((time.monotonic() - started) * 1000)}
 
 
+def fit_response(payload):
+    for key in ('stdout', 'stderr'):
+        payload.setdefault(key + 'Truncated', False)
+    def encoded_size():
+        return len(json.dumps(payload, ensure_ascii=False).encode())
+    overflow = encoded_size() - RESPONSE_BUDGET_BYTES
+    while overflow > 0:
+        key = 'stdout' if len(payload.get('stdout') or '') >= len(payload.get('stderr') or '') else 'stderr'
+        value = payload.get(key) or ''
+        if not value:
+            break
+        remove = max(1, min(len(value), overflow))
+        payload[key] = value[:-remove]
+        payload[key + 'Truncated'] = True
+        overflow = encoded_size() - RESPONSE_BUDGET_BYTES
+    return payload
+
+
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, payload, status=200):
-        body = json.dumps(payload).encode()
+        body = json.dumps(payload, ensure_ascii=False).encode()
         self.send_response(status)
         self.send_header('content-type', 'application/json')
         self.send_header('content-length', str(len(body)))
@@ -116,7 +135,7 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(code, str) or len(code.encode()) > MAX_CODE_BYTES:
             self.send_json({'ok': False, 'error': 'missing or oversized code'}, 400)
             return
-        self.send_json(execute(language, code))
+        self.send_json(fit_response(execute(language, code)))
 
 
 if __name__ == '__main__':
