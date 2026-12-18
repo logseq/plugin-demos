@@ -1296,7 +1296,7 @@ function Mt(e) {
 }
 function Ie(e) {
   const t = `${e.title} ${e.name}`.toLowerCase();
-  return /\d{1,2}(st|nd|rd|th), \d{4}/.test(t) || /(january|february|march|april|may|june|july|august|september|october|november|december)/.test(t) || /^\d{4}[-_]\d{2}[-_]\d{2}/.test(t);
+  return /\d{1,2}(st|nd|rd|th), \d{4}/.test(t) || /(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(st|nd|rd|th)?,?\s+\d{4}/.test(t) || /^\d{4}[-_]\d{2}[-_]\d{2}/.test(t);
 }
 function $e(e, t = [], r = 0) {
   for (const n of e) {

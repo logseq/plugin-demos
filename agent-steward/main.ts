@@ -105,7 +105,7 @@ function normalizeConcept(title: string): string {
 function looksJournal(page: PageMeta): boolean {
   const value = `${page.title} ${page.name}`.toLowerCase()
   return /\d{1,2}(st|nd|rd|th), \d{4}/.test(value)
-    || /(january|february|march|april|may|june|july|august|september|october|november|december)/.test(value)
+    || /(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(st|nd|rd|th)?,?\s+\d{4}/.test(value)
     || /^\d{4}[-_]\d{2}[-_]\d{2}/.test(value)
 }
 
