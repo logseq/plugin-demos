@@ -238,12 +238,15 @@ void logseq.ready(async () => {
   function pointerCell(args: unknown): number {
     const event = args as { x?: number; y?: number } | null
     if (!event || typeof event.x !== 'number' || typeof event.y !== 'number') return -1
-    const column = Math.round((event.x - PADDING) / CELL)
-    const row = Math.round((event.y - PADDING) / CELL)
+    const zoom = canvasView.scale || 1
+    const localX = event.x / zoom
+    const localY = event.y / zoom
+    const column = Math.round((localX - PADDING) / CELL)
+    const row = Math.round((localY - PADDING) / CELL)
     if (!inside(row, column)) return -1
     const x = PADDING + column * CELL
     const y = PADDING + row * CELL
-    return Math.hypot(event.x - x, event.y - y) <= CELL * 0.48 ? row * SIZE + column : -1
+    return Math.hypot(localX - x, localY - y) <= CELL * 0.48 ? row * SIZE + column : -1
   }
 
   function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline', accessibilityLabel = label): unknown {
@@ -268,32 +271,38 @@ void logseq.ready(async () => {
 
   await logseq.UI.popup({ key: 'main', title: 'Gomoku', width: 1, height: 1, chrome: 'frameless' }, () => {
     void layoutVersion.value
+    const zoom = canvasView.scale
+    const scaled = (value: number) => value * zoom
+    const scaledPoint = (index: number) => {
+      const point = boardPoint(index)
+      return { x: scaled(point.x), y: scaled(point.y) }
+    }
     const children: unknown[] = [
       ui.positioned({
         key: 'board-surface',
         x: 0,
         y: 0,
-        child: ui.column({ width: BOARD_SIZE, height: BOARD_SIZE, background: BOARD, borderColor: BOARD_EDGE, borderWidth: 2, cornerRadius: 12 }, []),
+        child: ui.column({ width: scaled(BOARD_SIZE), height: scaled(BOARD_SIZE), background: BOARD, borderColor: BOARD_EDGE, borderWidth: Math.max(1, scaled(2)), cornerRadius: scaled(12) }, []),
       }),
     ]
 
     const gridCommands: Array<{ type: 'move' | 'line'; x: number; y: number }> = []
     for (let index = 0; index < SIZE; index += 1) {
       const at = PADDING + index * CELL
-      gridCommands.push({ type: 'move', x: PADDING, y: at }, { type: 'line', x: PADDING + BOARD_SPAN, y: at })
-      gridCommands.push({ type: 'move', x: at, y: PADDING }, { type: 'line', x: at, y: PADDING + BOARD_SPAN })
+      gridCommands.push({ type: 'move', x: scaled(PADDING), y: scaled(at) }, { type: 'line', x: scaled(PADDING + BOARD_SPAN), y: scaled(at) })
+      gridCommands.push({ type: 'move', x: scaled(at), y: scaled(PADDING) }, { type: 'line', x: scaled(at), y: scaled(PADDING + BOARD_SPAN) })
     }
-    children.push(ui.path({ key: 'grid', x: 0, y: 0, commands: gridCommands, stroke: GRID, strokeWidth: 1 }))
+    children.push(ui.path({ key: 'grid', x: 0, y: 0, commands: gridCommands, stroke: GRID, strokeWidth: Math.max(1, zoom) }))
 
     for (const row of [3, 7, 11]) {
       for (const column of [3, 7, 11]) {
-        const x = PADDING + column * CELL
-        const y = PADDING + row * CELL
+        const x = scaled(PADDING + column * CELL)
+        const y = scaled(PADDING + row * CELL)
         children.push(ui.positioned({
           key: `hoshi-${row}-${column}`,
-          x: x - 3,
-          y: y - 3,
-          child: ui.circle({ diameter: 6, fill: GRID }),
+          x: x - scaled(3),
+          y: y - scaled(3),
+          child: ui.circle({ diameter: scaled(6), fill: GRID }),
         }))
       }
     }
@@ -302,47 +311,47 @@ void logseq.ready(async () => {
     for (let index = 0; index < CELLS; index += 1) {
       const stone = board.value[index]
       if (stone === EMPTY) continue
-      const point = boardPoint(index)
+      const point = scaledPoint(index)
       const isLast = moves.value.length > 0 && moves.value[moves.value.length - 1] === index
       const isWinning = winning.has(index)
       children.push(ui.positioned({
         key: `stone-${index}`,
-        x: point.x - 14,
-        y: point.y - 14,
+        x: point.x - scaled(14),
+        y: point.y - scaled(14),
         child: ui.circle({
-          diameter: 28,
+          diameter: scaled(28),
           fill: stone === BLACK ? '#111827' : '#f8fafc',
           stroke: isWinning ? WIN : isLast ? ACCENT : stone === BLACK ? '#020617' : '#64748b',
-          strokeWidth: isWinning || isLast ? 3 : 1,
+          strokeWidth: Math.max(1, scaled(isWinning || isLast ? 3 : 1)),
         }),
       }))
     }
 
     if (hovered.value >= 0 && board.value[hovered.value] === EMPTY && !winner.value) {
-      const point = boardPoint(hovered.value)
+      const point = scaledPoint(hovered.value)
       children.push(ui.positioned({
         key: 'hover-preview',
-        x: point.x - 13,
-        y: point.y - 13,
+        x: point.x - scaled(13),
+        y: point.y - scaled(13),
         child: ui.circle({
-          diameter: 26,
+          diameter: scaled(26),
           fill: turn.value === BLACK ? '#11182755' : '#f8fafc66',
           stroke: ACCENT,
-          strokeWidth: 2,
+          strokeWidth: Math.max(1, scaled(2)),
         }),
       }))
     }
 
     if (winLine.value.length >= 5) {
-      const first = boardPoint(winLine.value[0])
-      const last = boardPoint(winLine.value[winLine.value.length - 1])
+      const first = scaledPoint(winLine.value[0])
+      const last = scaledPoint(winLine.value[winLine.value.length - 1])
       children.push(ui.path({
         key: 'win-line',
         x: 0,
         y: 0,
         commands: [{ type: 'move', x: first.x, y: first.y }, { type: 'line', x: last.x, y: last.y }],
         stroke: WIN,
-        strokeWidth: 5,
+        strokeWidth: Math.max(1, scaled(5)),
       }))
     }
 
@@ -385,7 +394,7 @@ void logseq.ready(async () => {
         background: '#1f2937',
         offsetX: canvasView.offsetX,
         offsetY: canvasView.offsetY,
-        scale: canvasView.scale,
+        scale: 1,
         onPointer: (args: unknown) => {
           const event = args as { type?: string } | null
           const cell = pointerCell(args)
