@@ -34,7 +34,7 @@ const orientation = logseq.state<'white' | 'black'>('white')
 const mode = logseq.state<Mode>('ai')
 const status = logseq.state('White to move. Select a piece to see its legal moves.')
 const layoutVersion = logseq.state(0)
-const canvasView = { scale: 1, offsetX: 0, offsetY: 0 }
+const canvasView = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272 }
 
 const glyphs: Record<string, string> = {
   wp: '♙', wn: '♘', wb: '♗', wr: '♖', wq: '♕', wk: '♔',
@@ -261,9 +261,11 @@ async function syncViewport(): Promise<void> {
     const host = (info as any)?.viewport
     const width = typeof host?.width === 'number' && host.width > 0 ? host.width : 1150
     const height = typeof host?.height === 'number' && host.height > 0 ? host.height : 760
-    const availableWidth = Math.max(120, width - 330)
+    const panelWidth = width < 560 ? 150 : width < 760 ? 200 : 272
+    canvasView.panelWidth = panelWidth
+    const availableWidth = Math.max(80, width - panelWidth - 54)
     const availableHeight = Math.max(180, height - 16)
-    const scale = Math.max(0.24, Math.min(1.08, Math.min(availableWidth / BOARD_SIZE, availableHeight / BOARD_SIZE)))
+    const scale = Math.max(0.18, Math.min(1.08, Math.min(availableWidth / BOARD_SIZE, availableHeight / BOARD_SIZE)))
     canvasView.scale = scale
     canvasView.offsetX = 12 + Math.max(0, (availableWidth - BOARD_SIZE * scale) / 2)
     canvasView.offsetY = 8 + Math.max(0, (availableHeight - BOARD_SIZE * scale) / 2)
@@ -420,7 +422,7 @@ void logseq.ready(async () => {
       ]),
     ] : []
 
-    const panel = ui.column({ gap: 12, padding: 16, width: 272, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 16 }, [
+    const panel = ui.column({ gap: 12, padding: 16, width: canvasView.panelWidth, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 16 }, [
       ui.row({ main: 'space-between', cross: 'center' }, [
         ui.text({ content: 'Chess', size: 21, weight: 750, color: INK }),
         ui.text({ content: mode.value === 'ai' ? 'vs computer' : 'two players', size: 11, color: ACCENT }),
