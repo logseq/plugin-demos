@@ -293,7 +293,7 @@ void logseq.ready(async () => {
       let roots: BlockNode[] = []
       let title = 'Untitled deck'
       if (rootBlockUuid) {
-        const root = (await logseq.Editor.getBlockTree(rootBlockUuid)) as BlockNode | null
+        const root = (await logseq.Editor.getBlock(rootBlockUuid, { includeChildren: true })) as BlockNode | null
         roots = root?.children ?? []
         title = root ? `${titleOf(root, 'Block deck')} — block deck` : 'Block deck'
       } else {

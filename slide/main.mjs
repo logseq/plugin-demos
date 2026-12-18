@@ -1422,7 +1422,7 @@ h.ready(async () => {
     try {
       let c = [], m = "Untitled deck";
       if (l) {
-        const b = await h.Editor.getBlockTree(l);
+        const b = await h.Editor.getBlock(l, { includeChildren: !0 });
         c = b?.children ?? [], m = b ? `${Re(b, "Block deck")} — block deck` : "Block deck";
       } else {
         const b = await h.Editor.getCurrentPage();
