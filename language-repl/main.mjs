@@ -1277,10 +1277,19 @@ function Be(e) {
   return r === "dark" || r === "light" ? r : null;
 }
 function Te(e) {
-  const t = e.match(/^[ \t]*```([A-Za-z0-9_-]+)?[ \t]*\r?\n([\s\S]*?)^[ \t]*```[ \t]*(?:\r?\n|$)/m);
-  if (!t) return { code: e.trim(), language: null };
-  const r = (t[1] || "").toLowerCase(), n = r === "python" || r === "py" ? "python" : r === "clojure" || r === "clj" || r === "cljs" ? "clojure" : r === "ocaml" || r === "ml" ? "ocaml" : null;
-  return { code: (t[2] || "").trim(), language: n };
+  const t = e.split(/\r?\n/);
+  for (let r = 0; r < t.length; r++) {
+    const n = t[r].match(/^[ \t]{0,3}(`{3,})([A-Za-z0-9_-]+)?[ \t]*$/);
+    if (!n) continue;
+    const i = new RegExp("^[ \\t]{0,3}`{" + n[1].length + ",}[ \\t]*$");
+    for (let s = r + 1; s < t.length; s++) {
+      if (!i.test(t[s])) continue;
+      const a = (n[2] || "").toLowerCase(), u = a === "python" || a === "py" ? "python" : a === "clojure" || a === "clj" || a === "cljs" ? "clojure" : a === "ocaml" || a === "ml" ? "ocaml" : null;
+      return { code: t.slice(r + 1, s).join(`
+`).trim(), language: u };
+    }
+  }
+  return { code: e.trim(), language: null };
 }
 function kt(e) {
   const t = [];

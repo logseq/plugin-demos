@@ -55,17 +55,25 @@ function preferenceTheme(payload: Record<string, unknown>): 'light' | 'dark' | n
 }
 
 function extraction(content: string): { code: string; language: Language | null } {
-  const fenced = content.match(/^[ \t]*```([A-Za-z0-9_-]+)?[ \t]*\r?\n([\s\S]*?)^[ \t]*```[ \t]*(?:\r?\n|$)/m)
-  if (!fenced) return { code: content.trim(), language: null }
-  const label = (fenced[1] || '').toLowerCase()
-  const language = label === 'python' || label === 'py'
-    ? 'python'
-    : label === 'clojure' || label === 'clj' || label === 'cljs'
-      ? 'clojure'
-      : label === 'ocaml' || label === 'ml'
-        ? 'ocaml'
-        : null
-  return { code: (fenced[2] || '').trim(), language }
+  const lines = content.split(/\r?\n/)
+  for (let start = 0; start < lines.length; start++) {
+    const opener = lines[start].match(/^[ \t]{0,3}(`{3,})([A-Za-z0-9_-]+)?[ \t]*$/)
+    if (!opener) continue
+    const closing = new RegExp('^[ \\t]{0,3}`{' + opener[1].length + ',}[ \\t]*$')
+    for (let end = start + 1; end < lines.length; end++) {
+      if (!closing.test(lines[end])) continue
+      const label = (opener[2] || '').toLowerCase()
+      const language = label === 'python' || label === 'py'
+        ? 'python'
+        : label === 'clojure' || label === 'clj' || label === 'cljs'
+          ? 'clojure'
+          : label === 'ocaml' || label === 'ml'
+            ? 'ocaml'
+            : null
+      return { code: lines.slice(start + 1, end).join('\n').trim(), language }
+    }
+  }
+  return { code: content.trim(), language: null }
 }
 
 function formatExecution(result: Execution): string {
