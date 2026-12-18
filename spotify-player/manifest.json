@@ -1,0 +1,27 @@
+{
+  "id": "spotify-player",
+  "name": "Spotify Player",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": ["editor-command", "network"],
+  "network": {
+    "domains": ["api.spotify.com", "127.0.0.1", "localhost"],
+    "privateNetwork": true
+  },
+  "description": "Compact Spotify mini-player and remote controller for an active Spotify device.",
+  "settings": [
+    {
+      "key": "accessToken",
+      "type": "string",
+      "title": "Spotify access token",
+      "description": "User access token with playback scopes. Manually issued tokens expire."
+    },
+    {
+      "key": "apiBase",
+      "type": "string",
+      "title": "API base URL",
+      "default": "https://api.spotify.com/v1",
+      "description": "Spotify Web API base URL. Change only for a compatible local test service."
+    }
+  ]
+}

@@ -1,0 +1,337 @@
+import { logseq, ui } from '@logseq/libs'
+
+/* A compact Spotify remote, not a streaming client: Spotify playback commands
+   control the user's active Spotify device. The plugin deliberately keeps the
+   surface glanceable and makes authentication/device states explicit. */
+
+type SpotifyImage = { url?: string }
+type SpotifyArtist = { name?: string }
+type SpotifyTrack = {
+  name?: string
+  uri?: string
+  duration_ms?: number
+  preview_url?: string | null
+  artists?: SpotifyArtist[]
+  album?: { name?: string; images?: SpotifyImage[] }
+}
+type SpotifyDevice = {
+  id?: string
+  name?: string
+  type?: string
+  is_active?: boolean
+  volume_percent?: number
+}
+type Playback = {
+  is_playing?: boolean
+  progress_ms?: number
+  device?: SpotifyDevice
+  item?: SpotifyTrack | null
+}
+
+type PlayerState = {
+  trackName: string
+  artists: string
+  album: string
+  imageUrl: string
+  previewUrl: string
+  isPlaying: boolean
+  progressMs: number
+  durationMs: number
+  deviceName: string
+  volume: number
+  empty: boolean
+}
+
+type SearchTrack = {
+  name: string
+  artists: string
+  uri: string
+  imageUrl: string
+}
+
+const TEXT = '#e2e8f0'
+const MUTED = '#94a3b8'
+const SURFACE = '#0f172a'
+const BORDER = '#334155'
+const ACCENT = '#1db954'
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function clip(value: string, length: number): string {
+  const chars = Array.from(value)
+  return chars.length > length ? `${chars.slice(0, length - 1).join('')}…` : value
+}
+
+function formatMs(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  const minutes = Math.floor(total / 60)
+  const seconds = total % 60
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`
+}
+
+function artistNames(track: SpotifyTrack | null | undefined): string {
+  return (track?.artists ?? []).map((artist) => text(artist.name)).filter(Boolean).join(', ')
+}
+
+function imageUrl(track: SpotifyTrack | null | undefined): string {
+  const images = track?.album?.images ?? []
+  return text(images[0]?.url ?? images[1]?.url)
+}
+
+function playerState(payload: Playback | null): PlayerState {
+  const track = payload?.item
+  return {
+    trackName: text(track?.name) || 'Nothing playing',
+    artists: artistNames(track) || 'Open Spotify on a device, then refresh.',
+    album: text(track?.album?.name),
+    imageUrl: imageUrl(track),
+    previewUrl: text(track?.preview_url),
+    isPlaying: payload?.is_playing === true,
+    progressMs: payload?.progress_ms ?? 0,
+    durationMs: track?.duration_ms ?? 0,
+    deviceName: text(payload?.device?.name) || 'No active device',
+    volume: payload?.device?.volume_percent ?? 50,
+    empty: !track,
+  }
+}
+
+function searchTrack(track: SpotifyTrack): SearchTrack {
+  return {
+    name: text(track.name),
+    artists: artistNames(track),
+    uri: text(track.uri),
+    imageUrl: imageUrl(track),
+  }
+}
+
+void logseq.ready(async () => {
+  await logseq.useSettingsSchema([
+    {
+      key: 'accessToken',
+      type: 'string',
+      title: 'Spotify access token',
+      description: 'User access token with user-read-playback-state and user-modify-playback-state scopes. Manually issued tokens expire.',
+    },
+    {
+      key: 'apiBase',
+      type: 'string',
+      title: 'API base URL',
+      default: 'https://api.spotify.com/v1',
+      description: 'Spotify Web API base URL. Change only for a compatible local test service.',
+    },
+  ])
+
+  const player = logseq.state<PlayerState>(playerState(null))
+  const status = logseq.state('Connect a Spotify token to control an active device.')
+  const loading = logseq.state(false)
+  const acting = logseq.state(false)
+  const query = logseq.state('')
+  const searching = logseq.state(false)
+  const results = logseq.state<SearchTrack[]>([])
+  const tokenMissing = logseq.state(false)
+
+  async function credentials(): Promise<{ token: string; base: string }> {
+    const settings = await logseq.Settings.all()
+    const token = text(settings.accessToken).trim()
+    const base = (text(settings.apiBase).trim() || 'https://api.spotify.com/v1').replace(/\/+$/, '')
+    tokenMissing.value = !token
+    if (!token) throw new Error('Paste a Spotify user access token in the plugin settings, then refresh.')
+    return { token, base }
+  }
+
+  async function spotify(path: string, method = 'GET', body?: unknown): Promise<any> {
+    const { token, base } = await credentials()
+    const response = await logseq.Network.fetch({
+      url: `${base}${path}`,
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+    if (response.status === 204) return null
+    let payload: any = null
+    try {
+      payload = response.body ? JSON.parse(response.body) : null
+    } catch {
+      payload = null
+    }
+    if (response.status === 401) throw new Error('The Spotify token is invalid or expired. Replace it in the plugin settings.')
+    if (response.status === 403) throw new Error('Spotify rejected the request. Premium playback scopes and an active device are required.')
+    if (response.status === 404) throw new Error('No active Spotify device was found. Open Spotify on a device, then refresh.')
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error(text(payload?.error?.message) || `Spotify request failed with status ${response.status}.`)
+    }
+    return payload
+  }
+
+  async function refresh(): Promise<void> {
+    if (loading.value) return
+    loading.value = true
+    try {
+      const payload = (await spotify('/me/player')) as Playback | null
+      player.value = playerState(payload)
+      status.value = payload?.item
+        ? `${payload.is_playing ? 'Playing' : 'Paused'} on ${player.value.deviceName}`
+        : 'No active playback. Open Spotify on a device, then refresh.'
+    } catch (error) {
+      status.value = error instanceof Error ? error.message : String(error)
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function action(label: string, run: () => Promise<unknown>): Promise<void> {
+    if (acting.value) return
+    acting.value = true
+    try {
+      await run()
+      const payload = (await spotify('/me/player')) as Playback | null
+      player.value = playerState(payload)
+      status.value = `${label} — ${player.value.isPlaying ? 'playing' : 'paused'} on ${player.value.deviceName}`
+    } catch (error) {
+      status.value = error instanceof Error ? error.message : String(error)
+    } finally {
+      acting.value = false
+    }
+  }
+
+  const playPause = () => action(player.value.isPlaying ? 'Paused' : 'Playing', () =>
+    spotify(player.value.isPlaying ? '/me/player/pause' : '/me/player/play', 'PUT', {})
+  )
+  const next = () => action('Next track', () => spotify('/me/player/next', 'POST'))
+  const previous = () => action('Previous track', () => spotify('/me/player/previous', 'POST'))
+  const volumeBy = (delta: number) => action('Volume updated', () => {
+    const nextVolume = Math.max(0, Math.min(100, player.value.volume + delta))
+    return spotify(`/me/player/volume?volume_percent=${encodeURIComponent(String(nextVolume))}`, 'PUT')
+  })
+
+  async function search(): Promise<void> {
+    const needle = query.value.trim()
+    if (!needle || searching.value) return
+    searching.value = true
+    try {
+      const payload = await spotify(`/search?q=${encodeURIComponent(needle)}&type=track&limit=5`)
+      results.value = ((payload?.tracks?.items ?? []) as SpotifyTrack[]).map(searchTrack).filter((track) => track.uri)
+      status.value = results.value.length ? `Found ${results.value.length} tracks.` : 'No matching tracks.'
+    } catch (error) {
+      status.value = error instanceof Error ? error.message : String(error)
+    } finally {
+      searching.value = false
+    }
+  }
+
+  async function playTrack(track: SearchTrack): Promise<void> {
+    await action(`Playing “${clip(track.name, 32)}”`, () =>
+      spotify('/me/player/play', 'PUT', { uris: [track.uri] })
+    )
+  }
+
+  function transportButton(label: string, onPress: () => void, primary = false): unknown {
+    return ui.button({
+      label: acting.value ? '…' : label,
+      variant: primary ? 'primary' : 'outline',
+      onPress,
+    })
+  }
+
+  function nowPlayingCard(): unknown {
+    const state = player.value
+    const progress = state.durationMs > 0 ? Math.max(0, Math.min(1, state.progressMs / state.durationMs)) : 0
+    return ui.column({ gap: 10, padding: 12, background: SURFACE, borderColor: BORDER, borderWidth: 1, cornerRadius: 14 }, [
+      ui.row({ gap: 12, cross: 'center' }, [
+        state.imageUrl
+          ? ui.image({ url: state.imageUrl, alt: state.album || 'Album artwork', width: 72, height: 72 })
+          : ui.column({ width: 72, height: 72, background: '#1e293b', cornerRadius: 8, main: 'center', cross: 'center' }, [
+              ui.text({ content: '♪', size: 28, color: MUTED }),
+            ]),
+        ui.column({ gap: 3, shrink: true }, [
+          ui.text({ content: clip(state.trackName, 44), size: 17, weight: 700, color: TEXT, lineHeight: 22 }),
+          ui.text({ content: clip(state.artists, 54), size: 13, color: state.empty ? MUTED : '#cbd5e1', lineHeight: 18 }),
+          ui.text({ content: state.album ? clip(state.album, 54) : state.deviceName, size: 12, color: MUTED, lineHeight: 16 }),
+        ]),
+      ]),
+      ui.row({ gap: 8, cross: 'center' }, [
+        ui.text({ content: formatMs(state.progressMs), size: 11, color: MUTED }),
+        ui.column({ widthViewport: 0.24 }, [ui.progress(progress)]),
+        ui.text({ content: formatMs(state.durationMs), size: 11, color: MUTED }),
+      ]),
+      ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+        transportButton('Prev', previous),
+        transportButton(state.isPlaying ? 'Pause' : 'Play', playPause, true),
+        transportButton('Next', next),
+        transportButton('−', () => void volumeBy(-10)),
+        ui.text({ content: `${state.volume}%`, size: 12, color: MUTED }),
+        transportButton('+', () => void volumeBy(10)),
+        ui.button({ label: loading.value ? 'Refreshing…' : 'Refresh', variant: 'ghost', onPress: () => void refresh() }),
+      ]),
+      ...(state.previewUrl
+        ? [ui.media({ kind: 'audio', url: state.previewUrl, width: 300, height: 44 })]
+        : []),
+    ])
+  }
+
+  function resultRow(track: SearchTrack): unknown {
+    return ui.row({ gap: 10, cross: 'center', padding: 8, borderColor: BORDER, borderWidth: 1, cornerRadius: 10 }, [
+      track.imageUrl
+        ? ui.image({ url: track.imageUrl, alt: track.name, width: 40, height: 40 })
+        : ui.column({ width: 40, height: 40, background: '#1e293b', cornerRadius: 6 }, []),
+      ui.column({ gap: 2, shrink: true }, [
+        ui.text({ content: clip(track.name, 36), size: 13, weight: 650, color: TEXT, lineHeight: 17 }),
+        ui.text({ content: clip(track.artists, 42), size: 11, color: MUTED, lineHeight: 15 }),
+      ]),
+      ui.button({ label: 'Play', variant: 'outline', onPress: () => void playTrack(track) }),
+    ])
+  }
+
+  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.46, height: 0.68, chrome: 'framed' }, () => {
+    return ui.column({ gap: 10, padding: 2 }, [
+      nowPlayingCard(),
+      ui.text({ content: status.value, size: 12, color: tokenMissing.value ? '#fca5a5' : MUTED, lineHeight: 17 }),
+      ui.column({ gap: 8, padding: 10, borderColor: BORDER, borderWidth: 1, cornerRadius: 12 }, [
+        ui.text({ content: 'Play a track', size: 13, weight: 700, color: TEXT }),
+        ui.row({ gap: 8, cross: 'end' }, [
+          ui.column({ widthViewport: 0.28 }, [
+            ui.input({
+              value: query,
+              placeholder: 'Search Spotify tracks…',
+              onChange: (args: any) => {
+                query.value = String(args?.value ?? '')
+              },
+              onSubmit: () => void search(),
+            }),
+          ]),
+          ui.button({ label: searching.value ? 'Searching…' : 'Search', variant: 'primary', onPress: () => void search() }),
+        ]),
+        ...(results.value.length ? results.value.map(resultRow) : []),
+      ]),
+      ui.text({
+        content: 'Controls the active Spotify device; audio keeps playing there. Manual tokens expire and are stored as ordinary plugin settings.',
+        size: 11,
+        color: MUTED,
+        lineHeight: 16,
+      }),
+    ])
+  })
+
+  async function openPlayer(): Promise<void> {
+    await logseq.UI.setPopupVisible('main', true)
+    await refresh()
+  }
+
+  await logseq.App.registerToolbarItem(
+    { key: 'spotify-player', label: 'Open Spotify player', icon: 'music' },
+    openPlayer
+  )
+  await logseq.App.registerShortcut(
+    { key: 'spotify-player-open', label: 'Open Spotify player', binding: 'ctrl+alt+m' },
+    openPlayer
+  )
+  await logseq.App.registerCommandPalette(
+    { key: 'spotify-player-palette', label: 'Spotify Player: open mini-player' },
+    openPlayer
+  )
+})
