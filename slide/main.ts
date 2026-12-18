@@ -64,10 +64,14 @@ const THEMES: Record<'light' | 'dark', Theme> = {
   },
 }
 
-const IMAGE_PATTERN = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/
-const LINK_PATTERN = /(?<!!)\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
-const DISPLAY_MATH = /\$\$([\s\S]+?)\$\$/
-const INLINE_MATH = /(?<![$\\])\$(?!\s)([^$\n]+?)(?<!\s)\$(?![\d$])/
+const IMAGE_AT = /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/
+const LINKED_IMAGE_AT = /^\[(!\[[^\]]*\]\([^)\s]+(?:\s+"[^"]*")?\))\]\([^)\s]+(?:\s+"[^"]*")?\)/
+const MARKDOWN_LINK_AT = /^\[([^\]]+)\]\([^)\s]+(?:\s+"[^"]*")?\)/
+const DISPLAY_MATH_AT = /^\$\$([\s\S]+?)\$\$/
+const INLINE_MATH_AT = /^\$(?!\s)([^$\n]+?)(?<!\s)\$(?![\d$])/
+const WIKI_ALIAS_AT = /^\[\[([^\]|]*)\|([^\]]*)\]\]/
+const WIKI_LINK_AT = /^\[\[([^\]]*)\]\]/
+const BLOCK_REF_AT = /^\(\(([^)]*)\)\)/
 const MEDIA_EXTENSIONS = /\.(mp4|webm|mov|m4v|mp3|wav|ogg|m4a)(\?.*)?$/i
 const VIDEO_EXTENSIONS = /\.(mp4|webm|mov|m4v)(\?.*)?$/i
 const AUDIO_EXTENSIONS = /\.(mp3|wav|ogg|m4a)(\?.*)?$/i
@@ -89,7 +93,6 @@ function restoreCodeSpans(text: string, codeSpans: string[]): string {
 
 function stripLinkMarkup(text: string): string {
   return text
-    .replace(LINK_PATTERN, '$1')
     .replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, '$2')
     .replace(/\[\[([^\]]*)\]\]/g, '$1')
     .replace(/\(\(([^)]*)\)\)/g, '$1')
@@ -230,43 +233,149 @@ function linesToRenderBlocks(lines: string[], depth: number, output: RenderBlock
     })
   }
 
-  const pushRichLine = (sourceLine: string) => {
-    const protectedLine = protectCodeSpans(stripLinkMarkup(sourceLine))
-    let rest = protectedLine.text
-    while (rest) {
-      const image = IMAGE_PATTERN.exec(rest)
-      const displayMath = DISPLAY_MATH.exec(rest)
-      const inlineMath = INLINE_MATH.exec(rest)
-      let best: { kind: 'image' | 'math'; match: RegExpExecArray; display: boolean } | null = null
-      if (image) best = { kind: 'image', match: image, display: false }
-      if (displayMath && (!best || displayMath.index < best.match.index)) best = { kind: 'math', match: displayMath, display: true }
-      if (inlineMath && (!best || inlineMath.index < best.match.index)) best = { kind: 'math', match: inlineMath, display: false }
-      if (!best) {
-        pushText(sourceLine, rest, protectedLine.codeSpans)
-        return
-      }
+  type PlainSegment = { text: string; literal: boolean }
 
-      pushText(sourceLine, rest.slice(0, best.match.index), protectedLine.codeSpans)
-      if (best.kind === 'image') {
-        const url = normalizeAssetUrl(best.match[2])
-        if (url && MEDIA_EXTENSIONS.test(url)) {
-          const mediaKind = VIDEO_EXTENSIONS.test(url) ? 'video' : AUDIO_EXTENSIONS.test(url) ? 'audio' : null
-          if (mediaKind) output.push({ kind: 'media', url, mediaKind, depth })
-        } else if (url) {
-          output.push({ kind: 'image', url, alt: best.match[1] || 'slide image', depth })
-        } else {
-          pushText(sourceLine, best.match[0], protectedLine.codeSpans)
-        }
-      } else {
-        output.push({
-          kind: 'math',
-          tex: String(best.match[1] ?? '').trim(),
-          display: best.display,
-          depth,
-        })
-      }
-      rest = rest.slice(best.match.index + best.match[0].length)
+  const stripPlainSegments = (segments: PlainSegment[]): string => {
+    const literals: string[] = []
+    const combined = segments
+      .map((segment) => {
+        if (!segment.literal) return segment.text
+        literals.push(segment.text)
+        return `\u0002${literals.length - 1}\u0002`
+      })
+      .join('')
+    const stripped = stripLinkMarkup(combined)
+      .replace(/(\*\*|__)(.*?)\1/g, '$2')
+      .replace(/(\*|_)(.*?)\1/g, '$2')
+      .replace(/~~(.*?)~~/g, '$1')
+      .replace(/==(.*?)==/g, '$1')
+      .replace(/`([^`]*)`/g, '$1')
+      .trim()
+    return stripped.replace(/\u0002(\d+)\u0002/g, (_match, index) => literals[Number(index)] ?? '')
+  }
+
+  const pushRichLine = (sourceLine: string) => {
+    let segments: PlainSegment[] = []
+    const appendPlain = (text: string, literal = false) => {
+      if (!text) return
+      const last = segments[segments.length - 1]
+      if (last && last.literal === literal) last.text += text
+      else segments.push({ text, literal })
     }
+    const flushPlain = () => {
+      const clean = stripPlainSegments(segments)
+      segments = []
+      if (!clean) return
+      output.push({
+        kind: 'text',
+        text: withoutHeadingMarker(clean),
+        depth,
+        heading: headingLevel(sourceLine),
+        quote: /^\s*>\s?/.test(sourceLine),
+      })
+    }
+    const pushMediaOrImage = (alt: string, rawUrl: string, fallback: string) => {
+      const url = normalizeAssetUrl(rawUrl)
+      if (url && MEDIA_EXTENSIONS.test(url)) {
+        const mediaKind = VIDEO_EXTENSIONS.test(url) ? 'video' : AUDIO_EXTENSIONS.test(url) ? 'audio' : null
+        if (mediaKind) output.push({ kind: 'media', url, mediaKind, depth })
+      } else if (url) {
+        output.push({ kind: 'image', url, alt: alt || 'slide image', depth })
+      } else {
+        appendPlain(fallback)
+      }
+    }
+
+    const scanInline = (text: string) => {
+      let position = 0
+      while (position < text.length) {
+        const rest = text.slice(position)
+        const current = text[position]
+
+        if (current === '`') {
+          const end = text.indexOf('`', position + 1)
+          if (end > position) {
+            appendPlain(text.slice(position + 1, end), true)
+            position = end + 1
+            continue
+          }
+        }
+
+        const linkedImage = LINKED_IMAGE_AT.exec(rest)
+        if (linkedImage) {
+          const image = IMAGE_AT.exec(linkedImage[1])
+          flushPlain()
+          if (image) pushMediaOrImage(image[1], image[2], linkedImage[1])
+          else appendPlain(linkedImage[0])
+          position += linkedImage[0].length
+          continue
+        }
+
+        const image = IMAGE_AT.exec(rest)
+        if (image) {
+          flushPlain()
+          pushMediaOrImage(image[1], image[2], image[0])
+          position += image[0].length
+          continue
+        }
+
+        const displayMath = DISPLAY_MATH_AT.exec(rest)
+        if (displayMath) {
+          flushPlain()
+          output.push({ kind: 'math', tex: displayMath[1].trim(), display: true, depth })
+          position += displayMath[0].length
+          continue
+        }
+
+        if (
+          current === '$' &&
+          text[position + 1] !== '$' &&
+          !(position > 0 && (text[position - 1] === '\\' || text[position - 1] === '$'))
+        ) {
+          const inlineMath = INLINE_MATH_AT.exec(rest)
+          if (inlineMath) {
+            flushPlain()
+            output.push({ kind: 'math', tex: inlineMath[1].trim(), display: false, depth })
+            position += inlineMath[0].length
+            continue
+          }
+        }
+
+        const wikiAlias = WIKI_ALIAS_AT.exec(rest)
+        if (wikiAlias) {
+          appendPlain(wikiAlias[2])
+          position += wikiAlias[0].length
+          continue
+        }
+
+        const wikiLink = WIKI_LINK_AT.exec(rest)
+        if (wikiLink) {
+          appendPlain(wikiLink[1])
+          position += wikiLink[0].length
+          continue
+        }
+
+        const blockRef = BLOCK_REF_AT.exec(rest)
+        if (blockRef) {
+          appendPlain(blockRef[1])
+          position += blockRef[0].length
+          continue
+        }
+
+        const markdownLink = MARKDOWN_LINK_AT.exec(rest)
+        if (markdownLink) {
+          scanInline(markdownLink[1])
+          position += markdownLink[0].length
+          continue
+        }
+
+        appendPlain(current)
+        position += 1
+      }
+    }
+
+    scanInline(sourceLine)
+    flushPlain()
   }
 
   for (const original of lines) {
