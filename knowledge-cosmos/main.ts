@@ -522,6 +522,7 @@ void logseq.ready(async () => {
       const ranked = [...allPages].sort((a, b) =>
         (degrees.get(b.uuid) ?? 0) - (degrees.get(a.uuid) ?? 0)
         || pageTime(b, journalDays) - pageTime(a, journalDays)
+        || timeValue(b) - timeValue(a)
         || String(a.title ?? a.name).localeCompare(String(b.title ?? b.name))
       ).slice(0, MAX_NODES)
       const chosen = new Set(ranked.map((page) => page.uuid))
