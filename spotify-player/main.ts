@@ -296,7 +296,9 @@ void logseq.ready(async () => {
       ]),
       ui.row({ gap: 8, cross: 'center' }, [
         ui.text({ content: formatMs(state.progressMs), size: 11, color: MUTED }),
-        ui.column({ widthViewport: 0.2 }, [ui.progress(progress)]),
+        ui.column({ width: 180, height: 5, background: '#334155', cornerRadius: 3 }, [
+          ui.column({ width: Math.max(4, Math.round(180 * progress)), height: 5, background: ACCENT, cornerRadius: 3 }, []),
+        ]),
         ui.text({ content: formatMs(state.durationMs), size: 11, color: MUTED }),
       ]),
       ui.row({ gap: 10, main: 'center', cross: 'center' }, [
@@ -308,7 +310,7 @@ void logseq.ready(async () => {
         transportButton('−', () => void volumeBy(-10), false, 'Decrease volume'),
         ui.text({ content: `Volume ${state.volume}%`, size: 11, color: MUTED }),
         transportButton('+', () => void volumeBy(10), false, 'Increase volume'),
-        labeledButton(loading.value ? 'Refreshing…' : 'Refresh', () => void refresh(), 'ghost', 'Refresh'),
+        labeledButton(loading.value ? 'Refreshing…' : 'Refresh', () => void refresh(), 'outline', 'Refresh'),
       ]),
       ...(state.previewUrl
         ? [ui.media({ kind: 'audio', url: state.previewUrl, width: 300, height: 44 })]
@@ -317,13 +319,15 @@ void logseq.ready(async () => {
   }
 
   function resultRow(track: SearchTrack): unknown {
-    return ui.row({ gap: 10, cross: 'center', padding: 9, widthViewport: 0.34, borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
-      track.imageUrl
-        ? ui.image({ url: track.imageUrl, alt: track.name, width: 40, height: 40 })
-        : ui.column({ width: 40, height: 40, background: '#1e293b', cornerRadius: 6 }, []),
-      ui.column({ gap: 2, widthViewport: 0.18 }, [
-        ui.text({ content: clip(track.name, 36), size: 13, weight: 650, color: ink(), lineHeight: 17 }),
-        ui.text({ content: clip(track.artists, 42), size: 11, color: soft(), lineHeight: 15 }),
+    return ui.row({ gap: 10, main: 'space-between', cross: 'center', padding: 10, borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
+      ui.row({ gap: 10, cross: 'center', shrink: 1 }, [
+        track.imageUrl
+          ? ui.image({ url: track.imageUrl, alt: track.name, width: 44, height: 44 })
+          : ui.column({ width: 44, height: 44, background: '#1e293b', cornerRadius: 8 }, []),
+        ui.column({ gap: 2, shrink: 1 }, [
+          ui.text({ content: clip(track.name, 34), size: 13, weight: 650, color: ink(), lineHeight: 17 }),
+          ui.text({ content: clip(track.artists, 40), size: 11, color: soft(), lineHeight: 15 }),
+        ]),
       ]),
       labeledButton('Play', () => void playTrack(track)),
     ])
