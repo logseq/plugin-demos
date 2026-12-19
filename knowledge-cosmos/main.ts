@@ -1,6 +1,7 @@
 import { logseq, ui } from '@logseq/libs'
 
 type RawEdge = [sourceTitle: string, sourceUuid: string, targetTitle: string, targetUuid: string]
+type RawJournal = [uuid: string, day: number]
 type PageMeta = {
   uuid: string
   name?: string
@@ -53,6 +54,11 @@ type ProjectedNode = CosmosNode & {
   radius: number
 }
 
+const JOURNAL_QUERY = `[:find ?uuid ?day
+  :where
+  [?page :block/uuid ?uuid]
+  [?page :block/journal-day ?day]]`
+
 const EDGE_QUERY = `[:find ?st ?su ?tt ?tu
   :where
   [?b :block/page ?sp]
@@ -79,6 +85,12 @@ function normalizeRows(rows: unknown): RawEdge[] {
   return (Array.isArray(rows) ? rows : []).filter((row): row is RawEdge =>
     Array.isArray(row) && row.length >= 4 && row.every((value) => typeof value === 'string')
   ) as RawEdge[]
+}
+
+function normalizeJournalRows(rows: unknown): RawJournal[] {
+  return (Array.isArray(rows) ? rows : []).filter((row): row is RawJournal =>
+    Array.isArray(row) && row.length >= 2 && typeof row[0] === 'string' && typeof row[1] === 'number' && Number.isFinite(row[1])
+  ) as RawJournal[]
 }
 
 function clip(value: string, length = 28): string {
@@ -124,9 +136,18 @@ function timeValue(page: PageMeta): number {
   return created > 1000000000 ? created : updated > 1000000000 ? updated : 0
 }
 
-function isJournal(page: PageMeta): boolean {
-  const text = `${page.title ?? ''} ${page.name ?? ''}`
-  return page.type === 'journal' || /\d{1,2}(st|nd|rd|th), \d{4}/i.test(text) || /^\d{4}[-_]\d{2}[-_]\d{2}/.test(text)
+function journalDayMs(day: number): number {
+  if (!Number.isFinite(day) || day <= 0) return 0
+  const year = Math.floor(day / 10000)
+  const month = Math.floor((day % 10000) / 100)
+  const date = Math.floor(day % 100)
+  if (year < 1000 || month < 1 || month > 12 || date < 1 || date > 31) return 0
+  return Date.UTC(year, month - 1, date)
+}
+
+function pageTime(page: PageMeta, journalDays: Map<string, number>): number {
+  const journalDay = journalDays.get(page.uuid)
+  return journalDay ? journalDayMs(journalDay) : timeValue(page)
 }
 
 function tokenKey(title: string): string {
@@ -482,6 +503,8 @@ void logseq.ready(async () => {
       const allPages = ((await logseq.Editor.getAllPages()) as PageMeta[])
         .filter((page) => page?.uuid && (page.title || page.name))
       const rows = normalizeRows(await logseq.DB.q(EDGE_QUERY))
+      const journalRows = normalizeJournalRows(await logseq.DB.q(JOURNAL_QUERY))
+      const journalDays = new Map(journalRows.map(([uuid, day]) => [uuid, day]))
       const validIds = new Set(allPages.map((page) => page.uuid))
       const degrees = new Map<string, number>()
       const pairKeys = new Set<string>()
@@ -498,7 +521,7 @@ void logseq.ready(async () => {
       }
       const ranked = [...allPages].sort((a, b) =>
         (degrees.get(b.uuid) ?? 0) - (degrees.get(a.uuid) ?? 0)
-        || timeValue(b) - timeValue(a)
+        || pageTime(b, journalDays) - pageTime(a, journalDays)
         || String(a.title ?? a.name).localeCompare(String(b.title ?? b.name))
       ).slice(0, MAX_NODES)
       const chosen = new Set(ranked.map((page) => page.uuid))
@@ -508,7 +531,7 @@ void logseq.ready(async () => {
         chosenDegrees.set(edge.source, (chosenDegrees.get(edge.source) ?? 0) + 1)
         chosenDegrees.set(edge.target, (chosenDegrees.get(edge.target) ?? 0) + 1)
       }
-      const times = ranked.map(timeValue).filter((value) => value > 0).sort((a, b) => a - b)
+      const times = ranked.map((page) => pageTime(page, journalDays)).filter((value) => value > 0).sort((a, b) => a - b)
       const minTime = times[0] ?? 0
       const maxTime = times[times.length - 1] ?? minTime
       const fallbackStep = minTime && maxTime > minTime ? (maxTime - minTime) / Math.max(1, ranked.length) : 86400000
@@ -517,9 +540,9 @@ void logseq.ready(async () => {
         title: String(page.title ?? page.name ?? 'Untitled'),
         cluster: tokenKey(String(page.title ?? page.name ?? 'notes')),
         color: CLUSTER_COLORS[0],
-        createdAt: timeValue(page) || (minTime ? minTime + index * fallbackStep : index * fallbackStep),
+        createdAt: pageTime(page, journalDays) || (minTime ? minTime + index * fallbackStep : index * fallbackStep),
         degree: chosenDegrees.get(page.uuid) ?? 0,
-        journal: isJournal(page),
+        journal: journalDays.has(page.uuid),
         x: 0,
         y: 0,
         z: 0,
