@@ -318,17 +318,44 @@ void logseq.ready(async () => {
     return `"${escaped}"`
   }
 
+  function nativeLowercaseNeedleVariants(value: string): string[] {
+    let variants = ['']
+    for (const char of value) {
+      const lower = char.toLowerCase()
+      const upper = char.toUpperCase()
+      const nonAsciiCased = char.codePointAt(0)! > 127 && lower !== upper
+      if (nonAsciiCased && variants.length * 2 <= 16) {
+        variants = [
+          ...variants.map((prefix) => prefix + lower),
+          ...variants.map((prefix) => prefix + upper),
+        ]
+      } else {
+        variants = variants.map((prefix) => prefix + lower)
+      }
+    }
+    return [...new Set(variants)]
+  }
+
   function globalFilterClauses(needle: string): string {
     const normalized = needle.trim().toLowerCase()
     if (!normalized) return ''
-    const literal = ednString(normalized)
+    /* Native DataScript lowercases only ASCII letters. Generate the small
+       bounded set of non-ASCII case variants so café also matches CAFÉ after
+       the database folds CAFÉ to cafÉ. */
+    const variants = nativeLowercaseNeedleVariants(normalized)
+    const clauses = variants.flatMap((variant) => {
+      const literal = ednString(variant)
+      return [
+        `[(clojure.string/includes? ?slow ${literal})]`,
+        `[(clojure.string/includes? ?tlow ${literal})]`,
+      ]
+    }).join('\n        ')
     return `[?sp :block/title ?stitle]
       [?tp :block/title ?ttitle]
       [(clojure.string/lower-case ?stitle) ?slow]
       [(clojure.string/lower-case ?ttitle) ?tlow]
       (or-join [?slow ?tlow]
-        [(clojure.string/includes? ?slow ${literal})]
-        [(clojure.string/includes? ?tlow ${literal})])`
+        ${clauses})`
   }
 
   const EDGE_PAGE_SIZE = 160
