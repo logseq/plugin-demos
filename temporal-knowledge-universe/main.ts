@@ -526,11 +526,25 @@ void logseq.ready(async () => {
       }
       flushEdges()
       const selected = visible.nodes.find((node) => node.id === selectedId.value)
-      const labelCandidates = [...visible.nodes]
-        .sort((a, b) => b.degree - a.degree || a.title.localeCompare(b.title))
-        .slice(0, 7)
-      const labeled = new Set(labelCandidates.map((node) => node.id))
-      if (selected) labeled.add(selected.id)
+      const labelBoxes: Array<{ x: number; y: number; width: number; height: number }> = []
+      const collides = (x: number, y: number, width: number, height: number) => labelBoxes.some((box) =>
+        x < box.x + box.width && x + width > box.x && y < box.y + box.height && y + height > box.y
+      )
+      const orderedLabels = [
+        ...(selected ? [selected] : []),
+        ...[...visible.nodes].sort((a, b) => b.degree - a.degree || a.title.localeCompare(b.title)),
+      ]
+      const labeled = new Set<string>()
+      for (const node of orderedLabels) {
+        if (labeled.size >= 7 || labeled.has(node.id) || node.scale <= 0.48) continue
+        const text = clip(node.title, 22)
+        const x = Math.round(node.sx + node.radius + 4)
+        const y = Math.round(node.sy - 8)
+        const width = Math.max(34, text.length * (node.id === selectedId.value ? 7 : 6) + 8)
+        if (collides(x, y, width, 15)) continue
+        labelBoxes.push({ x, y, width, height: 15 })
+        labeled.add(node.id)
+      }
       for (const node of visible.nodes) {
         const isSelected = node.id === selectedId.value
         const diameter = Math.max(2, node.radius * 2)
