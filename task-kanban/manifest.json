@@ -1,0 +1,8 @@
+{
+  "id": "task-kanban",
+  "name": "Task Kanban",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": ["editor-command", "editor-read", "graph-read", "db-query", "graph-write"],
+  "description": "A DB-native task board grouped by Logseq task status."
+}
