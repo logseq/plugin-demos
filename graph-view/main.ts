@@ -193,8 +193,10 @@ function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode
   }
 
   let candidateIds = new Set<string>()
+  const distances = new Map<string, number>()
   if (mode === 'local') {
     candidateIds.add(centerId)
+    distances.set(centerId, 0)
     let frontier = [centerId]
     for (let level = 0; level < depth; level += 1) {
       const next: string[] = []
@@ -202,6 +204,7 @@ function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode
         for (const neighbor of adjacency.get(id) ?? []) {
           if (!candidateIds.has(neighbor)) {
             candidateIds.add(neighbor)
+            distances.set(neighbor, level + 1)
             next.push(neighbor)
           }
         }
@@ -227,12 +230,19 @@ function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode
   const totalCandidateCount = candidateIds.size
   let selected = [...candidateIds]
   if (selected.length > MAX_NODES) {
-    selected.sort((a, b) => {
+    const rank = (a: string, b: string) => {
       if (a === centerId) return -1
       if (b === centerId) return 1
       return (degrees[b] ?? 0) - (degrees[a] ?? 0) || (titles[a] ?? '').localeCompare(titles[b] ?? '')
-    })
-    selected = selected.slice(0, MAX_NODES)
+    }
+    if (mode === 'local' && depth === 2) {
+      const secondHop = selected.filter((id) => distances.get(id) === 2).sort(rank).slice(0, LOCAL_SECOND_HOP_RESERVE)
+      const reserved = new Set(secondHop)
+      const firstHop = selected.filter((id) => !reserved.has(id)).sort(rank).slice(0, MAX_NODES - secondHop.length)
+      selected = [...firstHop, ...secondHop]
+    } else {
+      selected = selected.sort(rank).slice(0, MAX_NODES)
+    }
   }
   const selectedSet = new Set(selected)
   let visibleEdges = allEdges.filter((edge) => selectedSet.has(edge.source) && selectedSet.has(edge.target))
