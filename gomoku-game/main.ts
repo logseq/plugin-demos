@@ -195,12 +195,12 @@ function scoredCandidates(board: number[], player: Player, candidates: number[])
 function chooseAiMove(board: number[], difficulty: 'easy' | 'normal' | 'hard' = 'hard'): number {
   const candidates = candidateMoves(board)
   if (!candidates.length) return -1
-  if (board[112] === EMPTY && candidates.includes(112)) return 112
 
   const win = immediateWinningMove(board, WHITE, candidates)
   if (win >= 0) return win
   const block = immediateWinningMove(board, BLACK, candidates)
   if (block >= 0) return block
+  if (board[112] === EMPTY && candidates.includes(112)) return 112
 
   const scored = scoredCandidates(board, WHITE, candidates)
   if (!scored.length) return candidates[0]
@@ -329,10 +329,14 @@ void logseq.ready(async () => {
     if (winner.value || board.value.every((cell) => cell !== EMPTY)) return
     if (mode.value === 'ai' && turn.value !== BLACK) return
     const player = mode.value === 'ai' ? BLACK : turn.value
-    const scored = scoredCandidates(board.value, player, candidateMoves(board.value))
-    if (!scored.length) return
-    hinted.value = scored[0].index
-    status.value = `Hint: ${playerName(player)} can play ${coordinate(scored[0].index)}.`
+    const candidates = candidateMoves(board.value)
+    const win = immediateWinningMove(board.value, player, candidates)
+    const block = immediateWinningMove(board.value, opponent(player), candidates)
+    const scored = scoredCandidates(board.value, player, candidates)
+    const index = win >= 0 ? win : block >= 0 ? block : scored[0]?.index ?? -1
+    if (index < 0) return
+    hinted.value = index
+    status.value = `Hint: ${playerName(player)} can play ${coordinate(index)}.`
   }
 
   async function syncViewport(): Promise<void> {
