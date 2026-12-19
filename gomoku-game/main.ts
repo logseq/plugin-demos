@@ -234,6 +234,8 @@ void logseq.ready(async () => {
   const winner = logseq.state<0 | Player | 3>(0)
   const winLine = logseq.state<number[]>([])
   const hovered = logseq.state<number>(-1)
+  const hinted = logseq.state<number>(-1)
+  const score = logseq.state({ black: 0, white: 0, draws: 0 })
   const mode = logseq.state<Mode>('ai')
   const difficulty = logseq.state<'easy' | 'normal' | 'hard'>('hard')
   const status = logseq.state('Your move as Black. Click an intersection to begin.')
@@ -254,9 +256,13 @@ void logseq.ready(async () => {
     if (line) {
       winner.value = player
       winLine.value = line
+      score.value = player === BLACK
+        ? { ...score.value, black: score.value.black + 1 }
+        : { ...score.value, white: score.value.white + 1 }
     } else if (moves.value.length === CELLS) {
       winner.value = 3
       winLine.value = []
+      score.value = { ...score.value, draws: score.value.draws + 1 }
     } else {
       turn.value = opponent(player)
     }
@@ -274,6 +280,7 @@ void logseq.ready(async () => {
     }
     board.value = nextBoard
     hovered.value = -1
+    hinted.value = -1
     refreshStatus()
   }
 
@@ -285,6 +292,7 @@ void logseq.ready(async () => {
     winner.value = 0
     winLine.value = []
     hovered.value = -1
+    hinted.value = -1
     status.value = nextMode === 'ai' ? 'Your move as Black. Click an intersection to begin.' : 'Black to move. Click an intersection to place a stone.'
   }
 
@@ -300,12 +308,31 @@ void logseq.ready(async () => {
     for (let position = 0; position < remaining.length; position += 1) {
       nextBoard[remaining[position]] = position % 2 === 0 ? BLACK : WHITE
     }
+    const finishedWinner = winner.value
+    if (finishedWinner === BLACK || finishedWinner === WHITE) {
+      score.value = finishedWinner === BLACK
+        ? { ...score.value, black: Math.max(0, score.value.black - 1) }
+        : { ...score.value, white: Math.max(0, score.value.white - 1) }
+    } else if (finishedWinner === 3) {
+      score.value = { ...score.value, draws: Math.max(0, score.value.draws - 1) }
+    }
     board.value = nextBoard
     moves.value = remaining
     winner.value = 0
     winLine.value = []
+    hinted.value = -1
     turn.value = remaining.length % 2 === 0 ? BLACK : WHITE
     status.value = `Undid ${removeCount === 2 ? 'the last round' : 'the last move'}. ${playerName(turn.value)} to move.`
+  }
+
+  function hint(): void {
+    if (winner.value || board.value.every((cell) => cell !== EMPTY)) return
+    if (mode.value === 'ai' && turn.value !== BLACK) return
+    const player = mode.value === 'ai' ? BLACK : turn.value
+    const scored = scoredCandidates(board.value, player, candidateMoves(board.value))
+    if (!scored.length) return
+    hinted.value = scored[0].index
+    status.value = `Hint: ${playerName(player)} can play ${coordinate(scored[0].index)}.`
   }
 
   async function syncViewport(): Promise<void> {
@@ -428,6 +455,21 @@ void logseq.ready(async () => {
       }))
     }
 
+    if (hinted.value >= 0 && board.value[hinted.value] === EMPTY && !winner.value) {
+      const point = scaledPoint(hinted.value)
+      children.push(ui.positioned({
+        key: 'hint-ring',
+        x: point.x - scaled(16),
+        y: point.y - scaled(16),
+        child: ui.circle({
+          diameter: scaledPx(32),
+          fill: '#38bdf822',
+          stroke: ACCENT,
+          strokeWidth: Math.max(1, scaled(3)),
+        }),
+      }))
+    }
+
     if (hovered.value >= 0 && board.value[hovered.value] === EMPTY && !winner.value) {
       const point = scaledPoint(hovered.value)
       children.push(ui.positioned({
@@ -479,10 +521,12 @@ void logseq.ready(async () => {
         stat('Moves', String(moves.value.length)),
         stat('Last move', moves.value.length ? coordinate(moves.value[moves.value.length - 1]) : '—'),
         stat('Computer', mode.value === 'ai' ? difficulty.value[0].toUpperCase() + difficulty.value.slice(1) : 'Off'),
+        stat('Score B–W', `${score.value.black}–${score.value.white}${score.value.draws ? ` · ${score.value.draws}D` : ''}`),
       ]),
       ui.row({ gap: 8, flexWrap: true }, [
         labeledButton('New game', () => reset(), 'primary'),
         labeledButton('Undo', undo, 'outline'),
+        labeledButton('Hint', hint, 'outline'),
         labeledButton(mode.value === 'ai' ? 'Two players' : 'Vs computer', () => reset(mode.value === 'ai' ? 'local' : 'ai'), 'outline', 'Switch game mode'),
         labeledButton(`AI ${difficulty.value}`, () => {
           difficulty.value = difficulty.value === 'easy' ? 'normal' : difficulty.value === 'normal' ? 'hard' : 'easy'
