@@ -1248,7 +1248,7 @@ async function Tn(e) {
     ye = !1;
   }
 }
-const de = 96, ge = 180, _n = 24, In = 80, An = 320, _t = 80, qn = 1120, Pn = 680, le = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, xn = "#33415566", Be = "#7dd3fc", Cn = "#22d3ee", It = "#c4b5fd", At = "#fbbf24", qt = "#f472b6", Re = "#e2e8f0", ke = "#94a3b8", Pt = "#020617", $e = "#0f172acc", Fe = "#33415580";
+const de = 96, ge = 180, _n = 24, In = 80, An = 320, _t = 240, qn = 1120, Pn = 680, le = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/, xn = "#33415566", Be = "#7dd3fc", Cn = "#22d3ee", It = "#c4b5fd", At = "#fbbf24", qt = "#f472b6", Re = "#e2e8f0", ke = "#94a3b8", Pt = "#020617", $e = "#0f172acc", Fe = "#33415580";
 function ue(e) {
   return typeof e == "string" ? e : "";
 }
