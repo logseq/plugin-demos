@@ -40,21 +40,29 @@ function clipText(value: string, length: number): string {
 }
 
 function decodeEntities(value: string): string {
-  return value
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
-      const code = parseInt(hex, 16)
-      return Number.isFinite(code) ? String.fromCodePoint(code) : ''
-    })
-    .replace(/&#(\d+);/g, (_, decimal) => {
-      const code = parseInt(decimal, 10)
-      return Number.isFinite(code) ? String.fromCodePoint(code) : ''
-    })
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
+  const named: Record<string, string> = {
+    amp: '&',
+    lt: '<',
+    gt: '>',
+    quot: '"',
+    apos: "'",
+    nbsp: ' ',
+    lsquo: '‘',
+    rsquo: '’',
+    ldquo: '“',
+    rdquo: '”',
+    ndash: '–',
+    mdash: '—',
+    hellip: '…',
+  }
+  return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]+);/gi, (whole, body) => {
+    const lower = String(body).toLowerCase()
+    if (lower.startsWith('#x') || lower.startsWith('#')) {
+      const code = lower.startsWith('#x') ? parseInt(lower.slice(2), 16) : parseInt(lower.slice(1), 10)
+      return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '�'
+    }
+    return named[lower] ?? whole
+  })
 }
 
 function attribute(tag: string, name: string): string {
@@ -63,8 +71,30 @@ function attribute(tag: string, name: string): string {
   return match ? decodeEntities(match[2] ?? '').trim() : ''
 }
 
+function taggedElements(html: string, tagName: string): string[] {
+  const tags: string[] = []
+  const opener = new RegExp(`<${tagName}\\b`, 'gi')
+  let match: RegExpExecArray | null
+  while ((match = opener.exec(html))) {
+    let quote = ''
+    for (let index = opener.lastIndex; index < html.length; index += 1) {
+      const character = html[index]
+      if (quote) {
+        if (character === quote) quote = ''
+      } else if (character === '"' || character === "'") {
+        quote = character
+      } else if (character === '>') {
+        tags.push(html.slice(match.index, index + 1))
+        opener.lastIndex = index + 1
+        break
+      }
+    }
+  }
+  return tags
+}
+
 function metaContent(html: string, names: string[]): string {
-  const tags = html.match(/<meta\b[^>]*>/gi) ?? []
+  const tags = taggedElements(html, 'meta')
   for (const wanted of names) {
     for (const tag of tags) {
       const key = attribute(tag, 'property') || attribute(tag, 'name')
@@ -85,6 +115,7 @@ function firstMatch(html: string, patterns: RegExp[]): string {
 }
 
 function htmlToText(html: string): string {
+  const paragraphBreak = '\u0000'
   const cleaned = html
     .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
@@ -92,11 +123,12 @@ function htmlToText(html: string): string {
     .replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ')
     .replace(/<form\b[\s\S]*?<\/form>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<\/(p|div|li|h1|h2|h3|h4|blockquote|section|article)>/gi, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h1|h2|h3|h4|blockquote|section|article)>/gi, paragraphBreak)
+    .replace(/<br\s*\/?>/gi, paragraphBreak)
     .replace(/<[^>]+>/g, ' ')
   return decodeEntities(cleaned)
-    .split('\n')
+    .replace(/\r?\n/g, ' ')
+    .split(paragraphBreak)
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter((line) => line.length >= 36)
     .slice(0, 12)

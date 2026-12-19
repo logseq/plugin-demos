@@ -110,7 +110,7 @@ function L(e, t = !1) {
   const n = Object.entries(r);
   n.length > 32 && i("Resource_limit");
   for (const [o, s] of n)
-    H(o), s === null ? t || i("Invalid_request") : typeof s != "string" && typeof s != "number" && typeof s != "boolean" && i("Unsupported");
+    W(o), s === null ? t || i("Invalid_request") : typeof s != "string" && typeof s != "number" && typeof s != "boolean" && i("Unsupported");
   return Object.fromEntries(n);
 }
 function Re(e) {
@@ -143,7 +143,7 @@ function ke(e) {
   const t = f(e);
   return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((r) => r !== "properties")) && i("Invalid_request"), L("properties" in t ? t.properties : {});
 }
-function H(e) {
+function W(e) {
   return (typeof e != "string" || !e.length || !/^[a-zA-Z0-9_-]+$/.test(e)) && i("Invalid_request"), _(e) > 64 && i("Resource_limit"), e;
 }
 function x(e) {
@@ -186,12 +186,12 @@ function c(e) {
   });
   return de(t);
 }
-function He(e) {
+function We(e) {
   return e !== void 0 && typeof e != "function" ? Promise.reject(new P("Unsupported")) : oe ? e === void 0 ? Promise.resolve() : Promise.reject(new P("Unsupported")) : new Ne(
     (t, r) => se.push({ callback: e, resolve: t, reject: r })
   );
 }
-const We = 32, Le = 8192, Me = 2048;
+const He = 32, Le = 8192, Me = 2048;
 let E = 0;
 function Ve(e) {
   if (e instanceof Error) {
@@ -218,7 +218,7 @@ function Fe(e, t) {
   return n;
 }
 function T(e, t) {
-  if (M.length >= We) {
+  if (M.length >= He) {
     E++;
     return;
   }
@@ -245,7 +245,7 @@ function Ke(e) {
   for (const r of Object.keys(t)) r !== "text" && i("Unsupported");
   return c((r) => r.querySimple(t));
 }
-const ye = /* @__PURE__ */ new Map(), J = /* @__PURE__ */ new Map(), Q = /* @__PURE__ */ new Map();
+const ge = /* @__PURE__ */ new Map(), J = /* @__PURE__ */ new Map(), Q = /* @__PURE__ */ new Map();
 function Ze(e) {
   let t = "";
   for (const r of e) t += `${r.length}:${r}`;
@@ -263,12 +263,12 @@ function Xe(e, t, r) {
   r.set(n, t);
   let o = J.get(n);
   return o || (o = Ge((s) => {
-    const a = ye.get(n);
+    const a = ge.get(n);
     if (a) return a(s);
   }), J.set(n, o)), o;
 }
 function Se(e) {
-  ye.delete(e);
+  ge.delete(e);
   const t = J.get(e);
   return t ? (J.delete(e), t) : null;
 }
@@ -296,7 +296,7 @@ function Ye(e, t) {
       const o = Se(n);
       o && r.push(o);
     }
-  for (const [n, o] of t) ye.set(n, o);
+  for (const [n, o] of t) ge.set(n, o);
   t.size === 0 ? Q.delete(e) : Q.set(e, new Set(t.keys())), Ce(r);
 }
 async function Y(e, t, r, n) {
@@ -329,10 +329,10 @@ async function Y(e, t, r, n) {
   }
   i("Invalid_request");
 }
-const ge = /* @__PURE__ */ new Map();
+const ye = /* @__PURE__ */ new Map();
 let ce = !1, le = !1, ue = !1;
 function Te() {
-  if (ge.size !== 0) {
+  if (ye.size !== 0) {
     if (!U) {
       ue = !0;
       return;
@@ -352,7 +352,7 @@ async function pe(e, t) {
 async function Je() {
   for (; le; ) {
     le = !1;
-    for (const [e, t] of ge)
+    for (const [e, t] of ye)
       try {
         await pe(e, t);
       } catch (r) {
@@ -381,78 +381,78 @@ function b(e, t) {
   for (const r of Object.keys(e))
     t.includes(r) || i("Invalid_request");
 }
-function y(e, t) {
+function g(e, t) {
   return Object.freeze({ type: e, ...t });
 }
-const g = q({
+const y = q({
   text(e) {
-    return typeof e == "string" ? y("text", { content: e }) : (b(e, ["content", "size", "weight", "lineHeight", "color", "mono", "align"]), y("text", e));
+    return typeof e == "string" ? g("text", { content: e }) : (b(e, ["content", "size", "weight", "lineHeight", "color", "mono", "align"]), g("text", e));
   },
   button(e) {
-    return b(e, ["label", "onPress", "variant", "icon", "children"]), typeof e.onPress != "function" && i("Invalid_request"), typeof e.variant == "string" && !["default", "primary", "outline", "ghost", "destructive"].includes(e.variant) && i("Invalid_request"), y("button", e);
+    return b(e, ["label", "onPress", "variant", "icon", "children"]), typeof e.onPress != "function" && i("Invalid_request"), typeof e.variant == "string" && !["default", "primary", "outline", "ghost", "destructive"].includes(e.variant) && i("Invalid_request"), g("button", e);
   },
   input(e) {
-    return b(e, ["value", "placeholder", "onChange", "onSubmit"]), typeof e.onChange != "function" && i("Invalid_request"), y("text-input", e);
+    return b(e, ["value", "placeholder", "onChange", "onSubmit"]), typeof e.onChange != "function" && i("Invalid_request"), g("text-input", e);
   },
   checkbox(e) {
-    return b(e, ["checked", "label", "onToggle"]), typeof e.onToggle != "function" && i("Invalid_request"), y("checkbox", e);
+    return b(e, ["checked", "label", "onToggle"]), typeof e.onToggle != "function" && i("Invalid_request"), g("checkbox", e);
   },
   link(e) {
-    return b(e, ["label", "url"]), y("link", e);
+    return b(e, ["label", "url"]), g("link", e);
   },
   column(e, t) {
-    return Array.isArray(e) ? y("column", { children: e }) : (b(e, ["gap", "padding", "paddingHorizontal", "paddingVertical", "main", "cross", "background", "borderColor", "borderWidth", "cornerRadius", "shadow", "width", "maxWidth", "height", "widthViewport", "heightViewport", "shrink", "children"]), y("column", { ...e, children: t ?? e.children }));
+    return Array.isArray(e) ? g("column", { children: e }) : (b(e, ["gap", "padding", "paddingHorizontal", "paddingVertical", "main", "cross", "background", "borderColor", "borderWidth", "cornerRadius", "shadow", "width", "maxWidth", "height", "widthViewport", "heightViewport", "shrink", "children"]), g("column", { ...e, children: t ?? e.children }));
   },
   row(e, t) {
-    return Array.isArray(e) ? y("row", { children: e }) : (b(e, ["gap", "padding", "paddingHorizontal", "paddingVertical", "main", "cross", "background", "borderColor", "borderWidth", "cornerRadius", "shadow", "width", "maxWidth", "height", "widthViewport", "heightViewport", "shrink", "flexWrap", "children"]), e && typeof e == "object" && "flexWrap" in e && typeof e.flexWrap != "boolean" && !V.has(e.flexWrap) && i("Invalid_request"), y("row", { ...e, children: t ?? e.children }));
+    return Array.isArray(e) ? g("row", { children: e }) : (b(e, ["gap", "padding", "paddingHorizontal", "paddingVertical", "main", "cross", "background", "borderColor", "borderWidth", "cornerRadius", "shadow", "width", "maxWidth", "height", "widthViewport", "heightViewport", "shrink", "flexWrap", "children"]), e && typeof e == "object" && "flexWrap" in e && typeof e.flexWrap != "boolean" && !V.has(e.flexWrap) && i("Invalid_request"), g("row", { ...e, children: t ?? e.children }));
   },
   grid(e, t) {
-    if (Array.isArray(e)) return y("grid", { columns: 1, children: e });
+    if (Array.isArray(e)) return g("grid", { columns: 1, children: e });
     b(e, ["columns", "gap", "padding", "children"]);
     const r = e.columns;
-    return typeof r != "number" && !(r !== null && typeof r == "object" && V.has(r)) && i("Invalid_request"), y("grid", { ...e, children: t ?? e.children });
+    return typeof r != "number" && !(r !== null && typeof r == "object" && V.has(r)) && i("Invalid_request"), g("grid", { ...e, children: t ?? e.children });
   },
   /* host-painted vector circle primitive for compact swatches and
      affordances. Geometry is logical pixels before canvas scaling. */
   circle(e) {
-    return b(e, ["diameter", "fill", "stroke", "strokeWidth"]), y("circle", e);
+    return b(e, ["diameter", "fill", "stroke", "strokeWidth"]), g("circle", e);
   },
   /* normalized 0..1 scalar input; callers map it into their own units. */
   slider(e) {
-    return b(e, ["value", "label", "onChange"]), typeof e.onChange != "function" && i("Invalid_request"), y("slider", e);
+    return b(e, ["value", "label", "onChange"]), typeof e.onChange != "function" && i("Invalid_request"), g("slider", e);
   },
   /* first child is the layout base; later children float over it. Wrap
      floating children in ui.align to choose an edge or corner. */
   overlay(e, t) {
-    return Array.isArray(e) ? y("overlay", { children: e }) : (b(e, ["alignment", "children"]), y("overlay", { ...e, children: t ?? e.children }));
+    return Array.isArray(e) ? g("overlay", { children: e }) : (b(e, ["alignment", "children"]), g("overlay", { ...e, children: t ?? e.children }));
   },
   align(e) {
-    return b(e, ["alignment", "child"]), y("align", e);
+    return b(e, ["alignment", "child"]), g("align", e);
   },
   /* pointer-enter/leave wrapper for hover-reveal chrome. The callback
      receives {hovered:boolean}; opacity is ordinary reactive tree data. */
   hoverable(e) {
-    return b(e, ["child", "opacity", "onHover"]), typeof e.onHover != "function" && i("Invalid_request"), y("hoverable", e);
+    return b(e, ["child", "opacity", "onHover"]), typeof e.onHover != "function" && i("Invalid_request"), g("hoverable", e);
   },
   scroll(e, t) {
-    return t !== void 0 && t !== "vertical" && t !== "horizontal" && !(t !== null && typeof t == "object" && V.has(t)) && i("Invalid_request"), y("scroll", t === void 0 ? { child: e } : { child: e, orientation: t });
+    return t !== void 0 && t !== "vertical" && t !== "horizontal" && !(t !== null && typeof t == "object" && V.has(t)) && i("Invalid_request"), g("scroll", t === void 0 ? { child: e } : { child: e, orientation: t });
   },
   divider() {
-    return y("divider", {});
+    return g("divider", {});
   },
   spacer(e) {
-    return y("spacer", e === void 0 ? {} : { size: e });
+    return g("spacer", e === void 0 ? {} : { size: e });
   },
   progress(e) {
-    return y("progress", { value: e });
+    return g("progress", { value: e });
   },
   /* drawing surface for positioned declarative content and typed connector
      paths. Children come from ui.positioned/ui.path so paths cannot escape
      the canvas coordinate space. */
   canvas(e, t) {
-    return Array.isArray(e) ? y("canvas", { children: e }) : (b(e, ["children", "background", "offsetX", "offsetY", "scale", "panEnabled", "zoomEnabled", "cursor", "onPointer", "onWheel", "onViewport", "onMeasure"]), (e.onViewport !== void 0 && typeof e.onViewport != "function" || e.onPointer !== void 0 && typeof e.onPointer != "function" || e.onWheel !== void 0 && typeof e.onWheel != "function" || e.onMeasure !== void 0 && typeof e.onMeasure != "function" || e.panEnabled !== void 0 && typeof e.panEnabled != "boolean" || e.zoomEnabled !== void 0 && typeof e.zoomEnabled != "boolean" || /* state refs unwrap at serialization time, so only validate plain
+    return Array.isArray(e) ? g("canvas", { children: e }) : (b(e, ["children", "background", "offsetX", "offsetY", "scale", "panEnabled", "zoomEnabled", "cursor", "onPointer", "onWheel", "onViewport", "onMeasure"]), (e.onViewport !== void 0 && typeof e.onViewport != "function" || e.onPointer !== void 0 && typeof e.onPointer != "function" || e.onWheel !== void 0 && typeof e.onWheel != "function" || e.onMeasure !== void 0 && typeof e.onMeasure != "function" || e.panEnabled !== void 0 && typeof e.panEnabled != "boolean" || e.zoomEnabled !== void 0 && typeof e.zoomEnabled != "boolean" || /* state refs unwrap at serialization time, so only validate plain
     strings here; resolved values are still validated host-side */
-    typeof e.cursor == "string" && e.cursor !== "pencil") && i("Invalid_request"), y("canvas", {
+    typeof e.cursor == "string" && e.cursor !== "pencil") && i("Invalid_request"), g("canvas", {
       ...e,
       children: t ?? e.children
     }));
@@ -471,24 +471,24 @@ const g = q({
      props are logical pixels before canvas scaling; min/max constraints
      mirror CSS image sizing while preserving the host's aspect handling. */
   image(e) {
-    return b(e, ["url", "alt", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight"]), y("image", e);
+    return b(e, ["url", "alt", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight"]), g("image", e);
   },
   /* embedded remote audio/video playback. The host owns the platform
      player, controls and codec fallback; plugins supply only the media
      kind, URL and logical dimensions. */
   media(e) {
-    return b(e, ["kind", "url", "width", "height"]), e.kind !== "audio" && e.kind !== "video" && i("Invalid_request"), y("media", e);
+    return b(e, ["kind", "url", "width", "height"]), e.kind !== "audio" && e.kind !== "video" && i("Invalid_request"), g("media", e);
   },
   /* host-typeset KaTeX math. display=true uses displayMode; the host
      owns platform rendering and may fall back to source text. */
   math(e) {
-    return b(e, ["tex", "display", "color", "fontSize"]), y("math", e);
+    return b(e, ["tex", "display", "color", "fontSize"]), g("math", e);
   },
   /* Inline rich-text flow: mixed emphasis, internal/external links and
      inline images wrap as one paragraph-like flow. This is generic content
      vocabulary, unlike adjacent text/link nodes which are discrete blocks. */
   richText(e) {
-    return Array.isArray(e) ? y("rich-text", { runs: e }) : (b(e, ["runs"]), y("rich-text", e));
+    return Array.isArray(e) ? g("rich-text", { runs: e }) : (b(e, ["runs"]), g("rich-text", e));
   },
   /* Generic drag vocabulary. dropTarget only registers geometry/identity;
      dragSource owns pointer capture and emits lifecycle edges carrying the
@@ -496,7 +496,7 @@ const g = q({
      Plugins compose these primitives for kanban reorder, palettes, resize
      handles, or any other drag interaction — the host has no domain model. */
   dropTarget(e) {
-    return b(e, ["key", "group", "child"]), y("drop-target", e);
+    return b(e, ["key", "group", "child"]), g("drop-target", e);
   },
   dragSource(e) {
     b(
@@ -505,13 +505,13 @@ const g = q({
     );
     for (const t of [e.onDragStart, e.onDragOver, e.onDrop, e.onDragCancel])
       t !== void 0 && typeof t != "function" && i("Invalid_request");
-    return y("drag-source", e);
+    return g("drag-source", e);
   },
   /* host-rendered outliner block embed: the host renders and edits the
      block with the sidebar machinery — plugins never reimplement block
      rendering */
   block(e) {
-    return b(e, ["uuid", "editable"]), y("block", e);
+    return b(e, ["uuid", "editable"]), g("block", e);
   }
 });
 function Z(e, t, r) {
@@ -555,7 +555,7 @@ function _e(e) {
   }
   i("Invalid_request");
 }
-const W = {
+const H = {
   db: [],
   settings: [],
   theme: [],
@@ -575,12 +575,12 @@ const W = {
   "macro-render": !1
 };
 function S(e, t) {
-  return typeof t != "function" && i("Invalid_request"), W[e].push(t), qe[e] ? Promise.resolve() : c(
+  return typeof t != "function" && i("Invalid_request"), H[e].push(t), qe[e] ? Promise.resolve() : c(
     (r) => r.subscribeEvent(
       e,
       (n, o) => K(n, async () => {
         const s = f(o);
-        for (const a of W[e]) await a(s);
+        for (const a of H[e]) await a(s);
         return [];
       })
     )
@@ -589,8 +589,8 @@ function S(e, t) {
       qe[e] = !0;
     },
     (r) => {
-      const n = W[e].indexOf(t);
-      throw n >= 0 && W[e].splice(n, 1), r;
+      const n = H[e].indexOf(t);
+      throw n >= 0 && H[e].splice(n, 1), r;
     }
   );
 }
@@ -686,7 +686,7 @@ function at(e, t) {
 async function ne(e, t, r) {
   r !== void 0 && typeof r != "function" && i("Invalid_request");
   const n = at(e, t), o = n.key;
-  await c((s) => s.registerSurface(n)), r !== void 0 && (await pe(o, r), ge.set(o, r));
+  await c((s) => s.registerSurface(n)), r !== void 0 && (await pe(o, r), ye.set(o, r));
 }
 function v(e, ...t) {
   const r = f([e, ...t]);
@@ -694,7 +694,7 @@ function v(e, ...t) {
 }
 const G = /* @__PURE__ */ new Set();
 function Pe(e) {
-  typeof e != "function" && i("Invalid_request"), (!$?.grantedCapabilities.includes("graph_read") || !$.grantedCapabilities.includes("db_query")) && i("Permission_denied"), W.db.length || S("db", async (r) => {
+  typeof e != "function" && i("Invalid_request"), (!$?.grantedCapabilities.includes("graph_read") || !$.grantedCapabilities.includes("db_query")) && i("Permission_denied"), H.db.length || S("db", async (r) => {
     for (const n of [...G])
       G.has(n) && await n(r);
   });
@@ -704,7 +704,7 @@ function Pe(e) {
   };
 }
 const p = q({
-  ready: He,
+  ready: We,
   get baseInfo() {
     return $ || i("Invalid_request"), $;
   },
@@ -722,7 +722,7 @@ const p = q({
       const o = f(r);
       Array.isArray(o) || i("Invalid_request"), o.length > 32 && i("Resource_limit");
       for (const s of o)
-        (!s || typeof s != "object" || Array.isArray(s)) && i("Invalid_request"), H(s.name);
+        (!s || typeof s != "object" || Array.isArray(s)) && i("Invalid_request"), W(s.name);
       return v("createTagWithProperties", e, n, o);
     },
     upsertProperty(e, t = {}, r = {}) {
@@ -906,7 +906,7 @@ const p = q({
       const a = "properties" in s ? s.properties : {};
       (!a || typeof a != "object" || Array.isArray(a)) && i("Invalid_request"), Object.keys(a).length > 32 && i("Resource_limit");
       for (const [l, m] of Object.entries(a))
-        H(l), m !== null && !["string", "number", "boolean"].includes(typeof m) && i("Unsupported");
+        W(l), m !== null && !["string", "number", "boolean"].includes(typeof m) && i("Unsupported");
       return c(
         (l) => l.updateBlock(
           n,
@@ -916,7 +916,7 @@ const p = q({
       );
     },
     upsertBlockProperty(e, t, r, n) {
-      const o = u(e), s = H(t), a = f(r);
+      const o = u(e), s = W(t), a = f(r);
       if (a === null && i("Invalid_request"), Array.isArray(a) || n?.reset || n?.entityId) {
         const l = f(n ?? {});
         for (const [m, w] of Object.entries(l))
@@ -933,7 +933,7 @@ const p = q({
       return typeof a != "string" && typeof a != "number" && typeof a != "boolean" && i("Unsupported"), $e(n, ["reset", "entityId"], !0), c((l) => l.upsertBlockProperty(o, s, a));
     },
     removeBlockProperty(e, t) {
-      const r = u(e), n = H(t);
+      const r = u(e), n = W(t);
       return c((o) => o.removeBlockProperty(r, n));
     },
     getPageLinkedReferences(e) {
@@ -959,7 +959,7 @@ const p = q({
     querySimple: Ke
   }),
   state: et,
-  ui: g,
+  ui: y,
   useSettingsSchema(e) {
     if (!R) return Promise.reject(new P("Unsupported"));
     (!Array.isArray(e) || e.length > 64) && i("Invalid_request");
@@ -1219,7 +1219,7 @@ async function K(e, t) {
     }
   }
 }
-async function qt(e) {
+async function At(e) {
   if (R && i("Invalid_request"), oe) return [];
   R = !0;
   try {
@@ -1248,7 +1248,7 @@ async function qt(e) {
     R = !1;
   }
 }
-const je = "#111827", X = "#64748b", ct = "#94a3b8", lt = "#fffdf7", ut = "#e2e8f0", ft = "#2563eb", dt = "#059669", yt = "#b45309", gt = 160, pt = 1200;
+const je = "#111827", X = "#64748b", ct = "#94a3b8", lt = "#fffdf7", ut = "#e2e8f0", ft = "#2563eb", dt = "#059669", gt = "#b45309", yt = 160, pt = 1200;
 function ht(e) {
   return typeof e == "string" ? e.trim() : "";
 }
@@ -1257,20 +1257,55 @@ function B(e, t) {
   return r.length > t ? `${r.slice(0, t - 1).join("")}…` : r.join("");
 }
 function he(e) {
-  return e.replace(/&#x([0-9a-f]+);/gi, (t, r) => {
-    const n = parseInt(r, 16);
-    return Number.isFinite(n) ? String.fromCodePoint(n) : "";
-  }).replace(/&#(\d+);/g, (t, r) => {
-    const n = parseInt(r, 10);
-    return Number.isFinite(n) ? String.fromCodePoint(n) : "";
-  }).replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"').replace(/&#39;|&apos;/gi, "'");
+  const t = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    nbsp: " ",
+    lsquo: "‘",
+    rsquo: "’",
+    ldquo: "“",
+    rdquo: "”",
+    ndash: "–",
+    mdash: "—",
+    hellip: "…"
+  };
+  return e.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]+);/gi, (r, n) => {
+    const o = String(n).toLowerCase();
+    if (o.startsWith("#x") || o.startsWith("#")) {
+      const s = o.startsWith("#x") ? parseInt(o.slice(2), 16) : parseInt(o.slice(1), 10);
+      return Number.isInteger(s) && s >= 0 && s <= 1114111 ? String.fromCodePoint(s) : "�";
+    }
+    return t[o] ?? r;
+  });
 }
 function ie(e, t) {
   const r = new RegExp(`${t}\\s*=\\s*(["'])(.*?)\\1`, "i"), n = e.match(r);
   return n ? he(n[2] ?? "").trim() : "";
 }
+function bt(e, t) {
+  const r = [], n = new RegExp(`<${t}\\b`, "gi");
+  let o;
+  for (; o = n.exec(e); ) {
+    let s = "";
+    for (let a = n.lastIndex; a < e.length; a += 1) {
+      const l = e[a];
+      if (s)
+        l === s && (s = "");
+      else if (l === '"' || l === "'")
+        s = l;
+      else if (l === ">") {
+        r.push(e.slice(o.index, a + 1)), n.lastIndex = a + 1;
+        break;
+      }
+    }
+  }
+  return r;
+}
 function N(e, t) {
-  const r = e.match(/<meta\b[^>]*>/gi) ?? [];
+  const r = bt(e, "meta");
   for (const n of t)
     for (const o of r) {
       if ((ie(o, "property") || ie(o, "name")).toLowerCase() !== n) continue;
@@ -1279,26 +1314,23 @@ function N(e, t) {
     }
   return "";
 }
-function bt(e, t) {
+function vt(e, t) {
   for (const r of t) {
     const n = e.match(r);
     if (n?.[1]) return he(n[1]).trim();
   }
   return "";
 }
-function vt(e) {
-  const t = e.replace(/<script\b[\s\S]*?<\/script>/gi, " ").replace(/<style\b[\s\S]*?<\/style>/gi, " ").replace(/<noscript\b[\s\S]*?<\/noscript>/gi, " ").replace(/<svg\b[\s\S]*?<\/svg>/gi, " ").replace(/<form\b[\s\S]*?<\/form>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/<\/(p|div|li|h1|h2|h3|h4|blockquote|section|article)>/gi, `
-`).replace(/<br\s*\/?>/gi, `
-`).replace(/<[^>]+>/g, " ");
-  return he(t).split(`
-`).map((r) => r.replace(/\s+/g, " ").trim()).filter((r) => r.length >= 36).slice(0, 12).join(`
+function mt(e) {
+  const r = e.replace(/<script\b[\s\S]*?<\/script>/gi, " ").replace(/<style\b[\s\S]*?<\/style>/gi, " ").replace(/<noscript\b[\s\S]*?<\/noscript>/gi, " ").replace(/<svg\b[\s\S]*?<\/svg>/gi, " ").replace(/<form\b[\s\S]*?<\/form>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/<\/(p|div|li|h1|h2|h3|h4|blockquote|section|article)>/gi, "\0").replace(/<br\s*\/?>/gi, "\0").replace(/<[^>]+>/g, " ");
+  return he(r).replace(/\r?\n/g, " ").split("\0").map((n) => n.replace(/\s+/g, " ").trim()).filter((n) => n.length >= 36).slice(0, 12).join(`
 
 `);
 }
 function fe(e) {
   return (e.match(/^https?:\/\/([^/?#:]+)/i)?.[1] ?? "").replace(/^www\./i, "").toLowerCase();
 }
-function mt(e) {
+function wt(e) {
   const t = e.trim();
   if (!t) return "";
   const r = /^https?:\/\//i.test(t) ? t : `https://${t}`;
@@ -1306,10 +1338,10 @@ function mt(e) {
 }
 function Oe(e, t) {
   const r = e.replace(/[\[\]]/g, "").replace(/\//g, "-").replace(/\s+/g, " ").trim();
-  return B(r || t, gt);
+  return B(r || t, yt);
 }
-function wt(e, t, r) {
-  const n = bt(t, [/<title[^>]*>([\s\S]*?)<\/title>/i]), o = t.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1] ?? t.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ?? t.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? t, s = vt(o), a = fe(e) || "Untitled clip", l = {
+function kt(e, t, r) {
+  const n = vt(t, [/<title[^>]*>([\s\S]*?)<\/title>/i]), o = t.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1] ?? t.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ?? t.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1] ?? t, s = mt(o), a = fe(e) || "Untitled clip", l = {
     url: e,
     domain: fe(e),
     title: Oe(
@@ -1326,14 +1358,14 @@ function wt(e, t, r) {
   };
   return l.excerpt = B(l.description || s, pt), l;
 }
-function kt() {
+function It() {
   const e = /* @__PURE__ */ new Date(), t = `${e.getMonth() + 1}`.padStart(2, "0"), r = `${e.getDate()}`.padStart(2, "0");
   return `${e.getFullYear()}-${t}-${r}`;
 }
-function It(e, t) {
+function _t(e, t) {
   const r = [
     { content: `Source: [${e.domain || e.url}](${e.url})` },
-    { content: `Clipped: ${kt()}` }
+    { content: `Clipped: ${It()}` }
   ];
   if (e.author && r.push({ content: `Author: ${e.author}` }), e.published && r.push({ content: `Published: ${e.published}` }), e.excerpt && r.push({ content: "Excerpt", children: [{ content: e.excerpt }] }), t && e.content) {
     const o = e.content.split(/\n\n+/).map((s) => B(s, 1800)).filter(Boolean).slice(0, 8).map((s) => ({ content: s }));
@@ -1352,7 +1384,7 @@ function It(e, t) {
     }
   ];
 }
-async function _t(e) {
+async function qt(e) {
   let t = 0, r = "", n = !1;
   return await new Promise((o, s) => {
     p.Network.fetchStream(
@@ -1385,7 +1417,7 @@ p.ready(async () => {
   const e = p.state(""), t = p.state(""), r = p.state(null), n = p.state("Paste a public article URL, then fetch a preview before saving."), o = p.state(!1), s = p.state(!1), a = p.state(!1), l = p.state(null);
   let m = 0;
   async function w() {
-    const d = mt(e.value);
+    const d = wt(e.value);
     if (!d) {
       n.value = "Enter a valid public http(s) URL first.";
       return;
@@ -1394,11 +1426,11 @@ p.ready(async () => {
     const h = ++m;
     o.value = !0, s.value = !1, l.value = null, r.value = null, n.value = `Fetching ${fe(d) || d}…`;
     try {
-      const I = await _t(d);
+      const I = await qt(d);
       if (h !== m) return;
       if (I.statusCode < 200 || I.statusCode >= 300)
         throw new Error(`The page returned HTTP ${I.statusCode}.`);
-      const O = wt(d, I.body, I.truncated);
+      const O = kt(d, I.body, I.truncated);
       r.value = O, t.value = O.title, n.value = `Ready to save “${B(O.title, 72)}”. Review the metadata first.`;
     } catch (I) {
       if (h !== m) return;
@@ -1423,7 +1455,7 @@ p.ready(async () => {
         const h = Oe(t.value || d.title, d.domain || "Untitled clip");
         let I = await p.Editor.getPage(h);
         I?.uuid || (I = await p.Editor.createPage(h, {}, { redirect: !1 }));
-        const O = await p.Editor.insertBatchBlock(I.uuid, It({ ...d, title: h }, a.value), {}), ee = await k(), be = Array.isArray(O) ? ht(O[0]?.uuid) : "";
+        const O = await p.Editor.insertBatchBlock(I.uuid, _t({ ...d, title: h }, a.value), {}), ee = await k(), be = Array.isArray(O) ? ht(O[0]?.uuid) : "";
         if (ee && be)
           try {
             await p.Editor.addBlockTag(be, ee.uuid ?? ee.id);
@@ -1444,52 +1476,52 @@ p.ready(async () => {
   }
   function A(d, h) {
     return h ? [
-      g.row({ gap: 8 }, [
-        g.text({ content: d, size: 12, color: ct }),
-        g.text({ content: h, size: 12, color: X })
+      y.row({ gap: 8 }, [
+        y.text({ content: d, size: 12, color: ct }),
+        y.text({ content: h, size: 12, color: X })
       ])
     ] : [];
   }
   function C(d) {
-    return g.column({ gap: 10, padding: 14, background: lt, borderColor: ut, borderWidth: 1, cornerRadius: 14 }, [
-      g.row({ gap: 8, cross: "center" }, [
-        g.text({ content: "Preview", size: 13, weight: 650, color: ft }),
-        ...d.truncated ? [g.text({ content: "truncated source", size: 11, color: yt })] : []
+    return y.column({ gap: 10, padding: 14, background: lt, borderColor: ut, borderWidth: 1, cornerRadius: 14 }, [
+      y.row({ gap: 8, cross: "center" }, [
+        y.text({ content: "Preview", size: 13, weight: 650, color: ft }),
+        ...d.truncated ? [y.text({ content: "truncated source", size: 11, color: gt })] : []
       ]),
-      g.input({
+      y.input({
         value: t,
         placeholder: "Clip title…",
         onChange: (h) => {
           t.value = String(h?.value ?? "");
         }
       }),
-      g.column({ gap: 5 }, [
+      y.column({ gap: 5 }, [
         ...A("Domain", d.domain),
         ...A("Author", d.author),
         ...A("Published", d.published),
         ...A("URL", B(d.url, 96))
       ]),
-      g.divider(),
-      g.text({ content: d.excerpt || "No article excerpt could be extracted. You can still save the metadata and source link.", size: 13, color: je, lineHeight: 19 }),
-      g.row({ gap: 7, cross: "center" }, [
-        g.checkbox({
+      y.divider(),
+      y.text({ content: d.excerpt || "No article excerpt could be extracted. You can still save the metadata and source link.", size: 13, color: je, lineHeight: 19 }),
+      y.row({ gap: 7, cross: "center" }, [
+        y.checkbox({
           checked: a,
           label: "Include extracted article text",
           onToggle: () => {
             a.value = !a.value;
           }
         }),
-        g.text({ content: "Include extracted article text", size: 12, color: X })
+        y.text({ content: "Include extracted article text", size: 12, color: X })
       ]),
-      g.row({ gap: 8 }, [
-        g.button({
+      y.row({ gap: 8 }, [
+        y.button({
           label: "Save clip",
           variant: "primary",
           onPress: () => {
             j();
           }
         }),
-        g.button({
+        y.button({
           label: "Refetch",
           variant: "outline",
           onPress: () => {
@@ -1503,10 +1535,10 @@ p.ready(async () => {
     { key: "main", title: "Web Clipper", width: 0.72, height: 0.82, chrome: "framed" },
     () => {
       const d = r.value;
-      return g.column({ gap: 12, padding: 2 }, [
-        g.row({ gap: 8, cross: "end" }, [
-          g.column({ widthViewport: 0.5 }, [
-            g.input({
+      return y.column({ gap: 12, padding: 2 }, [
+        y.row({ gap: 8, cross: "end" }, [
+          y.column({ widthViewport: 0.5 }, [
+            y.input({
               value: e,
               placeholder: "https://example.com/article…",
               onChange: (h) => {
@@ -1517,7 +1549,7 @@ p.ready(async () => {
               }
             })
           ]),
-          g.button({
+          y.button({
             label: "Fetch preview",
             variant: "primary",
             onPress: () => {
@@ -1525,11 +1557,11 @@ p.ready(async () => {
             }
           })
         ]),
-        g.text({ content: n.value, size: 12, color: l.value ? dt : X, lineHeight: 17 }),
-        ...d ? [g.scroll(C(d), "vertical")] : [
-          g.column({ main: "center", cross: "center", gap: 10, paddingVertical: 64 }, [
-            g.text({ content: "Clip the substance, not the noise.", size: 18, weight: 650, color: je }),
-            g.text({
+        y.text({ content: n.value, size: 12, color: l.value ? dt : X, lineHeight: 17 }),
+        ...d ? [y.scroll(C(d), "vertical")] : [
+          y.column({ main: "center", cross: "center", gap: 10, paddingVertical: 64 }, [
+            y.text({ content: "Clip the substance, not the noise.", size: 18, weight: 650, color: je }),
+            y.text({
               content: "Fetch a preview, check title and metadata, then save a structured page with a journal receipt.",
               size: 13,
               color: X,
@@ -1538,8 +1570,8 @@ p.ready(async () => {
           ])
         ],
         ...l.value ? [
-          g.row({ gap: 8 }, [
-            g.button({
+          y.row({ gap: 8 }, [
+            y.button({
               label: `Open ${B(l.value.pageTitle, 34)}`,
               variant: "outline",
               onPress: () => {
@@ -1561,5 +1593,5 @@ p.ready(async () => {
   );
 });
 export {
-  qt as run
+  At as run
 };
