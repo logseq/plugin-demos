@@ -841,12 +841,24 @@ void logseq.ready(async () => {
         }
       }
 
-      const labelCandidates = [...projected]
+      const degreeOrdered = [...projected]
         .sort((a, b) => b.degree - a.degree || a.title.localeCompare(b.title))
-        .slice(0, 8)
-      const labeled = new Set(labelCandidates.map((node) => node.id))
-      if (selected) labeled.add(selected.id)
-      const hubs = new Set(labelCandidates.slice(0, 6).map((node) => node.id))
+      const labelBoxes: Array<{ x: number; y: number; width: number; height: number }> = []
+      const collides = (x: number, y: number, width: number, height: number) => labelBoxes.some((box) =>
+        x < box.x + box.width && x + width > box.x && y < box.y + box.height && y + height > box.y
+      )
+      const labeled = new Set<string>()
+      for (const node of [...(selected ? [selected] : []), ...degreeOrdered]) {
+        if (labeled.size >= 8 || labeled.has(node.id) || node.scale <= 0.46) continue
+        const text = clip(node.title, 22)
+        const x = Math.round(node.sx + node.radius + 5)
+        const y = Math.round(node.sy - 8)
+        const width = Math.max(34, text.length * (node.id === selectedId.value ? 7 : 6) + 8)
+        if (collides(x, y, width, 15)) continue
+        labelBoxes.push({ x, y, width, height: 15 })
+        labeled.add(node.id)
+      }
+      const hubs = new Set(degreeOrdered.slice(0, 6).map((node) => node.id))
 
       for (const node of projected) {
         const isSelected = node.id === selectedId.value
