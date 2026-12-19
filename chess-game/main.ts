@@ -32,6 +32,7 @@ const selected = logseq.state<Square | null>(null)
 const pendingPromotion = logseq.state<{ from: Square; to: Square } | null>(null)
 const orientation = logseq.state<'white' | 'black'>('white')
 const mode = logseq.state<Mode>('ai')
+const difficulty = logseq.state<'easy' | 'normal' | 'hard'>('hard')
 const status = logseq.state('White to move. Select a piece to see its legal moves.')
 const layoutVersion = logseq.state(0)
 const canvasView = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272 }
@@ -92,6 +93,36 @@ function boardPoint(square: Square): { x: number; y: number } {
   return { x: PADDING + point.file * CELL + CELL / 2, y: PADDING + point.row * CELL + CELL / 2 }
 }
 
+
+type InternalMove = {
+  from: number
+  to: number
+  piece: PieceSymbol
+  captured?: PieceSymbol
+  promotion?: PromotionPiece
+  flags: number
+}
+
+function squareName(index: number): Square {
+  return `${FILES[index & 15]}${8 - (index >> 4)}` as Square
+}
+
+function rawMoves(): InternalMove[] {
+  /* chess.js does not expose lightweight legal move objects: verbose moves
+     regenerate all legal moves just to compute SAN/FEN, which blows the
+     portable activation CPU budget during search. The bundled version's raw
+     internal move shape is stable within this plugin artifact. */
+  return typeof game._moves === 'function' ? game._moves({ legal: true }) as InternalMove[] : []
+}
+
+function playRaw(move: InternalMove): void {
+  game._makeMove(move)
+}
+
+function undoRaw(): void {
+  game._undoMove()
+}
+
 function legalMoves(square?: Square): Move[] {
   return (square ? game.moves({ verbose: true, square }) : game.moves({ verbose: true })) as Move[]
 }
@@ -124,7 +155,137 @@ function refreshStatus(): void {
   status.value = `${actor}${suffix}`
 }
 
-function chooseAiMove(): Move | null {
+const pawnTable = [
+  0, 0, 0, 0, 0, 0, 0, 0,
+  50, 50, 50, 50, 50, 50, 50, 50,
+  10, 10, 20, 30, 30, 20, 10, 10,
+  5, 5, 10, 25, 25, 10, 5, 5,
+  0, 0, 0, 20, 20, 0, 0, 0,
+  5, -5, -10, 0, 0, -10, -5, 5,
+  5, 10, 10, -20, -20, 10, 10, 5,
+  0, 0, 0, 0, 0, 0, 0, 0,
+]
+const knightTable = [
+  -50, -40, -30, -30, -30, -30, -40, -50,
+  -40, -20, 0, 0, 0, 0, -20, -40,
+  -30, 0, 10, 15, 15, 10, 0, -30,
+  -30, 5, 15, 20, 20, 15, 5, -30,
+  -30, 0, 15, 20, 20, 15, 0, -30,
+  -30, 5, 10, 15, 15, 10, 5, -30,
+  -40, -20, 0, 5, 5, 0, -20, -40,
+  -50, -40, -30, -30, -30, -30, -40, -50,
+]
+const bishopTable = [
+  -20, -10, -10, -10, -10, -10, -10, -20,
+  -10, 0, 0, 0, 0, 0, 0, -10,
+  -10, 0, 5, 10, 10, 5, 0, -10,
+  -10, 5, 5, 10, 10, 5, 5, -10,
+  -10, 0, 10, 10, 10, 10, 0, -10,
+  -10, 10, 10, 10, 10, 10, 10, -10,
+  -10, 5, 0, 0, 0, 0, 5, -10,
+  -20, -10, -10, -10, -10, -10, -10, -20,
+]
+const rookTable = [
+  0, 0, 0, 0, 0, 0, 0, 0,
+  5, 10, 10, 10, 10, 10, 10, 5,
+  -5, 0, 0, 0, 0, 0, 0, -5,
+  -5, 0, 0, 0, 0, 0, 0, -5,
+  -5, 0, 0, 0, 0, 0, 0, -5,
+  -5, 0, 0, 0, 0, 0, 0, -5,
+  -5, 0, 0, 0, 0, 0, 0, -5,
+  0, 0, 0, 5, 5, 0, 0, 0,
+]
+const queenTable = [
+  -20, -10, -10, -5, -5, -10, -10, -20,
+  -10, 0, 0, 0, 0, 0, 0, -10,
+  -10, 0, 5, 5, 5, 5, 0, -10,
+  -5, 0, 5, 5, 5, 5, 0, -5,
+  0, 0, 5, 5, 5, 5, 0, -5,
+  -10, 5, 5, 5, 5, 5, 0, -10,
+  -10, 0, 5, 0, 0, 0, 0, -10,
+  -20, -10, -10, -5, -5, -10, -10, -20,
+]
+const kingTable = [
+  -30, -40, -40, -50, -50, -40, -40, -30,
+  -30, -40, -40, -50, -50, -40, -40, -30,
+  -30, -40, -40, -50, -50, -40, -40, -30,
+  -30, -40, -40, -50, -50, -40, -40, -30,
+  -20, -30, -30, -40, -40, -30, -30, -20,
+  -10, -20, -20, -20, -20, -20, -20, -10,
+  20, 20, 0, 0, 0, 0, 20, 20,
+  20, 30, 10, 0, 0, 10, 30, 20,
+]
+const squareTables: Record<string, number[]> = { p: pawnTable, n: knightTable, b: bishopTable, r: rookTable, q: queenTable, k: kingTable }
+
+function mirrorIndex(index: number): number {
+  return (7 - Math.floor(index / 8)) * 8 + (index % 8)
+}
+
+/* Positive means good for Black, the portable computer side. The piece-square
+   tables are deliberately small, but they stop the one-ply capture greed from
+   shuffling rooks and exposing the king when no tactic is available. */
+function evaluateBlack(): number {
+  let score = 0
+  const rows = game.board()
+  for (let row = 0; row < rows.length; row += 1) {
+    for (let column = 0; column < rows[row].length; column += 1) {
+      const piece = rows[row][column]
+      if (!piece) continue
+      const index = row * 8 + column
+      const tableIndex = piece.color === 'w' ? mirrorIndex(index) : index
+      const value = pieceValues[piece.type] + (squareTables[piece.type]?.[tableIndex] ?? 0)
+      score += piece.color === 'b' ? value : -value
+    }
+  }
+  return score
+}
+
+function moveOrderScore(move: InternalMove): number {
+  let score = 0
+  if (move.captured) score += pieceValues[move.captured] * 10 - pieceValues[move.piece]
+  if (move.promotion) score += pieceValues[move.promotion] * 8
+  if (move.flags & 32 || move.flags & 64) score += 80
+  return score
+}
+
+function orderedMoves(): InternalMove[] {
+  return rawMoves().sort((a, b) => moveOrderScore(b) - moveOrderScore(a))
+}
+
+function play(move: InternalMove): void {
+  playRaw(move)
+}
+
+function undoMove(): void {
+  undoRaw()
+}
+
+function search(depth: number, alpha: number, beta: number, ply: number): number {
+  if (depth <= 0) return evaluateBlack()
+  const maximizing = game.turn() === 'b'
+  const moves = orderedMoves()
+  if (!moves.length) {
+    if (!isCheck()) return 0
+    return maximizing ? -1000000 + ply : 1000000 - ply
+  }
+  let best = maximizing ? -Infinity : Infinity
+  for (const move of moves) {
+    play(move)
+    const score = search(depth - 1, alpha, beta, ply + 1)
+    undoMove()
+    if (maximizing) {
+      best = Math.max(best, score)
+      alpha = Math.max(alpha, score)
+    } else {
+      best = Math.min(best, score)
+      beta = Math.min(beta, score)
+    }
+    if (alpha >= beta) break
+  }
+  return best
+}
+
+function chooseHeuristicMove(): Move | null {
   const moves = legalMoves()
   if (!moves.length) return null
   let best = moves[0]
@@ -147,12 +308,38 @@ function chooseAiMove(): Move | null {
   return best
 }
 
+function chooseAiMove(level: 'easy' | 'normal' | 'hard' = 'hard'): Move | null {
+  if (level === 'easy') {
+    const moves = legalMoves()
+    if (!moves.length) return null
+    const best = chooseHeuristicMove()
+    return Math.random() < 0.28 ? moves[Math.floor(Math.random() * Math.min(8, moves.length))] : best
+  }
+  const moves = orderedMoves()
+  if (!moves.length) return null
+  const depth = level === 'hard' ? 2 : 1
+  const scored: Array<{ move: InternalMove; score: number }> = []
+  let alpha = -Infinity
+  for (const move of moves) {
+    play(move)
+    const score = search(depth - 1, alpha, Infinity, 1)
+    undoMove()
+    scored.push({ move, score })
+    alpha = Math.max(alpha, score)
+  }
+  scored.sort((a, b) => b.score - a.score)
+  const bestScore = scored[0]?.score ?? 0
+  const close = scored.filter((entry) => bestScore - entry.score <= 12)
+  const chosen = (close[Math.floor(Math.random() * close.length)] ?? scored[0]).move
+  return { from: squareName(chosen.from), to: squareName(chosen.to), promotion: chosen.promotion }
+}
+
 function afterMove(): void {
   selected.value = null
   pendingPromotion.value = null
   positionVersion.value += 1
   if (!isGameOver() && mode.value === 'ai' && game.turn() === 'b') {
-    const aiMove = chooseAiMove()
+    const aiMove = chooseAiMove(difficulty.value)
     if (aiMove) {
       game.move({ from: aiMove.from, to: aiMove.to, promotion: aiMove.promotion })
       positionVersion.value += 1
@@ -435,6 +622,7 @@ void logseq.ready(async () => {
         stat('Turn', isGameOver() ? 'Finished' : colorName(game.turn())),
         stat('Half moves', String(history.length)),
         stat('Check', isCheck() ? colorName(game.turn()) : '—'),
+        stat('Computer', mode.value === 'ai' ? difficulty.value[0].toUpperCase() + difficulty.value.slice(1) : 'Off'),
       ]),
       ...promotionControls,
       ui.row({ gap: 8, flexWrap: true }, [
@@ -445,6 +633,11 @@ void logseq.ready(async () => {
           positionVersion.value += 1
         }, 'outline'),
         labeledButton(mode.value === 'ai' ? 'Two players' : 'Vs computer', () => reset(mode.value === 'ai' ? 'local' : 'ai'), 'outline', 'Switch game mode'),
+        labeledButton(`AI ${difficulty.value}`, () => {
+          difficulty.value = difficulty.value === 'easy' ? 'normal' : difficulty.value === 'normal' ? 'hard' : 'easy'
+          status.value = `Computer difficulty set to ${difficulty.value}.`
+          positionVersion.value += 1
+        }, 'outline', 'Switch computer difficulty'),
       ]),
       ui.column({ gap: 7 }, [
         ui.text({ content: 'LATEST MOVES', size: 10, weight: 750, color: MUTED }),
