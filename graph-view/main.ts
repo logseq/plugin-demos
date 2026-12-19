@@ -306,6 +306,31 @@ void logseq.ready(async () => {
       [(tuple ?su ?tu) ?edge]]`
   }
 
+  function ednString(value: string): string {
+    let escaped = ''
+    for (const char of value) {
+      if (char === '\\' || char === '"') escaped += `\\${char}`
+      else if (char === '\n') escaped += '\\n'
+      else if (char === '\r') escaped += '\\r'
+      else if (char === '\t') escaped += '\\t'
+      else escaped += char
+    }
+    return `"${escaped}"`
+  }
+
+  function globalFilterClauses(needle: string): string {
+    const normalized = needle.trim().toLowerCase()
+    if (!normalized) return ''
+    const literal = ednString(normalized)
+    return `[?sp :block/title ?stitle]
+      [?tp :block/title ?ttitle]
+      [(clojure.string/lower-case ?stitle) ?slow]
+      [(clojure.string/lower-case ?ttitle) ?tlow]
+      (or-join [?slow ?tlow]
+        [(clojure.string/includes? ?slow ${literal})]
+        [(clojure.string/includes? ?tlow ${literal})])`
+  }
+
   function scopedEdgeQuery(ids: string[], mode: 'either' | 'both'): string | null {
     const valid = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
     if (!valid.length) return null
@@ -501,10 +526,10 @@ void logseq.ready(async () => {
      because every incident reference is a sample opportunity, so the bounded
      shell preserves the entities that carry the graph structure without
      serializing one row per page in a 10k vault. */
-  async function globalEdgeRows(centerId: string): Promise<GlobalRows> {
+  async function globalEdgeRows(centerId: string, filter: string): Promise<GlobalRows> {
     let sampled: EdgePair[] = []
     for (let round = 0; round < 2; round += 1) {
-      sampled = mergePairs(sampled, await queryEdgePairs(edgePairQuery(GLOBAL_EDGE_SAMPLE_LIMIT)))
+      sampled = mergePairs(sampled, await queryEdgePairs(edgePairQuery(GLOBAL_EDGE_SAMPLE_LIMIT, globalFilterClauses(filter))))
     }
     const endpointFrequency = new Map<string, number>()
     for (const [source, target] of sampled) {
@@ -537,7 +562,7 @@ void logseq.ready(async () => {
       }
       const centerId = text(current?.uuid) || text(current?.name) || text(current?.title)
       const centerTitle = text(current?.title) || text(current?.originalName) || text(current?.name) || 'Current page'
-      const global = mode.value === 'global' ? await globalEdgeRows(centerId) : null
+      const global = mode.value === 'global' ? await globalEdgeRows(centerId, query.value) : null
       const edges = global ? global.rows : await localEdgeRows(centerId, depth.value)
       const chosenCenter = centerId || edges[0]?.[1] || ''
       model.value = buildModel(edges, chosenCenter, centerTitle, mode.value, depth.value, query.value, global?.degrees, global?.scannedNodes ?? 0)
