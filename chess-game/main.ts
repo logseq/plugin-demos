@@ -6,15 +6,15 @@ const CELL = 56
 const PADDING = 30
 const BOARD_SPAN = CELL * 8
 const BOARD_SIZE = BOARD_SPAN + PADDING * 2
-const LIGHT = '#ebdcc0'
-const DARK = '#a8794f'
+const LIGHT = '#f0d9b5'
+const DARK = '#b58863'
 const LAST = '#d8b657'
 const SELECTED = '#f0a44b'
 const CHECK = '#c85656'
 const BOARD_EDGE = '#6b4226'
 const ACCENT = '#7dd3fc'
-const PANEL = '#182235'
-const PANEL_LINE = '#334155'
+const PANEL = '#151a21f2'
+const PANEL_LINE = '#2a323d'
 const INK = '#e5edf7'
 const MUTED = '#91a0b5'
 const WHITE_PIECE = '#f8fafc'
@@ -327,7 +327,7 @@ void logseq.ready(async () => {
         key: 'board-surface',
         x: 0,
         y: 0,
-        child: ui.column({ width: scaledPx(BOARD_SIZE), height: scaledPx(BOARD_SIZE), background: '#5b3822', borderColor: BOARD_EDGE, borderWidth: scaledPx(2), cornerRadius: scaledPx(12) }, []),
+        child: ui.column({ width: scaledPx(BOARD_SIZE), height: scaledPx(BOARD_SIZE), background: '#5b3822', borderColor: BOARD_EDGE, borderWidth: scaledPx(2), cornerRadius: scaledPx(14), shadow: true }, []),
       }),
     ]
 
@@ -362,7 +362,7 @@ void logseq.ready(async () => {
           child: ui.column({ width: scaledPx(CELL), height: scaledPx(CELL), main: 'center', cross: 'center', background }, piece ? [
             ui.text({
               content: glyphs[`${piece.color}${piece.type}`],
-              size: scaledPx(34),
+              size: scaledPx(40),
               weight: 700,
               color: piece.color === 'w' ? WHITE_PIECE : BLACK_PIECE,
             }),
@@ -422,10 +422,13 @@ void logseq.ready(async () => {
       ]),
     ] : []
 
-    const panel = ui.column({ gap: 12, padding: 16, width: canvasView.panelWidth, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 16 }, [
+    const panel = ui.column({ gap: 13, padding: 18, width: canvasView.panelWidth, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 18, shadow: true }, [
       ui.row({ main: 'space-between', cross: 'center' }, [
-        ui.text({ content: 'Chess', size: 21, weight: 750, color: INK }),
-        ui.text({ content: mode.value === 'ai' ? 'vs computer' : 'two players', size: 11, color: ACCENT }),
+        ui.column({ gap: 3 }, [
+          ui.text({ content: 'Chess', size: 22, weight: 750, color: INK }),
+          ui.text({ content: mode.value === 'ai' ? 'VS COMPUTER' : 'TWO PLAYERS', size: 10, weight: 750, color: ACCENT }),
+        ]),
+        labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'ghost', 'Close Chess'),
       ]),
       ui.text({ content: status.value, size: 13, color: isGameOver() ? '#fda4af' : INK, lineHeight: 19 }),
       ui.column({ gap: 7 }, [
@@ -444,17 +447,16 @@ void logseq.ready(async () => {
         labeledButton(mode.value === 'ai' ? 'Two players' : 'Vs computer', () => reset(mode.value === 'ai' ? 'local' : 'ai'), 'outline', 'Switch game mode'),
       ]),
       ui.column({ gap: 7 }, [
-        ui.text({ content: 'Latest moves', size: 11, weight: 700, color: MUTED }),
+        ui.text({ content: 'LATEST MOVES', size: 10, weight: 750, color: MUTED }),
         ...(latestMoves.length ? latestMoves : [ui.text({ content: 'No moves yet.', size: 12, color: MUTED })]),
       ]),
-      ui.text({ content: 'Select a piece to mark its legal moves. Dots are quiet moves; blue rings are captures.', size: 11, color: MUTED, lineHeight: 16 }),
-      labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'outline', 'Close Chess'),
+      ui.text({ content: 'Select a piece. Dots are moves; rings are captures.', size: 11, color: MUTED, lineHeight: 16 }),
     ])
 
     return ui.overlay([
       ui.canvas({
         children,
-        background: '#1f2937',
+        background: '#121416',
         offsetX: canvasView.offsetX,
         offsetY: canvasView.offsetY,
         scale: 1,

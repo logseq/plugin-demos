@@ -33,7 +33,7 @@ function zn(r, e) {
     result: (e.marker && e.marker.result) ?? void 0
   };
 }
-function Hn(r, e) {
+function Wn(r, e) {
   function t() {
     this.constructor = r;
   }
@@ -43,7 +43,7 @@ function xe(r, e, t, n) {
   var i = Error.call(this, r);
   return Object.setPrototypeOf && Object.setPrototypeOf(i, xe.prototype), i.expected = e, i.found = t, i.location = n, i.name = "SyntaxError", i;
 }
-Hn(xe, Error);
+Wn(xe, Error);
 function yt(r, e, t) {
   return t = t || " ", r.length > e ? r : (e -= r.length, t += t.repeat(e), r + t.slice(0, e));
 }
@@ -132,9 +132,9 @@ xe.buildMessage = function(r, e) {
   }
   return "Expected " + l(r) + " but " + d(e) + " found.";
 };
-function Wn(r, e) {
+function Hn(r, e) {
   e = e !== void 0 ? e : {};
-  var t = {}, n = e.grammarSource, i = { pgn: nr }, s = nr, o = "[", l = '"', d = "]", g = ".", _ = "O-O-O", I = "O-O", p = "0-0-0", b = "0-0", x = "$", v = "{", O = "}", M = ";", H = "(", pe = ")", He = "1-0", ht = "0-1", ye = "1/2-1/2", Mr = "*", dt = /^[a-zA-Z]/, Lt = /^[^"]/, We = /^[0-9]/, Ut = /^[.]/, Kt = /^[a-zA-Z1-8\-=]/, Br = /^[+#]/, Ft = /^[!?]/, zt = /^[^}]/, Ht = /^[^\r\n]/, Wt = /^[ \t\r\n]/, Dr = X("tag pair"), Lr = U("[", !1), Vt = U('"', !1), Ur = U("]", !1), Kr = X("tag name"), gt = re([["a", "z"], ["A", "Z"]], !1, !1), Fr = X("tag value"), Qt = re(['"'], !0, !1), zr = X("move number"), Ve = re([["0", "9"]], !1, !1), Hr = U(".", !1), Gt = re(["."], !1, !1), Wr = X("standard algebraic notation"), Vr = U("O-O-O", !1), Qr = U("O-O", !1), Gr = U("0-0-0", !1), Yr = U("0-0", !1), Yt = re([["a", "z"], ["A", "Z"], ["1", "8"], "-", "="], !1, !1), Zr = re(["+", "#"], !1, !1), Xr = X("suffix annotation"), Zt = re(["!", "?"], !1, !1), Jr = X("NAG"), en = U("$", !1), tn = X("brace comment"), rn = U("{", !1), Xt = re(["}"], !0, !1), nn = U("}", !1), sn = X("rest of line comment"), on = U(";", !1), Jt = re(["\r", `
+  var t = {}, n = e.grammarSource, i = { pgn: nr }, s = nr, o = "[", l = '"', d = "]", g = ".", _ = "O-O-O", I = "O-O", p = "0-0-0", b = "0-0", x = "$", v = "{", O = "}", M = ";", W = "(", pe = ")", We = "1-0", ht = "0-1", ye = "1/2-1/2", Mr = "*", dt = /^[a-zA-Z]/, Lt = /^[^"]/, He = /^[0-9]/, Ut = /^[.]/, Kt = /^[a-zA-Z1-8\-=]/, Br = /^[+#]/, Ft = /^[!?]/, zt = /^[^}]/, Wt = /^[^\r\n]/, Ht = /^[ \t\r\n]/, Dr = X("tag pair"), Lr = U("[", !1), Vt = U('"', !1), Ur = U("]", !1), Kr = X("tag name"), gt = re([["a", "z"], ["A", "Z"]], !1, !1), Fr = X("tag value"), Qt = re(['"'], !0, !1), zr = X("move number"), Ve = re([["0", "9"]], !1, !1), Wr = U(".", !1), Gt = re(["."], !1, !1), Hr = X("standard algebraic notation"), Vr = U("O-O-O", !1), Qr = U("O-O", !1), Gr = U("0-0-0", !1), Yr = U("0-0", !1), Yt = re([["a", "z"], ["A", "Z"], ["1", "8"], "-", "="], !1, !1), Zr = re(["+", "#"], !1, !1), Xr = X("suffix annotation"), Zt = re(["!", "?"], !1, !1), Jr = X("NAG"), en = U("$", !1), tn = X("brace comment"), rn = U("{", !1), Xt = re(["}"], !0, !1), nn = U("}", !1), sn = X("rest of line comment"), on = U(";", !1), Jt = re(["\r", `
 `], !0, !1), an = X("variation"), ln = U("(", !1), cn = U(")", !1), un = X("game termination marker"), fn = U("1-0", !1), hn = U("0-1", !1), dn = U("1/2-1/2", !1), gn = U("*", !1), pn = X("whitespace"), er = re([" ", "	", "\r", `
 `], !1, !1), yn = function(a, f) {
     return zn(a, f);
@@ -227,11 +227,11 @@ function Wn(r, e) {
     var a, f, h;
     for (a = u, f = [], h = ir(); h !== t; )
       f.push(h), h = ir();
-    return h = W(), a = _n(f), a;
+    return h = H(), a = _n(f), a;
   }
   function ir() {
     var a, f, h, w, A, N, _e;
-    return y++, a = u, W(), r.charCodeAt(u) === 91 ? (f = o, u++) : (f = t, y === 0 && k(Lr)), f !== t ? (W(), h = xn(), h !== t ? (W(), r.charCodeAt(u) === 34 ? (w = l, u++) : (w = t, y === 0 && k(Vt)), w !== t ? (A = Tn(), r.charCodeAt(u) === 34 ? (N = l, u++) : (N = t, y === 0 && k(Vt)), N !== t ? (W(), r.charCodeAt(u) === 93 ? (_e = d, u++) : (_e = t, y === 0 && k(Ur)), _e !== t ? a = mn(h, A) : (u = a, a = t)) : (u = a, a = t)) : (u = a, a = t)) : (u = a, a = t)) : (u = a, a = t), y--, a === t && y === 0 && k(Dr), a;
+    return y++, a = u, H(), r.charCodeAt(u) === 91 ? (f = o, u++) : (f = t, y === 0 && k(Lr)), f !== t ? (H(), h = xn(), h !== t ? (H(), r.charCodeAt(u) === 34 ? (w = l, u++) : (w = t, y === 0 && k(Vt)), w !== t ? (A = Tn(), r.charCodeAt(u) === 34 ? (N = l, u++) : (N = t, y === 0 && k(Vt)), N !== t ? (H(), r.charCodeAt(u) === 93 ? (_e = d, u++) : (_e = t, y === 0 && k(Ur)), _e !== t ? a = mn(h, A) : (u = a, a = t)) : (u = a, a = t)) : (u = a, a = t)) : (u = a, a = t)) : (u = a, a = t), y--, a === t && y === 0 && k(Dr), a;
   }
   function xn() {
     var a, f, h;
@@ -250,7 +250,7 @@ function Wn(r, e) {
   }
   function $n() {
     var a, f, h;
-    return a = u, f = sr(), W(), h = Bn(), h === t && (h = null), W(), a = vn(f, h), a;
+    return a = u, f = sr(), H(), h = Bn(), h === t && (h = null), H(), a = vn(f, h), a;
   }
   function sr() {
     var a, f, h, w;
@@ -260,10 +260,10 @@ function Wn(r, e) {
   }
   function or() {
     var a, f, h, w, A, N, _e, Ge;
-    if (a = u, W(), On(), W(), f = Nn(), f !== t) {
+    if (a = u, H(), On(), H(), f = Nn(), f !== t) {
       for (h = jn(), h === t && (h = null), w = [], A = ar(); A !== t; )
         w.push(A), A = ar();
-      for (A = W(), N = pt(), N === t && (N = null), _e = [], Ge = lr(); Ge !== t; )
+      for (A = H(), N = pt(), N === t && (N = null), _e = [], Ge = lr(); Ge !== t; )
         _e.push(Ge), Ge = lr();
       a = kn(f, h, w, N, _e);
     } else
@@ -272,10 +272,10 @@ function Wn(r, e) {
   }
   function On() {
     var a, f, h, w, A, N;
-    for (y++, a = u, f = [], h = r.charAt(u), We.test(h) ? u++ : (h = t, y === 0 && k(Ve)); h !== t; )
-      f.push(h), h = r.charAt(u), We.test(h) ? u++ : (h = t, y === 0 && k(Ve));
-    if (r.charCodeAt(u) === 46 ? (h = g, u++) : (h = t, y === 0 && k(Hr)), h !== t) {
-      for (w = W(), A = [], N = r.charAt(u), Ut.test(N) ? u++ : (N = t, y === 0 && k(Gt)); N !== t; )
+    for (y++, a = u, f = [], h = r.charAt(u), He.test(h) ? u++ : (h = t, y === 0 && k(Ve)); h !== t; )
+      f.push(h), h = r.charAt(u), He.test(h) ? u++ : (h = t, y === 0 && k(Ve));
+    if (r.charCodeAt(u) === 46 ? (h = g, u++) : (h = t, y === 0 && k(Wr)), h !== t) {
+      for (w = H(), A = [], N = r.charAt(u), Ut.test(N) ? u++ : (N = t, y === 0 && k(Gt)); N !== t; )
         A.push(N), N = r.charAt(u), Ut.test(N) ? u++ : (N = t, y === 0 && k(Gt));
       f = [f, h, w, A], a = f;
     } else
@@ -294,7 +294,7 @@ function Wn(r, e) {
         A !== t ? (w = [w, A], h = w) : (u = h, h = t);
       } else
         u = h, h = t;
-    return h !== t ? (w = r.charAt(u), Br.test(w) ? u++ : (w = t, y === 0 && k(Zr)), w === t && (w = null), h = [h, w], f = h) : (u = f, f = t), f !== t ? a = r.substring(a, u) : a = f, y--, a === t && (f = t, y === 0 && k(Wr)), a;
+    return h !== t ? (w = r.charAt(u), Br.test(w) ? u++ : (w = t, y === 0 && k(Zr)), w === t && (w = null), h = [h, w], f = h) : (u = f, f = t), f !== t ? a = r.substring(a, u) : a = f, y--, a === t && (f = t, y === 0 && k(Hr)), a;
   }
   function jn() {
     var a, f, h;
@@ -304,10 +304,10 @@ function Wn(r, e) {
   }
   function ar() {
     var a, f, h, w, A;
-    if (y++, a = u, W(), r.charCodeAt(u) === 36 ? (f = x, u++) : (f = t, y === 0 && k(en)), f !== t) {
-      if (h = u, w = [], A = r.charAt(u), We.test(A) ? u++ : (A = t, y === 0 && k(Ve)), A !== t)
+    if (y++, a = u, H(), r.charCodeAt(u) === 36 ? (f = x, u++) : (f = t, y === 0 && k(en)), f !== t) {
+      if (h = u, w = [], A = r.charAt(u), He.test(A) ? u++ : (A = t, y === 0 && k(Ve)), A !== t)
         for (; A !== t; )
-          w.push(A), A = r.charAt(u), We.test(A) ? u++ : (A = t, y === 0 && k(Ve));
+          w.push(A), A = r.charAt(u), He.test(A) ? u++ : (A = t, y === 0 && k(Ve));
       else
         w = t;
       w !== t ? h = r.substring(h, u) : h = w, h !== t ? a = wn(h) : (u = a, a = t);
@@ -332,8 +332,8 @@ function Wn(r, e) {
   function Mn() {
     var a, f, h, w, A;
     if (y++, a = u, r.charCodeAt(u) === 59 ? (f = M, u++) : (f = t, y === 0 && k(on)), f !== t) {
-      for (h = u, w = [], A = r.charAt(u), Ht.test(A) ? u++ : (A = t, y === 0 && k(Jt)); A !== t; )
-        w.push(A), A = r.charAt(u), Ht.test(A) ? u++ : (A = t, y === 0 && k(Jt));
+      for (h = u, w = [], A = r.charAt(u), Wt.test(A) ? u++ : (A = t, y === 0 && k(Jt)); A !== t; )
+        w.push(A), A = r.charAt(u), Wt.test(A) ? u++ : (A = t, y === 0 && k(Jt));
       h = r.substring(h, u), a = In(h);
     } else
       u = a, a = t;
@@ -341,16 +341,16 @@ function Wn(r, e) {
   }
   function lr() {
     var a, f, h, w;
-    return y++, a = u, W(), r.charCodeAt(u) === 40 ? (f = H, u++) : (f = t, y === 0 && k(ln)), f !== t ? (h = sr(), h !== t ? (W(), r.charCodeAt(u) === 41 ? (w = pe, u++) : (w = t, y === 0 && k(cn)), w !== t ? a = Sn(h) : (u = a, a = t)) : (u = a, a = t)) : (u = a, a = t), y--, a === t && y === 0 && k(an), a;
+    return y++, a = u, H(), r.charCodeAt(u) === 40 ? (f = W, u++) : (f = t, y === 0 && k(ln)), f !== t ? (h = sr(), h !== t ? (H(), r.charCodeAt(u) === 41 ? (w = pe, u++) : (w = t, y === 0 && k(cn)), w !== t ? a = Sn(h) : (u = a, a = t)) : (u = a, a = t)) : (u = a, a = t), y--, a === t && y === 0 && k(an), a;
   }
   function Bn() {
     var a, f, h;
-    return y++, a = u, r.substr(u, 3) === He ? (f = He, u += 3) : (f = t, y === 0 && k(fn)), f === t && (r.substr(u, 3) === ht ? (f = ht, u += 3) : (f = t, y === 0 && k(hn)), f === t && (r.substr(u, 7) === ye ? (f = ye, u += 7) : (f = t, y === 0 && k(dn)), f === t && (r.charCodeAt(u) === 42 ? (f = Mr, u++) : (f = t, y === 0 && k(gn))))), f !== t ? (W(), h = pt(), h === t && (h = null), a = En(f, h)) : (u = a, a = t), y--, a === t && (f = t, y === 0 && k(un)), a;
+    return y++, a = u, r.substr(u, 3) === We ? (f = We, u += 3) : (f = t, y === 0 && k(fn)), f === t && (r.substr(u, 3) === ht ? (f = ht, u += 3) : (f = t, y === 0 && k(hn)), f === t && (r.substr(u, 7) === ye ? (f = ye, u += 7) : (f = t, y === 0 && k(dn)), f === t && (r.charCodeAt(u) === 42 ? (f = Mr, u++) : (f = t, y === 0 && k(gn))))), f !== t ? (H(), h = pt(), h === t && (h = null), a = En(f, h)) : (u = a, a = t), y--, a === t && (f = t, y === 0 && k(un)), a;
   }
-  function W() {
+  function H() {
     var a, f;
-    for (y++, a = [], f = r.charAt(u), Wt.test(f) ? u++ : (f = t, y === 0 && k(er)); f !== t; )
-      a.push(f), f = r.charAt(u), Wt.test(f) ? u++ : (f = t, y === 0 && k(er));
+    for (y++, a = [], f = r.charAt(u), Ht.test(f) ? u++ : (f = t, y === 0 && k(er)); f !== t; )
+      a.push(f), f = r.charAt(u), Ht.test(f) ? u++ : (f = t, y === 0 && k(er));
     return y--, f = t, y === 0 && k(pn), a;
   }
   if ($e = s(), e.peg$library)
@@ -1557,8 +1557,8 @@ class ui {
         if (s && s !== x)
           continue;
         for (let O = 0, M = ur[x].length; O < M; O++) {
-          const H = ur[x][O];
-          for (v = b; v += H, !(v & 136); ) {
+          const W = ur[x][O];
+          for (v = b; v += W, !(v & 136); ) {
             if (!this._board[v])
               ue(o, l, b, v, x);
             else {
@@ -1775,7 +1775,7 @@ class ui {
     n !== `\r?
 ` && (e = e.replace(new RegExp(n, "g"), `
 `));
-    const i = Wn(e);
+    const i = Hn(e);
     this.reset();
     const s = i.headers;
     let o = "";
@@ -3250,7 +3250,7 @@ async function as(r) {
     Ce = !1;
   }
 }
-const ct = "abcdefgh", V = 56, ne = 30, xr = V * 8, Se = xr + ne * 2, Di = "#ebdcc0", Li = "#a8794f", Ui = "#d8b657", Ki = "#f0a44b", Fi = "#c85656", zi = "#6b4226", kr = "#7dd3fc", Hi = "#182235", Wi = "#334155", st = "#e5edf7", Ae = "#91a0b5", Vi = "#f8fafc", Qi = "#101827", T = new ui(), ge = Q.state(0), se = Q.state(null), le = Q.state(null), be = Q.state("white"), oe = Q.state("ai"), ee = Q.state("White to move. Select a piece to see its legal moves."), Tr = Q.state(0), J = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272 }, Gi = {
+const ct = "abcdefgh", V = 56, ne = 30, xr = V * 8, Se = xr + ne * 2, Di = "#f0d9b5", Li = "#b58863", Ui = "#d8b657", Ki = "#f0a44b", Fi = "#c85656", zi = "#6b4226", kr = "#7dd3fc", Wi = "#151a21f2", Hi = "#2a323d", st = "#e5edf7", Ae = "#91a0b5", Vi = "#f8fafc", Qi = "#101827", T = new ui(), ge = Q.state(0), se = Q.state(null), le = Q.state(null), be = Q.state("white"), oe = Q.state("ai"), ee = Q.state("White to move. Select a piece to see its legal moves."), Tr = Q.state(0), J = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272 }, Gi = {
   wp: "♙",
   wn: "♘",
   wb: "♗",
@@ -3456,7 +3456,7 @@ Q.ready(async () => {
         key: "board-surface",
         x: 0,
         y: 0,
-        child: P.column({ width: n(Se), height: n(Se), background: "#5b3822", borderColor: zi, borderWidth: n(2), cornerRadius: n(12) }, [])
+        child: P.column({ width: n(Se), height: n(Se), background: "#5b3822", borderColor: zi, borderWidth: n(2), cornerRadius: n(14), shadow: !0 }, [])
       })
     ], o = T.turn(), l = se.value ? ut(se.value) : [], d = /* @__PURE__ */ new Map();
     for (const v of l) {
@@ -3468,33 +3468,33 @@ Q.ready(async () => {
       for (let O = 0; O < 8; O += 1) {
         const M = jr(O, v);
         if (!M) continue;
-        const H = T.get(M), pe = t(ne + O * V), He = t(ne + v * V);
+        const W = T.get(M), pe = t(ne + O * V), We = t(ne + v * V);
         let ye = (O + v) % 2 === (be.value === "white" ? 0 : 1) ? Di : Li;
         _ && (_.from === M || _.to === M) && (ye = Ui), se.value === M && (ye = Ki), I === M && (ye = Fi), s.push(P.positioned({
           key: `square-${M}`,
           x: pe,
-          y: He,
-          child: P.column({ width: n(V), height: n(V), main: "center", cross: "center", background: ye }, H ? [
+          y: We,
+          child: P.column({ width: n(V), height: n(V), main: "center", cross: "center", background: ye }, W ? [
             P.text({
-              content: Gi[`${H.color}${H.type}`],
-              size: n(34),
+              content: Gi[`${W.color}${W.type}`],
+              size: n(40),
               weight: 700,
-              color: H.color === "w" ? Vi : Qi
+              color: W.color === "w" ? Vi : Qi
             })
           ] : [])
         }));
       }
     for (const [v, O] of d) {
-      const M = i(v), H = !!T.get(v) || O.some((pe) => typeof pe.isEnPassant == "function" ? pe.isEnPassant() : pe.flags.includes("e"));
+      const M = i(v), W = !!T.get(v) || O.some((pe) => typeof pe.isEnPassant == "function" ? pe.isEnPassant() : pe.flags.includes("e"));
       s.push(P.positioned({
         key: `dest-${v}`,
-        x: M.x - t(H ? 19 : 8),
-        y: M.y - t(H ? 19 : 8),
+        x: M.x - t(W ? 19 : 8),
+        y: M.y - t(W ? 19 : 8),
         child: P.circle({
-          diameter: n(H ? 38 : 16),
-          fill: H ? "#00000000" : "#38bdf899",
-          stroke: H ? kr : "#0f766e",
-          strokeWidth: H ? n(3) : 1
+          diameter: n(W ? 38 : 16),
+          fill: W ? "#00000000" : "#38bdf899",
+          stroke: W ? kr : "#0f766e",
+          strokeWidth: W ? n(3) : 1
         })
       }));
     }
@@ -3528,10 +3528,13 @@ Q.ready(async () => {
         ie("Bishop", () => et("b"), "outline"),
         ie("Knight", () => et("n"), "outline")
       ])
-    ] : [], x = P.column({ gap: 12, padding: 16, width: J.panelWidth, background: Hi, borderColor: Wi, borderWidth: 1, cornerRadius: 16 }, [
+    ] : [], x = P.column({ gap: 13, padding: 18, width: J.panelWidth, background: Wi, borderColor: Hi, borderWidth: 1, cornerRadius: 18, shadow: !0 }, [
       P.row({ main: "space-between", cross: "center" }, [
-        P.text({ content: "Chess", size: 21, weight: 750, color: st }),
-        P.text({ content: oe.value === "ai" ? "vs computer" : "two players", size: 11, color: kr })
+        P.column({ gap: 3 }, [
+          P.text({ content: "Chess", size: 22, weight: 750, color: st }),
+          P.text({ content: oe.value === "ai" ? "VS COMPUTER" : "TWO PLAYERS", size: 10, weight: 750, color: kr })
+        ]),
+        ie("Close", () => void Q.UI.setPopupVisible("main", !1), "ghost", "Close Chess")
       ]),
       P.text({ content: ee.value, size: 13, color: Fe() ? "#fda4af" : st, lineHeight: 19 }),
       P.column({ gap: 7 }, [
@@ -3549,16 +3552,15 @@ Q.ready(async () => {
         ie(oe.value === "ai" ? "Two players" : "Vs computer", () => Ar(oe.value === "ai" ? "local" : "ai"), "outline", "Switch game mode")
       ]),
       P.column({ gap: 7 }, [
-        P.text({ content: "Latest moves", size: 11, weight: 700, color: Ae }),
+        P.text({ content: "LATEST MOVES", size: 10, weight: 750, color: Ae }),
         ...p.length ? p : [P.text({ content: "No moves yet.", size: 12, color: Ae })]
       ]),
-      P.text({ content: "Select a piece to mark its legal moves. Dots are quiet moves; blue rings are captures.", size: 11, color: Ae, lineHeight: 16 }),
-      ie("Close", () => void Q.UI.setPopupVisible("main", !1), "outline", "Close Chess")
+      P.text({ content: "Select a piece. Dots are moves; rings are captures.", size: 11, color: Ae, lineHeight: 16 })
     ]);
     return P.overlay([
       P.canvas({
         children: s,
-        background: "#1f2937",
+        background: "#121416",
         offsetX: J.offsetX,
         offsetY: J.offsetY,
         scale: 1,
