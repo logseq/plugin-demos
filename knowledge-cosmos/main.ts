@@ -642,7 +642,8 @@ void logseq.ready(async () => {
     if (event.type === 'down') {
       pointerMoves = 0
       const hit = nearestNode(event.x, event.y)
-      if (!hit && event.y >= m.railY - 18) {
+      const onRailControl = event.x >= m.railStart - 8 && event.x <= m.railEnd + 8 && Math.abs(event.y - m.railY) <= 9
+      if (onRailControl || (!hit && event.y >= m.railY - 18)) {
         pointerStart = { x: event.x, y: event.y, rotX: rotX.value, rotY: rotY.value, nodeId: null, mode: 'history', moved: true }
         updateHistoryFromX(event.x)
         return
