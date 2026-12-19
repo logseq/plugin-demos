@@ -362,16 +362,27 @@ void logseq.ready(async () => {
 
   const EDGE_PAGE_SIZE = 160
 
+  type EdgeScopeMode = 'either' | 'both' | 'outside'
+
   function scopedDirectionalEdgeQuery(
     ids: string[],
-    mode: 'either' | 'both',
+    mode: EdgeScopeMode,
     direction: 'outgoing' | 'incoming',
     after?: EdgePair,
+    excludedIds: string[] = [],
   ): string | null {
     const valid = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
     if (!valid.length) return null
     const literals = valid.map((id) => `#uuid "${id}"`).join(' ')
-    const iterableLiterals = valid.map((id) => `#uuid "${id}"`).join(' ')
+    const iterableLiterals = literals
+    const targetExclusions = mode === 'outside'
+      ? [...new Set(excludedIds.filter((id) => UUID_PATTERN.test(id)))]
+        .map((id) => `[(!= ?tu #uuid "${id}")]`).join('\n        ')
+      : ''
+    const sourceExclusions = mode === 'outside'
+      ? [...new Set(excludedIds.filter((id) => UUID_PATTERN.test(id)))]
+        .map((id) => `[(!= ?su #uuid "${id}")]`).join('\n        ')
+      : ''
     const pagination = after
       ? `[(tuple #uuid "${after[0]}" #uuid "${after[1]}") ?floor]
         [(> ?edge ?floor)]`
@@ -382,13 +393,15 @@ void logseq.ready(async () => {
         [?b :block/page ?sp]
         [?b :block/refs ?tp]
         [?tp :block/uuid ?tu]
-        ${mode === 'both' ? `[(ground #{${literals}}) ?target-scope]\n        [(contains? ?target-scope ?tu)]` : ''}`
+        ${mode === 'both' ? `[(ground #{${literals}}) ?target-scope]\n        [(contains? ?target-scope ?tu)]` : ''}
+        ${targetExclusions}`
       : `[(ground [${iterableLiterals}]) [?tu ...]]
         [?tp :block/uuid ?tu]
         [?b :block/refs ?tp]
         [?b :block/page ?sp]
         [?sp :block/uuid ?su]
-        ${mode === 'both' ? `[(ground #{${literals}}) ?source-scope]\n        [(contains? ?source-scope ?su)]` : ''}`
+        ${mode === 'both' ? `[(ground #{${literals}}) ?source-scope]\n        [(contains? ?source-scope ?su)]` : ''}
+        ${sourceExclusions}`
     return `[:find (min ${EDGE_PAGE_SIZE} ?edge)
       :where
       ${clauses}
@@ -444,11 +457,12 @@ void logseq.ready(async () => {
 
   async function queryDirectionalEdgePage(
     ids: string[],
-    mode: 'either' | 'both',
+    mode: EdgeScopeMode,
     direction: 'outgoing' | 'incoming',
     after?: EdgePair,
+    excludedIds: string[] = [],
   ): Promise<{ pairs: EdgePair[]; rawCount: number; after?: EdgePair }> {
-    const queryText = scopedDirectionalEdgeQuery(ids, mode, direction, after)
+    const queryText = scopedDirectionalEdgeQuery(ids, mode, direction, after, excludedIds)
     if (!queryText) return { pairs: [], rawCount: 0 }
     const raw: EdgePair[] = []
     collectEdgePairs(await logseq.DB.q(queryText), raw)
@@ -460,7 +474,7 @@ void logseq.ready(async () => {
     }
   }
 
-  async function queryScopedEdgePairs(ids: string[], mode: 'either' | 'both'): Promise<EdgePair[]> {
+  async function queryScopedEdgePairs(ids: string[], mode: EdgeScopeMode, excludedIds: string[] = []): Promise<EdgePair[]> {
     /* Put the grounded page UUID before the dependent uuid lookup. This lets
        the storage-backed evaluator seek the uuid index for each scoped page
        instead of joining the whole block reference relation. Outgoing and
@@ -475,13 +489,13 @@ void logseq.ready(async () => {
     let merged: EdgePair[] = []
     while ((!outgoingDone || !incomingDone) && merged.length < MAX_EDGES) {
       if (!outgoingDone) {
-        const page = await queryDirectionalEdgePage(ids, mode, 'outgoing', outgoingAfter)
+        const page = await queryDirectionalEdgePage(ids, mode, 'outgoing', outgoingAfter, excludedIds)
         outgoing = mergePairs(outgoing, page.pairs)
         outgoingAfter = page.after
         outgoingDone = page.rawCount < EDGE_PAGE_SIZE
       }
       if (!incomingDone) {
-        const page = await queryDirectionalEdgePage(ids, mode, 'incoming', incomingAfter)
+        const page = await queryDirectionalEdgePage(ids, mode, 'incoming', incomingAfter, excludedIds)
         incoming = mergePairs(incoming, page.pairs)
         incomingAfter = page.after
         incomingDone = page.rawCount < EDGE_PAGE_SIZE
@@ -596,16 +610,20 @@ void logseq.ready(async () => {
     const depthOneRows = await materializeRows(await queryScopedEdgePairs(depthOneIds, 'both'))
     if (localDepth === 1) return mergeRows(firstRows, depthOneRows)
 
-    const expansionIds = [centerId, ...direct.slice(0, LOCAL_EXPANSION_LIMIT).map((neighbor) => neighbor.id)]
-    const touchingRows = await materializeRows(await queryScopedEdgePairs(expansionIds, 'either'))
+    const firstHopIds = [centerId, ...direct.map((neighbor) => neighbor.id)]
+    const expansionIds = direct.slice(0, LOCAL_EXPANSION_LIMIT).map((neighbor) => neighbor.id)
+    const secondHopRows = expansionIds.length
+      ? await materializeRows(await queryScopedEdgePairs(expansionIds, 'outside', firstHopIds))
+      : []
+    const discoveryRows = mergeRows(firstRows, depthOneRows, secondHopRows)
     const titles = new Map<string, string>()
-    for (const row of touchingRows) {
+    for (const row of discoveryRows) {
       titles.set(row[1], row[0] || row[1])
       titles.set(row[3], row[2] || row[3])
     }
-    const selectedIds = rankedCandidateIds(touchingRows, centerId, titles).slice(0, MAX_NODES)
+    const selectedIds = rankedCandidateIds(discoveryRows, centerId, titles).slice(0, MAX_NODES)
     const selectedRows = await materializeRows(await queryScopedEdgePairs(selectedIds, 'both'))
-    return mergeRows(firstRows, touchingRows, selectedRows)
+    return mergeRows(firstRows, depthOneRows, secondHopRows, selectedRows)
   }
 
   type GlobalRows = {
