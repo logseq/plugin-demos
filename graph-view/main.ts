@@ -43,6 +43,7 @@ const LOCAL_DEPTH_TWO_INCIDENT_LIMIT = 360
 const LOCAL_SECOND_HOP_SHELL_LIMIT = 64
 const LOCAL_SECOND_HOP_RESERVE = 24
 const LOCAL_FIRST_HOP_EDGE_LIMIT = 240
+const LOCAL_DEPTH_TWO_FIRST_HOP_EDGE_LIMIT = 640
 const EDGE_SAMPLE_LIMIT = 240
 const GLOBAL_EDGE_SAMPLE_LIMIT = 320
 const TITLE_CHUNK_SIZE = 240
@@ -742,6 +743,7 @@ void logseq.ready(async () => {
   type FirstHopSnapshot = {
     centerId: string
     centerEntity: number
+    scanLimit: number
     rows: RawEdge[]
     pages: Map<number, PageInfo>
     direct: Array<{ id: string; title: string }>
@@ -750,16 +752,21 @@ void logseq.ready(async () => {
 
   let firstHopSnapshot: FirstHopSnapshot | null = null
 
-  async function loadFirstHop(centerId: string, centerEntity: number, titleCache: Map<number, PageInfo>): Promise<FirstHopSnapshot> {
-    if (firstHopSnapshot?.centerId === centerId && firstHopSnapshot.centerEntity === centerEntity) {
+  async function loadFirstHop(centerId: string, centerEntity: number, scanLimit: number, titleCache: Map<number, PageInfo>): Promise<FirstHopSnapshot> {
+    if (
+      firstHopSnapshot?.centerId === centerId &&
+      firstHopSnapshot.centerEntity === centerEntity &&
+      firstHopSnapshot.scanLimit >= scanLimit
+    ) {
       for (const [id, page] of firstHopSnapshot.pages) titleCache.set(id, page)
       return firstHopSnapshot
     }
-    const pairs = await queryScopedEdgePairs([centerEntity], 'either', [], LOCAL_FIRST_HOP_EDGE_LIMIT)
+    const pairs = await queryScopedEdgePairs([centerEntity], 'either', [], scanLimit)
     const material = await materializeEdges(pairs, [centerEntity], titleCache)
     const snapshot = {
       centerId,
       centerEntity,
+      scanLimit,
       rows: material.rows,
       pages: material.pages,
       direct: directNeighbors(material.rows, centerId),
@@ -780,7 +787,7 @@ void logseq.ready(async () => {
 
   async function localEdgeRows(centerId: string, localDepth: 1 | 2, centerEntity: number): Promise<LocalEdgeRowsResult> {
     const titleCache = new Map<number, PageInfo>()
-    const firstHop = await loadFirstHop(centerId, centerEntity, titleCache)
+    const firstHop = await loadFirstHop(centerId, centerEntity, localDepth === 1 ? LOCAL_FIRST_HOP_EDGE_LIMIT : LOCAL_DEPTH_TWO_FIRST_HOP_EDGE_LIMIT, titleCache)
     const firstRows = firstHop.rows
     const pages = new Map(firstHop.pages)
     const entitiesByUuid = new Map<string, number>()
