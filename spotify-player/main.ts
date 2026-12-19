@@ -230,12 +230,37 @@ void logseq.ready(async () => {
   )
   const next = () => action('Next track', () => spotify('/me/player/next', 'POST'))
   const previous = () => action('Previous track', () => spotify('/me/player/previous', 'POST'))
-  const volumeBy = (delta: number) => action('Volume updated', async () => {
-    const playback = (await spotify('/me/player')) as Playback | null
-    const currentVolume = playback?.device?.volume_percent ?? player.value.volume
-    const nextVolume = Math.max(0, Math.min(100, currentVolume + delta))
-    await spotify(`/me/player/volume?volume_percent=${encodeURIComponent(String(nextVolume))}`, 'PUT')
-  })
+  let lastVolumeBucket = -1
+  let pendingVolume: number | null = null
+  let writingVolume = false
+  function queueVolumeWrite(nextVolume: number): void {
+    pendingVolume = Math.max(0, Math.min(100, Math.round(nextVolume)))
+    if (writingVolume) return
+    writingVolume = true
+    void (async () => {
+      while (pendingVolume !== null) {
+        const volume = pendingVolume
+        pendingVolume = null
+        try {
+          await spotify(`/me/player/volume?volume_percent=${encodeURIComponent(String(volume))}`, 'PUT')
+          status.value = `Volume ${volume}% on ${player.value.deviceName}`
+        } catch (error) {
+          status.value = error instanceof Error ? error.message : String(error)
+        }
+      }
+      writingVolume = false
+    })()
+  }
+
+  function volumeSliderChanged(args: unknown): void {
+    const event = args as { value?: number }
+    if (typeof event.value !== 'number') return
+    const bucket = Math.max(0, Math.min(100, Math.round(event.value * 20) * 5))
+    player.value = { ...player.value, volume: bucket }
+    if (bucket === lastVolumeBucket) return
+    lastVolumeBucket = bucket
+    queueVolumeWrite(bucket)
+  }
 
   async function search(): Promise<void> {
     const needle = query.value.trim()
@@ -274,44 +299,78 @@ void logseq.ready(async () => {
   }
 
   function transportButton(label: string, onPress: () => void, primary = false, accessibilityLabel = label): unknown {
-    return labeledButton(acting.value ? '…' : label, onPress, primary ? 'primary' : 'outline', accessibilityLabel)
+    const size = primary ? 58 : 42
+    return ui.button({
+      label: accessibilityLabel,
+      variant: 'ghost',
+      onPress,
+      children: [
+        ui.column({
+          width: size,
+          height: size,
+          main: 'center',
+          cross: 'center',
+          background: primary ? '#f8fafc' : '#ffffff10',
+          borderColor: primary ? '#f8fafc' : '#ffffff22',
+          borderWidth: 1,
+          cornerRadius: primary ? 29 : 21,
+        }, [
+          ui.text({
+            content: acting.value && primary ? '…' : label,
+            size: primary ? 24 : 17,
+            weight: 750,
+            color: primary ? '#020617' : '#e2e8f0',
+            lineHeight: primary ? 28 : 20,
+          }),
+        ]),
+      ],
+    })
+  }
+
+  function progressRail(progress: number): unknown {
+    return ui.column({ width: 270, height: 5, background: '#33415588', cornerRadius: 3 }, [
+      ui.column({ width: Math.max(5, Math.round(270 * progress)), height: 5, background: '#f8fafc', cornerRadius: 3 }, []),
+    ])
   }
 
   function nowPlayingCard(): unknown {
     const state = player.value
     const progress = state.durationMs > 0 ? Math.max(0, Math.min(1, state.progressMs / state.durationMs)) : 0
-    return ui.column({ gap: 10, padding: 14, background: SURFACE, borderColor: BORDER, borderWidth: 1, cornerRadius: 18, shadow: true }, [
-      ui.row({ gap: 12, cross: 'center' }, [
+    return ui.column({ gap: 13, padding: 16, background: '#07111f', borderColor: '#1e3a5f', borderWidth: 1, cornerRadius: 22, shadow: true }, [
+      ui.row({ gap: 15, cross: 'center' }, [
         state.imageUrl
-          ? ui.image({ url: state.imageUrl, alt: state.album || 'Album artwork', width: 80, height: 80 })
-          : ui.column({ width: 80, height: 80, background: '#1e293b', cornerRadius: 12, main: 'center', cross: 'center' }, [
-              ui.text({ content: '♪', size: 34, color: MUTED }),
+          ? ui.image({ url: state.imageUrl, alt: state.album || 'Album artwork', width: 128, height: 128 })
+          : ui.column({ width: 128, height: 128, background: '#102a43', cornerRadius: 16, main: 'center', cross: 'center' }, [
+              ui.text({ content: '♪', size: 54, color: '#7dd3fc' }),
             ]),
-        ui.column({ gap: 5, shrink: 1 }, [
-          ui.text({ content: 'NOW PLAYING', size: 10, weight: 750, color: ACCENT, lineHeight: 13 }),
-          ui.text({ content: clip(state.trackName, 38), size: 20, weight: 750, color: TEXT, lineHeight: 25 }),
-          ui.text({ content: clip(state.artists, 48), size: 13, color: state.empty ? MUTED : '#cbd5e1', lineHeight: 18 }),
-          ui.text({ content: state.album ? clip(state.album, 48) : state.deviceName, size: 11, color: MUTED, lineHeight: 15 }),
+        ui.column({ gap: 7, shrink: 1, main: 'center' }, [
+          ui.row({ gap: 6, cross: 'center' }, [
+            ui.circle({ diameter: 7, fill: state.isPlaying ? ACCENT : '#64748b' }),
+            ui.text({ content: state.isPlaying ? 'PLAYING NOW' : state.empty ? 'SPOTIFY REMOTE' : 'PAUSED', size: 10, weight: 800, color: state.isPlaying ? ACCENT : '#94a3b8', lineHeight: 13 }),
+          ]),
+          ui.text({ content: clip(state.trackName, 34), size: 24, weight: 800, color: '#f8fafc', lineHeight: 29 }),
+          ui.text({ content: clip(state.artists, 48), size: 14, weight: 550, color: state.empty ? MUTED : '#cbd5e1', lineHeight: 19 }),
+          ui.text({ content: state.album ? clip(state.album, 48) : 'Open Spotify on a device, then refresh.', size: 11, color: '#7f8ea3', lineHeight: 15 }),
+          ui.text({ content: state.deviceName, size: 10, weight: 650, color: '#38bdf8', lineHeight: 13 }),
         ]),
       ]),
-      ui.row({ gap: 8, cross: 'center' }, [
-        ui.text({ content: formatMs(state.progressMs), size: 11, color: MUTED }),
-        ui.column({ width: 180, height: 5, background: '#334155', cornerRadius: 3 }, [
-          ui.column({ width: Math.max(4, Math.round(180 * progress)), height: 5, background: ACCENT, cornerRadius: 3 }, []),
+      ui.column({ gap: 5 }, [
+        ui.row({ main: 'space-between', cross: 'center' }, [
+          ui.text({ content: formatMs(state.progressMs), size: 10, color: '#7f8ea3' }),
+          ui.text({ content: formatMs(state.durationMs), size: 10, color: '#7f8ea3' }),
         ]),
-        ui.text({ content: formatMs(state.durationMs), size: 11, color: MUTED }),
+        progressRail(progress),
       ]),
-      ui.row({ gap: 8, main: 'center', cross: 'center', flexWrap: true }, [
-        transportButton('Prev', previous, false, 'Previous track'),
-        transportButton(state.isPlaying ? 'Pause' : 'Play', playPause, true, 'Play or pause'),
-        transportButton('Next', next, false, 'Next track'),
-        transportButton('−', () => void volumeBy(-10), false, 'Decrease volume'),
-        ui.text({ content: `${state.volume}%`, size: 11, color: MUTED }),
-        transportButton('+', () => void volumeBy(10), false, 'Increase volume'),
+      ui.row({ gap: 18, main: 'center', cross: 'center' }, [
+        transportButton('‹', previous, false, 'Previous track'),
+        transportButton(state.isPlaying ? 'Ⅱ' : '▶', playPause, true, 'Play or pause'),
+        transportButton('›', next, false, 'Next track'),
       ]),
-      ...(state.previewUrl
-        ? [ui.media({ kind: 'audio', url: state.previewUrl, width: 300, height: 44 })]
-        : []),
+      ui.row({ gap: 10, main: 'center', cross: 'center' }, [
+        ui.text({ content: 'Volume', size: 10, weight: 650, color: '#7f8ea3' }),
+        ui.slider({ value: Math.max(0, Math.min(1, state.volume / 100)), label: 'Volume', onChange: volumeSliderChanged }),
+        ui.text({ content: `${state.volume}%`, size: 10, color: '#cbd5e1' }),
+      ]),
     ])
   }
 
@@ -342,7 +401,7 @@ void logseq.ready(async () => {
     if (mode) themeMode.value = mode
   })
 
-  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.42, height: 0.66, chrome: 'framed' }, () => {
+  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.44, height: 0.72, chrome: 'framed' }, () => {
     return ui.column({ gap: 12, padding: 4 }, [
       nowPlayingCard(),
       ui.text({ content: status.value, size: 12, color: tokenMissing.value ? failureColor() : soft(), lineHeight: 17 }),
