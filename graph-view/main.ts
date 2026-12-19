@@ -42,7 +42,7 @@ const MAX_ACTIVE_LABELS = 24
 const LOCAL_DEPTH_TWO_INCIDENT_LIMIT = 360
 const LOCAL_SECOND_HOP_SHELL_LIMIT = 64
 const LOCAL_SECOND_HOP_RESERVE = 24
-const LOCAL_FIRST_HOP_EDGE_LIMIT = 640
+const LOCAL_FIRST_HOP_EDGE_LIMIT = 240
 const EDGE_SAMPLE_LIMIT = 240
 const GLOBAL_EDGE_SAMPLE_LIMIT = 320
 const TITLE_CHUNK_SIZE = 240
@@ -161,6 +161,26 @@ function layoutGraph(ids: string[], degrees: Record<string, number>, edges: Grap
       radius: 5 + Math.min(10, Math.sqrt(degrees[id] ?? 0) * 2.2),
     }
   })
+}
+
+function segmentButton(label: string, active: boolean, onPress: () => void) {
+  return ui.button({ label, variant: active ? 'primary' : 'outline', onPress })
+}
+
+function segmentedControl(children: unknown[]) {
+  return ui.row({
+    gap: 2,
+    padding: 2,
+    cross: 'center',
+    background: '#0f172ab8',
+    borderColor: '#33415566',
+    borderWidth: 1,
+    cornerRadius: 10,
+  }, children)
+}
+
+function controlDivider() {
+  return ui.row({ width: 1, height: 22, background: '#33415566' }, [])
 }
 
 function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode: 'local' | 'global', depth: 1 | 2, query: string, globalDegrees?: Map<string, number>, scannedNodes = 0, pinnedSelection?: Set<string>): GraphModel {
@@ -310,6 +330,10 @@ void logseq.ready(async () => {
   const mode = logseq.state<'local' | 'global'>('local')
   const depth = logseq.state<1 | 2>(1)
   const query = logseq.state('')
+  /* Popup visibility already repaints. Keeping this non-reactive avoids
+     serializing the full graph tree during plugin registration, where the
+     QuickJS activation budget is easiest to exceed on large graphs. */
+  let opened = false
   const hovered = logseq.state<string | null>(null)
   const selectedNode = logseq.state<string | null>(null)
   const zoomBucket = logseq.state(1)
@@ -414,6 +438,7 @@ void logseq.ready(async () => {
 
   const EDGE_PAGE_SIZE = 160
   const EDGE_SCAN_MULTIPLIER = 4
+  const INTERNAL_EDGE_SCAN_MULTIPLIER = 2
 
   function entityEdgeKey(a: number, b: number): string {
     return a < b ? `${a}->${b}` : `${b}->${a}`
@@ -553,7 +578,8 @@ void logseq.ready(async () => {
     if (!validIds.length) return []
     const scope = new Set(validIds)
     const boundary = new Set((boundaryIds.length ? boundaryIds : validIds).filter((id) => Number.isFinite(id)))
-    const scanLimit = Math.max(limit, Math.min(960, limit * EDGE_SCAN_MULTIPLIER))
+    const scanMultiplier = mode === 'both' ? INTERNAL_EDGE_SCAN_MULTIPLIER : EDGE_SCAN_MULTIPLIER
+    const scanLimit = Math.max(limit, Math.min(960, limit * scanMultiplier))
     let outgoing: EdgePair[] = []
     let incoming: EdgePair[] = []
     let outgoingAfter: EdgePair | undefined
@@ -988,7 +1014,17 @@ void logseq.ready(async () => {
 
   await logseq.UI.popup({ key: 'main', title: 'Graph View', width: 1, height: 1, chrome: 'frameless' }, () => {
     void viewVersion.value
+    if (!opened) return ui.column({ background: BACKGROUND, heightViewport: 1 }, [])
     const data = model.value
+    if (!data && loading.value) {
+      return ui.overlay([
+        ui.column({ background: BACKGROUND, heightViewport: 1 }, []),
+        ui.align({ alignment: 'center', child: ui.column({ gap: 8, padding: 18, width: 300, cross: 'center', background: GLASS, borderColor: GLASS_LINE, borderWidth: 1, cornerRadius: 16, shadow: true }, [
+          ui.text({ content: 'Scanning relationships…', size: 15, weight: 700, color: TEXT_COLOR, align: 'center' }),
+          ui.text({ content: 'Large graphs open progressively.', size: 12, color: MUTED_COLOR, align: 'center', lineHeight: 16 }),
+        ]) }),
+      ])
+    }
     const children: unknown[] = []
     const adjacency = new Map<string, Set<string>>()
     if (data) {
@@ -1106,26 +1142,46 @@ void logseq.ready(async () => {
     const overviewCard = ui.column({
       gap: 8,
       padding: 12,
-      width: 318,
+      width: 360,
       background: GLASS,
       borderColor: GLASS_LINE,
       borderWidth: 1,
       cornerRadius: 14,
       shadow: true,
     }, [
-      ui.row({ gap: 8, cross: 'center' }, [
-        ui.column({ gap: 2, shrink: 1 }, [
-          ui.text({ content: 'Graph View', size: 17, weight: 700, color: TEXT_COLOR, lineHeight: 21 }),
-          ui.text({ content: mode.value === 'local' ? 'Entity neighborhood' : 'Ranked graph constellation', size: 11, color: MUTED_COLOR, lineHeight: 14 }),
+      ui.column({ gap: 2 }, [
+        ui.text({ content: 'Graph View', size: 17, weight: 700, color: TEXT_COLOR, lineHeight: 21 }),
+        ui.text({ content: mode.value === 'local' ? 'Entity neighborhood' : 'Ranked graph constellation', size: 11, color: MUTED_COLOR, lineHeight: 14 }),
+      ]),
+      ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+        segmentedControl([
+          segmentButton('Local', mode.value === 'local', () => {
+            if (mode.value !== 'local') {
+              mode.value = 'local'
+              void refresh()
+            }
+          }),
+          segmentButton('Global', mode.value === 'global', () => {
+            if (mode.value !== 'global') {
+              mode.value = 'global'
+              void refresh()
+            }
+          }),
         ]),
-        ui.button({
-          label: mode.value === 'local' ? 'Local' : 'Global',
-          variant: 'outline',
-          onPress: () => {
-            mode.value = mode.value === 'local' ? 'global' : 'local'
-            void refresh()
-          },
-        }),
+        ...(mode.value === 'local' ? [segmentedControl([
+          segmentButton('1 hop', depth.value === 1, () => {
+            if (depth.value !== 1) {
+              depth.value = 1
+              void refresh()
+            }
+          }),
+          segmentButton('2 hops', depth.value === 2, () => {
+            if (depth.value !== 2) {
+              depth.value = 2
+              void refresh()
+            }
+          }),
+        ])] : []),
       ]),
       ui.row({ gap: 6, cross: 'center' }, [
         ui.input({
@@ -1142,8 +1198,8 @@ void logseq.ready(async () => {
     ])
 
     const actionCard = ui.row({
-      gap: 6,
-      padding: 8,
+      gap: 4,
+      padding: 5,
       cross: 'center',
       background: GLASS,
       borderColor: GLASS_LINE,
@@ -1151,16 +1207,9 @@ void logseq.ready(async () => {
       cornerRadius: 12,
       shadow: true,
     }, [
-      ...(mode.value === 'local' ? [ui.button({
-        label: `Depth ${depth.value}`,
-        variant: 'outline',
-        onPress: () => {
-          depth.value = depth.value === 1 ? 2 : 1
-          void refresh()
-        },
-      })] : []),
       ui.button({ label: 'Fit', variant: 'outline', onPress: () => void syncHostViewport().then(() => fit()) }),
-      ui.button({ label: 'Close', variant: 'ghost', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
+      controlDivider(),
+      ui.button({ label: 'Close', variant: 'outline', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
     ])
 
     const legendRow = (dot: string, label: string) => ui.row({ gap: 7, cross: 'center' }, [
@@ -1183,13 +1232,9 @@ void logseq.ready(async () => {
         ui.text({ content: `${selected.degree} references · ${selectedNeighbors} visible neighbors`, size: 11, color: MUTED_COLOR, lineHeight: 14 }),
       ]),
       ui.row({ gap: 6, flexWrap: true }, [
-        ui.button({
-          label: 'Open page',
-          variant: 'primary',
-          onPress: () => void logseq.UI.setPopupVisible('main', false).then(() =>
-            logseq.App.navigate({ kind: 'page', uuid: selected.id })
-          ),
-        }),
+        ui.button({ label: 'Open page', variant: 'primary', onPress: () => void logseq.UI.setPopupVisible('main', false).then(() =>
+          logseq.App.navigate({ kind: 'page', uuid: selected.id })
+        ) }),
         ui.button({ label: 'Clear', variant: 'outline', onPress: () => { selectedNode.value = null } }),
       ]),
       ui.text({ content: 'Click another entity to inspect it. Double-click opens it directly.', size: 10, color: '#64748b', lineHeight: 13 }),
@@ -1246,6 +1291,7 @@ void logseq.ready(async () => {
   })
 
   async function openGraph(): Promise<void> {
+    opened = true
     await logseq.UI.setPopupVisible('main', true)
     await refresh()
   }
