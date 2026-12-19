@@ -755,7 +755,10 @@ void logseq.ready(async () => {
     const wheel = args as { x?: number; y?: number; deltaY?: number } | null
     if (!wheel || typeof wheel.deltaY !== 'number') return
     const oldScale = viewport.scale
-    const nextScale = Math.min(3.2, Math.max(0.25, oldScale * Math.exp(wheel.deltaY * 0.0015)))
+    const magnitude = Math.abs(wheel.deltaY)
+    const units = magnitude >= 20 ? magnitude / 100 : magnitude
+    const scaledUnits = Math.min(2, units) * Math.sign(wheel.deltaY)
+    const nextScale = Math.min(3.2, Math.max(0.25, oldScale * Math.exp(scaledUnits * 0.18)))
     if (Math.abs(nextScale - oldScale) < 0.0001) return
     const wx = typeof wheel.x === 'number' ? wheel.x : 0
     const wy = typeof wheel.y === 'number' ? wheel.y : 0
