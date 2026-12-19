@@ -443,7 +443,7 @@ void logseq.ready(async () => {
         offsetX: canvasView.offsetX,
         offsetY: canvasView.offsetY,
         scale: 1,
-        panEnabled: false,
+        panEnabled: true,
         onViewport: (args: unknown) => {
           const viewport = args as { offsetX?: number; offsetY?: number } | null
           if (!viewport || typeof viewport.offsetX !== 'number') return
@@ -476,16 +476,7 @@ void logseq.ready(async () => {
             pointerStart = null
             return
           }
-          if (event?.type === 'move') {
-            const start = pointerStart
-            if (!start || start.mode !== 'pan' || typeof event.x !== 'number' || typeof event.y !== 'number') return
-            const screen = pointerScreen(event.x, event.y)
-            canvasView.offsetX += screen.x - start.screenX
-            canvasView.offsetY += screen.y - start.screenY
-            pointerStart = { ...start, screenX: screen.x, screenY: screen.y }
-            layoutVersion.value += 1
-            return
-          }
+          if (event?.type === 'move') return
           if (event?.type !== 'up') return
           const start = pointerStart
           pointerStart = null
