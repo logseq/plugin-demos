@@ -272,6 +272,7 @@ void logseq.ready(async () => {
   const viewVersion = logseq.state(0)
   const viewport = { offsetX: 180, offsetY: 80, scale: 1 }
   const hostViewport = { width: FIT_WIDTH, height: FIT_HEIGHT }
+  let hostCanvasZoom = false
   let pointerDown: { x: number; y: number; id: string | null } | null = null
   let lastClick: { id: string; at: number } | null = null
 
@@ -281,6 +282,7 @@ void logseq.ready(async () => {
       const host = (info as any)?.viewport
       if (typeof host?.width === 'number' && host.width > 0) hostViewport.width = host.width
       if (typeof host?.height === 'number' && host.height > 0) hostViewport.height = host.height
+      hostCanvasZoom = (info as any)?.features?.canvasZoom === true
     } catch {
       /* Older hosts do not project viewport dimensions yet. */
     }
@@ -762,6 +764,7 @@ void logseq.ready(async () => {
     if (Math.abs(nextScale - oldScale) < 0.0001) return
     const wx = typeof wheel.x === 'number' ? wheel.x : 0
     const wy = typeof wheel.y === 'number' ? wheel.y : 0
+    /* Canvas wheel positions are already projected into world coordinates. */
     const sx = viewport.offsetX + wx * oldScale
     const sy = viewport.offsetY + wy * oldScale
     viewport.scale = nextScale
@@ -1013,14 +1016,16 @@ void logseq.ready(async () => {
         offsetY: viewport.offsetY,
         scale: viewport.scale,
         panEnabled: true,
+        ...(hostCanvasZoom ? { zoomEnabled: true } : { onWheel: zoomAt }),
         onPointer: canvasPointer,
-        onWheel: zoomAt,
         onViewport: (args) => {
           const next = args as { offsetX?: number; offsetY?: number; scale?: number } | null
           if (!next || typeof next.offsetX !== 'number') return
           viewport.offsetX = next.offsetX
           viewport.offsetY = next.offsetY ?? viewport.offsetY
           viewport.scale = next.scale ?? viewport.scale
+          const bucket = viewport.scale >= 1.15 ? 2 : viewport.scale >= 0.7 ? 1 : 0
+          if (zoomBucket.value !== bucket) zoomBucket.value = bucket
         },
       }),
       ui.align({ alignment: 'top-leading', child: ui.column({ padding: 16 }, [overviewCard]) }),
