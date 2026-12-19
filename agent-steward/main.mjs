@@ -1546,7 +1546,7 @@ ${Je(L, 6e3)}`
   }
   function O(u, v, j) {
     const D = e.value.filter((L) => L.agent === u).length;
-    return p.column({ gap: 5, padding: 12, shrink: 1, background: "#151a21", borderColor: j, borderWidth: 1, cornerRadius: 14 }, [
+    return p.column({ gap: 5, padding: 12, widthViewport: 0.22, background: "#151a21", borderColor: j, borderWidth: 1, cornerRadius: 14 }, [
       p.text({ content: u, size: 13, weight: 750, color: j }),
       p.text({ content: v, size: 11, color: fe, lineHeight: 15 }),
       p.text({ content: `${D} suggestion${D === 1 ? "" : "s"}`, size: 11, weight: 700, color: N })
@@ -1556,7 +1556,7 @@ ${Je(L, 6e3)}`
     const v = t.value.includes(u.id);
     return p.column({ gap: 7, padding: 12, background: "#151a21", borderColor: v ? Nt : Dt, borderWidth: 1, cornerRadius: 14 }, [
       p.row({ main: "space-between", cross: "center", gap: 8 }, [
-        p.column({ gap: 3, shrink: 1 }, [
+        p.column({ gap: 3, widthViewport: 0.46 }, [
           p.text({ content: u.title, size: 14, weight: 700, color: N, lineHeight: 19 }),
           p.text({ content: u.agent, size: 11, weight: 700, color: u.agent === "Graph Gardener" ? we : u.agent === "Journal Analyst" ? Ze : Fe })
         ]),

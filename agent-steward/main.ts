@@ -448,7 +448,7 @@ void logseq.ready(async () => {
 
   function agentCard(name: AgentName, role: string, color: string): unknown {
     const count = findings.value.filter((finding) => finding.agent === name).length
-    return ui.column({ gap: 5, padding: 12, shrink: 1, background: '#151a21', borderColor: color, borderWidth: 1, cornerRadius: 14 }, [
+    return ui.column({ gap: 5, padding: 12, widthViewport: 0.22, background: '#151a21', borderColor: color, borderWidth: 1, cornerRadius: 14 }, [
       ui.text({ content: name, size: 13, weight: 750, color }),
       ui.text({ content: role, size: 11, color: MUTED, lineHeight: 15 }),
       ui.text({ content: `${count} suggestion${count === 1 ? '' : 's'}`, size: 11, weight: 700, color: INK }),
@@ -459,7 +459,7 @@ void logseq.ready(async () => {
     const applied = appliedIds.value.includes(finding.id)
     return ui.column({ gap: 7, padding: 12, background: '#151a21', borderColor: applied ? GREEN : LINE, borderWidth: 1, cornerRadius: 14 }, [
       ui.row({ main: 'space-between', cross: 'center', gap: 8 }, [
-        ui.column({ gap: 3, shrink: 1 }, [
+        ui.column({ gap: 3, widthViewport: 0.46 }, [
           ui.text({ content: finding.title, size: 14, weight: 700, color: INK, lineHeight: 19 }),
           ui.text({ content: finding.agent, size: 11, weight: 700, color: finding.agent === 'Graph Gardener' ? BLUE : finding.agent === 'Journal Analyst' ? AMBER : PURPLE }),
         ]),
