@@ -297,7 +297,7 @@ void logseq.ready(async () => {
     return ui.column({ gap: 10, padding: 14, background: cardSurface(), borderColor: line(), borderWidth: 1, cornerRadius: 16 }, [
       ui.row({ main: 'space-between', cross: 'center' }, [
         ui.text({ content: 'SOURCE CELL', size: 10, weight: 750, color: soft() }),
-        ui.text({ content: sourceLabel.value, size: 11, color: MUTED }),
+        ui.text({ content: sourceLabel.value, size: 11, color: soft() }),
       ]),
       ui.column({ height: 126, padding: 12, background: codeSurface(), borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
         ui.text({ content: source.value ? clip(source.value, 700) : 'No code loaded.', size: 12, color: source.value ? codeInk() : soft(), mono: true, lineHeight: 17 }),
@@ -314,10 +314,18 @@ void logseq.ready(async () => {
   }
 
   function outputCard(): unknown {
+    const dark = themeMode.value === 'dark'
+    const statusColor = running.value
+      ? dark ? '#93c5fd' : '#1d4ed8'
+      : hasOutput.value
+        ? outputOk.value
+          ? dark ? '#86efac' : '#15803d'
+          : danger()
+        : soft()
     return ui.column({ gap: 10, padding: 14, background: cardSurface(), borderColor: line(), borderWidth: 1, cornerRadius: 16 }, [
       ui.row({ main: 'space-between', cross: 'center' }, [
-        ui.text({ content: 'Output', size: 13, weight: 700, color: TEXT }),
-        ui.text({ content: running.value ? 'running' : hasOutput.value ? outputOk.value ? 'success' : 'error' : 'idle', size: 11, color: running.value ? '#93c5fd' : outputOk.value ? '#86efac' : hasOutput.value ? '#fca5a5' : MUTED }),
+        ui.text({ content: 'OUTPUT', size: 10, weight: 750, color: soft() }),
+        ui.text({ content: running.value ? 'running' : hasOutput.value ? outputOk.value ? 'success' : 'error' : 'idle', size: 11, weight: 700, color: statusColor }),
       ]),
       ui.column({ height: 148, padding: 12, background: codeSurface(), borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
         ui.text({ content: output.value || 'Run a snippet to see stdout, errors, exit status, and elapsed time here.', size: 12, color: output.value ? codeInk() : soft(), mono: true, lineHeight: 17 }),
