@@ -463,13 +463,17 @@ void logseq.ready(async () => {
           ui.text({ content: finding.title, size: 14, weight: 700, color: INK, lineHeight: 19 }),
           ui.text({ content: finding.agent, size: 11, weight: 700, color: finding.agent === 'Graph Gardener' ? BLUE : finding.agent === 'Journal Analyst' ? AMBER : PURPLE }),
         ]),
-        ui.button({
-          label: applied ? 'Applied' : finding.actionLabel,
-          variant: 'outline',
-          onPress: () => {
-            void applyFinding(finding)
-          },
-        }),
+        applied
+          ? ui.row({ paddingHorizontal: 10, paddingVertical: 7, background: '#064e3b', borderColor: GREEN, borderWidth: 1, cornerRadius: 8 }, [
+              ui.text({ content: 'Applied', size: 12, weight: 700, color: '#a7f3d0' }),
+            ])
+          : ui.button({
+              label: finding.actionLabel,
+              variant: 'outline',
+              onPress: () => {
+                void applyFinding(finding)
+              },
+            }),
       ]),
       ui.text({ content: clip(finding.evidence, 180), size: 12, color: MUTED, lineHeight: 17 }),
       ...(finding.report ? [ui.text({ content: clip(finding.report, 220), size: 12, color: INK, lineHeight: 17 })] : []),
