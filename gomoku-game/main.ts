@@ -194,7 +194,8 @@ void logseq.ready(async () => {
       status.value = 'There is no move to undo.'
       return
     }
-    const removeCount = mode.value === 'ai' && moves.value.length >= 2 ? 2 : 1
+    const lastMoveWasWhite = moves.value.length % 2 === 0
+    const removeCount = mode.value === 'ai' && lastMoveWasWhite && moves.value.length >= 2 ? 2 : 1
     const remaining = moves.value.slice(0, Math.max(0, moves.value.length - removeCount))
     const nextBoard = Array(CELLS).fill(EMPTY)
     for (let position = 0; position < remaining.length; position += 1) {
