@@ -92,38 +92,136 @@ function lineScore(board: number[], row: number, column: number, dr: number, dc:
   return count * 4 + open
 }
 
-function evaluatePoint(board: number[], index: number, player: Player): number {
+function candidateMoves(board: number[]): number[] {
+  const candidates = new Set<number>()
+  let occupied = 0
+  for (let index = 0; index < CELLS; index += 1) {
+    if (board[index] === EMPTY) continue
+    occupied += 1
+    const row = Math.floor(index / SIZE)
+    const column = index % SIZE
+    for (let dr = -2; dr <= 2; dr += 1) {
+      for (let dc = -2; dc <= 2; dc += 1) {
+        const nextRow = row + dr
+        const nextColumn = column + dc
+        if (!inside(nextRow, nextColumn)) continue
+        const nextIndex = nextRow * SIZE + nextColumn
+        if (board[nextIndex] === EMPTY) candidates.add(nextIndex)
+      }
+    }
+  }
+  if (!occupied) return [112]
+  if (candidates.size) return [...candidates]
+  const empty: number[] = []
+  for (let index = 0; index < CELLS; index += 1) if (board[index] === EMPTY) empty.push(index)
+  return empty
+}
+
+/* Window-based pattern scoring deliberately counts broken fours and threes,
+   not only contiguous runs. That is what lets the opponent recognize real
+   Gomoku threats such as four-with-a-gap and forked open threes. */
+function analyzePoint(board: number[], index: number, player: Player): number {
+  if (board[index] !== EMPTY) return -1000000
   const row = Math.floor(index / SIZE)
   const column = index % SIZE
   const directions = [[1, 0], [0, 1], [1, 1], [1, -1]]
-  let score = 0
   board[index] = player
-  for (const [dr, dc] of directions) score += lineScore(board, row, column, dr, dc, player)
+  const directional: number[] = []
+  for (const [dr, dc] of directions) {
+    let best = 0
+    for (let offset = 0; offset < 5; offset += 1) {
+      const startRow = row - dr * offset
+      const startColumn = column - dc * offset
+      const endRow = startRow + dr * 4
+      const endColumn = startColumn + dc * 4
+      if (!inside(startRow, startColumn) || !inside(endRow, endColumn)) continue
+      let stones = 0
+      let blanks = 0
+      let blocked = false
+      for (let step = 0; step < 5; step += 1) {
+        const value = board[(startRow + dr * step) * SIZE + startColumn + dc * step]
+        if (value === player) stones += 1
+        else if (value === EMPTY) blanks += 1
+        else blocked = true
+      }
+      if (blocked) continue
+      let score = 0
+      if (stones >= 5) score = 1000000
+      else if (stones === 4) score = 65000
+      else if (stones === 3) score = 2400 + blanks * 220
+      else if (stones === 2) score = 170 + blanks * 35
+      else score = stones * 6 + blanks
+      if (score > best) best = score
+    }
+    directional.push(best)
+  }
   board[index] = EMPTY
-  const centerBias = 18 - Math.hypot(row - 7, column - 7)
-  return score + centerBias
+  directional.sort((a, b) => b - a)
+  let score = directional[0] + directional[1] * 0.68 + directional[2] * 0.24 + directional[3] * 0.1
+  if (directional[0] >= 65000 && directional[1] >= 65000) score += 180000
+  else if (directional[0] >= 65000 && directional[1] >= 2400) score += 70000
+  else if (directional[0] >= 2400 && directional[1] >= 2400) score += 18000
+  return score
 }
 
-function chooseAiMove(board: number[]): number {
-  const empty: number[] = []
-  for (let index = 0; index < CELLS; index += 1) if (board[index] === EMPTY) empty.push(index)
-  if (!empty.length) return -1
-  if (board[112] === EMPTY) return 112
-  for (const player of [WHITE, BLACK] as Player[]) {
-    for (const index of empty) {
-      board[index] = player
-      const wins = winningLine(board, index, player) !== null
-      board[index] = EMPTY
-      if (wins) return index
-    }
+function centerBias(index: number): number {
+  const row = Math.floor(index / SIZE)
+  const column = index % SIZE
+  return 18 - Math.hypot(row - 7, column - 7)
+}
+
+function tacticalScore(board: number[], index: number, player: Player): number {
+  const attack = analyzePoint(board, index, player)
+  const defense = analyzePoint(board, index, opponent(player))
+  return attack * 1.08 + defense * 0.94 + centerBias(index)
+}
+
+function immediateWinningMove(board: number[], player: Player, candidates: number[]): number {
+  for (const index of candidates) {
+    board[index] = player
+    const wins = winningLine(board, index, player) !== null
+    board[index] = EMPTY
+    if (wins) return index
   }
-  let best = empty[0]
-  let bestScore = -1
-  for (const index of empty) {
-    const score = evaluatePoint(board, index, WHITE) * 1.08 + evaluatePoint(board, index, BLACK)
-    if (score > bestScore) {
-      bestScore = score
-      best = index
+  return -1
+}
+
+function scoredCandidates(board: number[], player: Player, candidates: number[]): Array<{ index: number; score: number }> {
+  return candidates
+    .map((index) => ({ index, score: tacticalScore(board, index, player) }))
+    .sort((a, b) => b.score - a.score || Math.abs((a.index % SIZE) - 7) - Math.abs((b.index % SIZE) - 7))
+}
+
+function chooseAiMove(board: number[], difficulty: 'easy' | 'normal' | 'hard' = 'hard'): number {
+  const candidates = candidateMoves(board)
+  if (!candidates.length) return -1
+  if (board[112] === EMPTY && candidates.includes(112)) return 112
+
+  const win = immediateWinningMove(board, WHITE, candidates)
+  if (win >= 0) return win
+  const block = immediateWinningMove(board, BLACK, candidates)
+  if (block >= 0) return block
+
+  const scored = scoredCandidates(board, WHITE, candidates)
+  if (!scored.length) return candidates[0]
+  if (difficulty === 'easy') {
+    const pool = scored.slice(0, Math.min(7, scored.length))
+    return pool[Math.floor(Math.random() * pool.length)].index
+  }
+  if (difficulty === 'normal') return scored[0].index
+
+  let best = scored[0].index
+  let bestScore = -Infinity
+  for (const candidate of scored.slice(0, 10)) {
+    board[candidate.index] = WHITE
+    let replyScore = 0
+    const replies = scoredCandidates(board, BLACK, candidateMoves(board)).slice(0, 8)
+    if (replies.length) replyScore = replies[0].score
+    board[candidate.index] = EMPTY
+    const total = candidate.score - replyScore * 0.86
+    if (total > bestScore) {
+      bestScore = total
+      best = candidate.index
     }
   }
   return best
@@ -137,6 +235,7 @@ void logseq.ready(async () => {
   const winLine = logseq.state<number[]>([])
   const hovered = logseq.state<number>(-1)
   const mode = logseq.state<Mode>('ai')
+  const difficulty = logseq.state<'easy' | 'normal' | 'hard'>('hard')
   const status = logseq.state('Your move as Black. Click an intersection to begin.')
   const layoutVersion = logseq.state(0)
   const canvasView = { scale: 1, offsetX: 0, offsetY: 0 }
@@ -170,7 +269,7 @@ void logseq.ready(async () => {
     const nextBoard = board.value.slice()
     applyMove(index, turn.value, nextBoard)
     if (!winner.value && mode.value === 'ai') {
-      const aiIndex = chooseAiMove(nextBoard)
+      const aiIndex = chooseAiMove(nextBoard, difficulty.value)
       if (aiIndex >= 0) applyMove(aiIndex, WHITE, nextBoard)
     }
     board.value = nextBoard
@@ -379,11 +478,16 @@ void logseq.ready(async () => {
         stat('Turn', winner.value ? 'Finished' : playerName(turn.value)),
         stat('Moves', String(moves.value.length)),
         stat('Last move', moves.value.length ? coordinate(moves.value[moves.value.length - 1]) : '—'),
+        stat('Computer', mode.value === 'ai' ? difficulty.value[0].toUpperCase() + difficulty.value.slice(1) : 'Off'),
       ]),
       ui.row({ gap: 8, flexWrap: true }, [
         labeledButton('New game', () => reset(), 'primary'),
         labeledButton('Undo', undo, 'outline'),
         labeledButton(mode.value === 'ai' ? 'Two players' : 'Vs computer', () => reset(mode.value === 'ai' ? 'local' : 'ai'), 'outline', 'Switch game mode'),
+        labeledButton(`AI ${difficulty.value}`, () => {
+          difficulty.value = difficulty.value === 'easy' ? 'normal' : difficulty.value === 'normal' ? 'hard' : 'easy'
+          status.value = `Computer difficulty set to ${difficulty.value}.`
+        }, 'outline', 'Switch computer difficulty'),
       ]),
       ui.column({ gap: 7 }, [
         ui.text({ content: 'LATEST MOVES', size: 10, weight: 750, color: MUTED }),
