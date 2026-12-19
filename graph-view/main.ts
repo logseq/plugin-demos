@@ -559,6 +559,19 @@ void logseq.ready(async () => {
     scannedNodes: number
   }
 
+  function rankedShellPairs(sampled: EdgePair[], selected: string[]): EdgePair[] {
+    const selectedSet = new Set(selected)
+    const inner: EdgePair[] = []
+    const fringe: EdgePair[] = []
+    for (const pair of sampled) {
+      const sourceSelected = selectedSet.has(pair[0])
+      const targetSelected = selectedSet.has(pair[1])
+      if (sourceSelected && targetSelected) inner.push(pair)
+      else if (sourceSelected || targetSelected) fringe.push(pair)
+    }
+    return mergePairs(inner, fringe).slice(0, MAX_EDGES)
+  }
+
   /* Sample the edge relation directly. Hubs appear proportionally more often
      because every incident reference is a sample opportunity, so the bounded
      shell preserves the entities that carry the graph structure without
@@ -581,8 +594,7 @@ void logseq.ready(async () => {
       if (selected.length >= MAX_NODES) selected[selected.length - 1] = centerId
       else selected.push(centerId)
     }
-    const selectedSet = new Set(selected)
-    const shellPairs = sampled.filter(([source, target]) => selectedSet.has(source) || selectedSet.has(target)).slice(0, MAX_EDGES)
+    const shellPairs = rankedShellPairs(sampled, selected)
     const rows = await materializeRows(shellPairs, selected)
     return { rows, degrees: endpointFrequency, scannedNodes: endpointFrequency.size }
   }
