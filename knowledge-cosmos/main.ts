@@ -1022,6 +1022,10 @@ void logseq.ready(async () => {
   )
 
   async function openCosmos(): Promise<void> {
+    const width = hostViewport.width
+    const height = hostViewport.height
+    await syncHostViewport()
+    if (hostViewport.width !== width || hostViewport.height !== height) viewVersion.value += 1
     await logseq.UI.setPopupVisible('main', true)
     if (!model.value) await scan()
   }
