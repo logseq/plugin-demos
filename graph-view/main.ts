@@ -360,29 +360,36 @@ void logseq.ready(async () => {
 
   const EDGE_PAGE_SIZE = 160
 
-  function scopedEdgeQuery(ids: string[], mode: 'either' | 'both', after?: EdgePair): string | null {
+  function scopedDirectionalEdgeQuery(
+    ids: string[],
+    mode: 'either' | 'both',
+    direction: 'outgoing' | 'incoming',
+    after?: EdgePair,
+  ): string | null {
     const valid = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
     if (!valid.length) return null
     const literals = valid.map((id) => `#uuid "${id}"`).join(' ')
-    const predicate = mode === 'both'
-      ? `[(contains? ?ids ?su)]
-        [(contains? ?ids ?tu)]`
-      : `(or-join [?su ?tu ?ids]
-        [(contains? ?ids ?su)]
-        [(contains? ?ids ?tu)])`
     const pagination = after
       ? `[(tuple #uuid "${after[0]}" #uuid "${after[1]}") ?floor]
         [(> ?edge ?floor)]`
       : ''
+    const clauses = direction === 'outgoing'
+      ? `[(ground #{${literals}}) ?su]
+        [?sp :block/uuid ?su]
+        [?b :block/page ?sp]
+        [?b :block/refs ?tp]
+        [?tp :block/uuid ?tu]
+        ${mode === 'both' ? `[(ground #{${literals}}) ?target-scope]\n        [(contains? ?target-scope ?tu)]` : ''}`
+      : `[(ground #{${literals}}) ?tu]
+        [?tp :block/uuid ?tu]
+        [?b :block/refs ?tp]
+        [?b :block/page ?sp]
+        [?sp :block/uuid ?su]
+        ${mode === 'both' ? `[(ground #{${literals}}) ?source-scope]\n        [(contains? ?source-scope ?su)]` : ''}`
     return `[:find (min ${EDGE_PAGE_SIZE} ?edge)
       :where
-      [?b :block/page ?sp]
-      [?b :block/refs ?tp]
-      [?sp :block/uuid ?su]
-      [?tp :block/uuid ?tu]
+      ${clauses}
       [?tp :block/name ?tn]
-      [(ground #{${literals}}) ?ids]
-      ${predicate}
       ${pagination}
       [(tuple ?su ?tu) ?edge]]`
   }
@@ -416,23 +423,69 @@ void logseq.ready(async () => {
     return normalizePairs(await logseq.DB.q(queryText))
   }
 
-  async function queryScopedEdgePairs(ids: string[], mode: 'either' | 'both'): Promise<EdgePair[]> {
-    /* Deterministic min-pagination keeps every reply bounded while still
-       covering small neighborhoods completely. Repeating one reference many
-       times cannot consume the whole result: once a duplicate edge reaches the
-       page boundary it is excluded by the tuple floor on the next request. */
-    let pairs: EdgePair[] = []
-    let after: EdgePair | undefined
-    for (;;) {
-      const queryText = scopedEdgeQuery(ids, mode, after)
-      if (!queryText) return pairs
-      const raw: EdgePair[] = []
-      collectEdgePairs(await logseq.DB.q(queryText), raw)
-      if (!raw.length) return pairs
-      after = raw[raw.length - 1]
-      pairs = mergePairs(pairs, raw)
-      if (raw.length < EDGE_PAGE_SIZE || pairs.length >= MAX_EDGES) return pairs.slice(0, MAX_EDGES)
+  function mergeAlternatingPairs(outgoing: EdgePair[], incoming: EdgePair[]): EdgePair[] {
+    const seen = new Set<string>()
+    const merged: EdgePair[] = []
+    const length = Math.max(outgoing.length, incoming.length)
+    for (let index = 0; index < length; index += 1) {
+      for (const pair of [outgoing[index], incoming[index]]) {
+        if (!pair) continue
+        const key = edgeKey(pair[0], pair[1])
+        if (seen.has(key)) continue
+        seen.add(key)
+        merged.push(pair)
+      }
     }
+    return merged
+  }
+
+  async function queryDirectionalEdgePage(
+    ids: string[],
+    mode: 'either' | 'both',
+    direction: 'outgoing' | 'incoming',
+    after?: EdgePair,
+  ): Promise<{ pairs: EdgePair[]; rawCount: number; after?: EdgePair }> {
+    const queryText = scopedDirectionalEdgeQuery(ids, mode, direction, after)
+    if (!queryText) return { pairs: [], rawCount: 0 }
+    const raw: EdgePair[] = []
+    collectEdgePairs(await logseq.DB.q(queryText), raw)
+    if (!raw.length) return { pairs: [], rawCount: 0 }
+    return {
+      pairs: normalizePairs(raw),
+      rawCount: raw.length,
+      after: raw[raw.length - 1],
+    }
+  }
+
+  async function queryScopedEdgePairs(ids: string[], mode: 'either' | 'both'): Promise<EdgePair[]> {
+    /* Put the grounded page UUID before the dependent uuid lookup. This lets
+       the storage-backed evaluator seek the uuid index for each scoped page
+       instead of joining the whole block reference relation. Outgoing and
+       incoming pages are interleaved so a high-outdegree hub cannot hide its
+       incoming context. */
+    let outgoing: EdgePair[] = []
+    let incoming: EdgePair[] = []
+    let outgoingAfter: EdgePair | undefined
+    let incomingAfter: EdgePair | undefined
+    let outgoingDone = false
+    let incomingDone = false
+    let merged: EdgePair[] = []
+    while ((!outgoingDone || !incomingDone) && merged.length < MAX_EDGES) {
+      if (!outgoingDone) {
+        const page = await queryDirectionalEdgePage(ids, mode, 'outgoing', outgoingAfter)
+        outgoing = mergePairs(outgoing, page.pairs)
+        outgoingAfter = page.after
+        outgoingDone = page.rawCount < EDGE_PAGE_SIZE
+      }
+      if (!incomingDone) {
+        const page = await queryDirectionalEdgePage(ids, mode, 'incoming', incomingAfter)
+        incoming = mergePairs(incoming, page.pairs)
+        incomingAfter = page.after
+        incomingDone = page.rawCount < EDGE_PAGE_SIZE
+      }
+      merged = mergeAlternatingPairs(outgoing, incoming)
+    }
+    return merged.slice(0, MAX_EDGES)
   }
 
   function mergePairs(...pairLists: EdgePair[][]): EdgePair[] {
