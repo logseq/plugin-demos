@@ -31,7 +31,7 @@ const scrambleMoves = logseq.state<MoveToken[]>([])
 const selectedTurnFace = logseq.state<Face>('U')
 const status = logseq.state('Solved cube. Scramble it or click a face/button to turn.')
 const canvasView = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272, compact: false }
-let pointerStart: { face: Face | null; screenX: number; screenY: number; mode: 'turn' | 'pan' } | null = null
+let pointerStart: { face: Face | null; screenX: number; screenY: number; offsetX: number; offsetY: number; mode: 'turn' | 'pan' } | null = null
 let measuredViewportWidth = 0
 let measuredViewportHeight = 0
 let scrambleSeed = 0x9e3779b9
@@ -469,7 +469,7 @@ void logseq.ready(async () => {
               return
             }
             const screen = pointerScreen(event.x, event.y)
-            pointerStart = { face, screenX: screen.x, screenY: screen.y, mode: face ? 'turn' : 'pan' }
+            pointerStart = { face, screenX: screen.x, screenY: screen.y, offsetX: canvasView.offsetX, offsetY: canvasView.offsetY, mode: face ? 'turn' : 'pan' }
             return
           }
           if (event?.type === 'cancel') {
@@ -483,7 +483,8 @@ void logseq.ready(async () => {
           if (!start || start.mode !== 'turn' || !start.face || face !== start.face || typeof event.x !== 'number' || typeof event.y !== 'number') return
           const screen = pointerScreen(event.x, event.y)
           const distance = Math.hypot(screen.x - start.screenX, screen.y - start.screenY)
-          if (distance <= 8) applyMove(moveToken(start.face, ''))
+          const panned = Math.hypot(canvasView.offsetX - start.offsetX, canvasView.offsetY - start.offsetY) > 0.5
+          if (!panned && distance <= 8) applyMove(moveToken(start.face, ''))
         },
       }),
       ui.align({ alignment: canvasView.compact ? 'bottom' : 'top-trailing', child: ui.column({ padding: canvasView.compact ? 6 : 18 }, [ui.scroll(activePanel)]) }),
