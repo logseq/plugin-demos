@@ -45,11 +45,11 @@ function y(e) {
     if (typeof a == "number")
       return Number.isFinite(a) || i("Invalid_request"), a;
     (typeof a != "object" || n.has(a)) && i("Invalid_request");
-    const _ = Array.isArray(a), w = Object.getPrototypeOf(a);
-    (_ ? w !== Array.prototype : w !== Object.prototype && w !== null) && i("Invalid_request"), n.add(a);
+    const w = Array.isArray(a), _ = Object.getPrototypeOf(a);
+    (w ? _ !== Array.prototype : _ !== Object.prototype && _ !== null) && i("Invalid_request"), n.add(a);
     try {
       const k = Object.getOwnPropertyDescriptors(a);
-      if (Reflect.ownKeys(k).some((B) => typeof B != "string") && i("Invalid_request"), _)
+      if (Reflect.ownKeys(k).some((B) => typeof B != "string") && i("Invalid_request"), w)
         return a.length > 4096 && i("Resource_limit"), Object.keys(k).length !== a.length + 1 && i("Invalid_request"), Array.from({ length: a.length }, (B, C) => {
           const P = k[String(C)];
           return (!P || !("value" in P)) && i("Invalid_request"), s(P.value, u + 1);
@@ -104,7 +104,7 @@ function ae(e) {
     )) && i("Invalid_request") : (!["before", "sibling", "start", "end", "autoOrderedList"].includes(r) || typeof n != "boolean") && i("Invalid_request");
   return (t.start && t.end || (t.before || t.sibling) && (t.start || t.end)) && i("Invalid_request"), t;
 }
-function K(e, t = !1) {
+function Z(e, t = !1) {
   const r = y(e);
   (!r || typeof r != "object" || Array.isArray(r)) && i("Invalid_request");
   const n = Object.entries(r);
@@ -113,14 +113,14 @@ function K(e, t = !1) {
     F(o), s === null ? t || i("Invalid_request") : typeof s != "string" && typeof s != "number" && typeof s != "boolean" && i("Unsupported");
   return Object.fromEntries(n);
 }
-function Xe(e) {
+function Ye(e) {
   const t = y(e);
   (!t || typeof t != "object" || Array.isArray(t)) && i("Invalid_request");
   for (const [r, n] of Object.entries(t))
     (r === "uuid" || r === "customUUID") && i("Unsupported"), (!["before", "sibling", "keepUUID"].includes(r) || typeof n != "boolean") && i("Invalid_request"), r === "keepUUID" && n && i("Unsupported");
   return { before: t.before === !0, sibling: t.sibling === !0 };
 }
-function Ye(e) {
+function Xe(e) {
   const t = y(e);
   let r = 0, n = 0;
   const o = (s) => {
@@ -128,7 +128,7 @@ function Ye(e) {
     for (const u of Object.keys(s))
       (u === "uuid" || u === "customUUID") && i("Unsupported"), ["content", "properties", "children"].includes(u) || i("Invalid_request");
     typeof s.content != "string" && i("Invalid_request");
-    const a = K(
+    const a = Z(
       "properties" in s ? s.properties : {}
     );
     return n += Object.keys(a).length, n > 32 && i("Resource_limit"), "children" in s && !Array.isArray(s.children) && i("Invalid_request"), {
@@ -141,7 +141,7 @@ function Ye(e) {
 }
 function Se(e) {
   const t = y(e);
-  return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((r) => r !== "properties")) && i("Invalid_request"), K("properties" in t ? t.properties : {});
+  return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((r) => r !== "properties")) && i("Invalid_request"), Z("properties" in t ? t.properties : {});
 }
 function F(e) {
   return (typeof e != "string" || !e.length || !/^[a-zA-Z0-9_-]+$/.test(e)) && i("Invalid_request"), I(e) > 64 && i("Resource_limit"), e;
@@ -164,7 +164,7 @@ function tt(e) {
     grantedCapabilities: Object.freeze([...t])
   });
 }
-let N = null, H = null, fe = !1, $ = !1;
+let M = null, H = null, fe = !1, $ = !1;
 const D = /* @__PURE__ */ new Set(), de = [], G = [];
 let ye = 0;
 function me(e) {
@@ -180,8 +180,8 @@ class rt extends Promise {
   }
 }
 function c(e) {
-  if (!N) return Promise.reject(new x("Invalid_request"));
-  const t = e(N).catch((r) => {
+  if (!M) return Promise.reject(new x("Invalid_request"));
+  const t = e(M).catch((r) => {
     throw typeof r == "string" && Je.has(r) ? new x(r) : r;
   });
   return me(t);
@@ -192,7 +192,7 @@ function nt(e) {
   );
 }
 const it = 32, ot = 8192, st = 2048;
-let M = 0;
+let N = 0;
 function at(e) {
   if (e instanceof Error) {
     const t = Object.getOwnPropertyDescriptor(e, "message");
@@ -219,7 +219,7 @@ function ct(e, t) {
 }
 function E(e, t) {
   if (G.length >= it) {
-    M++;
+    N++;
     return;
   }
   const r = ct(
@@ -227,7 +227,7 @@ function E(e, t) {
     st
   ), n = I(r);
   if (ye + n > ot) {
-    M++;
+    N++;
     return;
   }
   ye += n, G.push({ level: e, text: r });
@@ -254,7 +254,7 @@ function ut(e) {
 function ft(e) {
   return c(
     (t) => t.allocateCallback(
-      (r, n) => X(r, async () => (await e(n ?? null), []))
+      (r, n) => Y(r, async () => (await e(n ?? null), []))
     )
   ).then((t) => ((!t || typeof t != "object" || typeof t.slot != "number" || !Number.isInteger(t.slot) || t.slot < 1) && i("Invalid_request"), t.slot));
 }
@@ -267,12 +267,12 @@ function dt(e, t, r) {
     if (a) return a(s);
   }), oe.set(n, o)), o;
 }
-function Me(e) {
+function Ne(e) {
   ve.delete(e);
   const t = oe.get(e);
   return t ? (oe.delete(e), t) : null;
 }
-function Ne(e) {
+function Me(e) {
   e.length !== 0 && Promise.all(e).then((t) => c((r) => r.releaseCallbacks(t))).catch(
     (t) => E("warn", [
       "released callback slots not returned to the host",
@@ -284,20 +284,20 @@ function yt(e, t) {
   const r = ne.get(e), n = [];
   for (const o of t.keys())
     if (!r || !r.has(o)) {
-      const s = Me(o);
+      const s = Ne(o);
       s && n.push(s);
     }
-  Ne(n);
+  Me(n);
 }
 function gt(e, t) {
   const r = [];
   for (const n of [...ne.get(e) ?? []])
     if (!t.has(n)) {
-      const o = Me(n);
+      const o = Ne(n);
       o && r.push(o);
     }
   for (const [n, o] of t) ve.set(n, o);
-  t.size === 0 ? ne.delete(e) : ne.set(e, new Set(t.keys())), Ne(r);
+  t.size === 0 ? ne.delete(e) : ne.set(e, new Set(t.keys())), Me(r);
 }
 async function ie(e, t, r, n) {
   if (t > 64 && i("Resource_limit"), e !== null && typeof e == "object" && J.has(e))
@@ -333,7 +333,7 @@ const be = /* @__PURE__ */ new Map();
 let ge = !1, pe = !1, he = !1;
 function $e() {
   if (be.size !== 0) {
-    if (!N) {
+    if (!M) {
       he = !0;
       return;
     }
@@ -527,7 +527,7 @@ function te(e, t, r) {
   return typeof n.icon == "string" && (o.icon = n.icon), typeof n.text == "string" && n.text.length > 0 && n.text.length <= 8 && (o.text = n.text), n.flip === !0 && (o.flip = !0), typeof n.binding == "string" && (o.binding = n.binding), c(
     (s) => s.registerChrome(
       y(o),
-      (a, u) => X(a, async () => (await r(u), []))
+      (a, u) => Y(a, async () => (await r(u), []))
     )
   );
 }
@@ -555,7 +555,7 @@ function xe(e) {
   }
   i("Invalid_request");
 }
-const Z = {
+const K = {
   db: [],
   settings: [],
   theme: [],
@@ -575,12 +575,12 @@ const Z = {
   "macro-render": !1
 };
 function T(e, t) {
-  return typeof t != "function" && i("Invalid_request"), Z[e].push(t), Oe[e] ? Promise.resolve() : c(
+  return typeof t != "function" && i("Invalid_request"), K[e].push(t), Oe[e] ? Promise.resolve() : c(
     (r) => r.subscribeEvent(
       e,
-      (n, o) => X(n, async () => {
+      (n, o) => Y(n, async () => {
         const s = y(o);
-        for (const a of Z[e]) await a(s);
+        for (const a of K[e]) await a(s);
         return [];
       })
     )
@@ -589,8 +589,8 @@ function T(e, t) {
       Oe[e] = !0;
     },
     (r) => {
-      const n = Z[e].indexOf(t);
-      throw n >= 0 && Z[e].splice(n, 1), r;
+      const n = K[e].indexOf(t);
+      throw n >= 0 && K[e].splice(n, 1), r;
     }
   );
 }
@@ -616,11 +616,11 @@ function Te(e) {
     (!r.headers || typeof r.headers != "object" || Array.isArray(r.headers)) && i("Invalid_request");
     const u = Object.entries(r.headers);
     u.length > 32 && i("Resource_limit");
-    const _ = /* @__PURE__ */ new Set();
-    for (const [w, k] of u) {
-      (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(w) || I(w) > 64 || typeof k != "string" || /[\u0000-\u001f\u007f]/.test(k)) && i("Invalid_request"), I(k) > 2048 && i("Resource_limit");
-      const S = w.toLowerCase();
-      (vt.has(S) || _.has(S)) && i("Invalid_request"), _.add(S), s[w] = k;
+    const w = /* @__PURE__ */ new Set();
+    for (const [_, k] of u) {
+      (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(_) || I(_) > 64 || typeof k != "string" || /[\u0000-\u001f\u007f]/.test(k)) && i("Invalid_request"), I(k) > 2048 && i("Resource_limit");
+      const S = _.toLowerCase();
+      (vt.has(S) || w.has(S)) && i("Invalid_request"), w.add(S), s[_] = k;
     }
   }
   r.body !== void 0 && (typeof r.body != "string" && i("Invalid_request"), I(r.body) > 24 * 1024 && i("Resource_limit"));
@@ -694,7 +694,7 @@ function b(e, ...t) {
 }
 const re = /* @__PURE__ */ new Set();
 function Be(e) {
-  typeof e != "function" && i("Invalid_request"), (!H?.grantedCapabilities.includes("graph_read") || !H.grantedCapabilities.includes("db_query")) && i("Permission_denied"), Z.db.length || T("db", async (r) => {
+  typeof e != "function" && i("Invalid_request"), (!H?.grantedCapabilities.includes("graph_read") || !H.grantedCapabilities.includes("db_query")) && i("Permission_denied"), K.db.length || T("db", async (r) => {
     for (const n of [...re])
       re.has(n) && await n(r);
   });
@@ -769,7 +769,7 @@ const m = q({
       typeof e.width == "number" && (t.width = e.width), typeof e.color == "string" && (t.color = e.color), await c((r) => r.setBulletThreading(t));
     },
     insertBatchBlock(e, t, r = {}) {
-      const n = f(e), o = Ye(t), s = Xe(r);
+      const n = f(e), o = Xe(t), s = Ye(r);
       return c((a) => a.insertBatchBlock(n, o, s));
     },
     prependBlockInPage(e, t, r = {}) {
@@ -785,14 +785,14 @@ const m = q({
       );
     },
     patchBlockProperties(e, t) {
-      const r = f(e), n = K(t, !0);
+      const r = f(e), n = Z(t, !0);
       return c((o) => o.patchBlockProperties(r, n)).then(
         () => {
         }
       );
     },
     setBlockProperties(e, t) {
-      const r = f(e), n = K(t);
+      const r = f(e), n = Z(t);
       return c((o) => o.patchBlockProperties(r, n)).then(
         () => {
         }
@@ -801,9 +801,9 @@ const m = q({
     createBlock(e, t, r = {}) {
       const n = f(e), o = O(t), s = y(r);
       (!s || typeof s != "object" || Array.isArray(s)) && i("Invalid_request");
-      const { properties: a = {}, ...u } = s, _ = K(a), w = ae(u);
+      const { properties: a = {}, ...u } = s, w = Z(a), _ = ae(u);
       return c(
-        (k) => k.createBlockWithProperties(n, o, w, _)
+        (k) => k.createBlockWithProperties(n, o, _, w)
       );
     },
     getCurrentPageBlocksTree() {
@@ -905,8 +905,8 @@ const m = q({
         u === "schema" && i("Unsupported"), u !== "properties" && i("Invalid_request");
       const a = "properties" in s ? s.properties : {};
       (!a || typeof a != "object" || Array.isArray(a)) && i("Invalid_request"), Object.keys(a).length > 32 && i("Resource_limit");
-      for (const [u, _] of Object.entries(a))
-        F(u), _ !== null && !["string", "number", "boolean"].includes(typeof _) && i("Unsupported");
+      for (const [u, w] of Object.entries(a))
+        F(u), w !== null && !["string", "number", "boolean"].includes(typeof w) && i("Unsupported");
       return c(
         (u) => u.updateBlock(
           n,
@@ -919,8 +919,8 @@ const m = q({
       const o = f(e), s = F(t), a = y(r);
       if (a === null && i("Invalid_request"), Array.isArray(a) || n?.reset || n?.entityId) {
         const u = y(n ?? {});
-        for (const [_, w] of Object.entries(u))
-          (!["reset", "entityId"].includes(_) || typeof w != "boolean") && i("Invalid_request");
+        for (const [w, _] of Object.entries(u))
+          (!["reset", "entityId"].includes(w) || typeof _ != "boolean") && i("Invalid_request");
         return b(
           "assignProperty",
           o,
@@ -1165,7 +1165,7 @@ const m = q({
       return c(
         (o) => o.registerEditorCommand(
           n,
-          (s) => X(s, async () => {
+          (s) => Y(s, async () => {
             const a = await t();
             return y(a), a;
           })
@@ -1196,8 +1196,8 @@ async function De() {
     if (!e) return;
   }
 }
-async function X(e, t) {
-  N && i("Invalid_request"), N = e;
+async function Y(e, t) {
+  M && i("Invalid_request"), M = e;
   try {
     const r = await t();
     return he && (he = !1, $e()), await De(), r;
@@ -1207,23 +1207,23 @@ async function X(e, t) {
         const r = G.shift();
         await c((n) => n.log(r.level, r.text));
       }
-      if (M) {
-        const r = M;
-        M = 0, await c(
+      if (N) {
+        const r = N;
+        N = 0, await c(
           (n) => n.log("warn", `${r} diagnostic messages dropped`)
         );
       }
     } catch {
     } finally {
-      G.length = 0, ye = 0, M = 0, N = null;
+      G.length = 0, ye = 0, N = 0, M = null;
     }
   }
 }
-async function At(e) {
+async function St(e) {
   if ($ && i("Invalid_request"), fe) return [];
   $ = !0;
   try {
-    return await X(e, async () => {
+    return await Y(e, async () => {
       H = tt(await c((r) => r.getPluginInfo())), fe = !0;
       const t = [];
       for (const r of de.splice(0))
@@ -1248,7 +1248,7 @@ async function At(e) {
     $ = !1;
   }
 }
-const Ce = "#e2e8f0", R = "#94a3b8", Pt = "#0f172a", Ue = "#334155";
+const Ce = "#e2e8f0", R = "#94a3b8", Pt = "#0f172a", Ue = "#334155", qt = "#1db954";
 function Re(e) {
   const r = e?.preferences?.themeMode ?? e?.themeMode ?? e?.mode;
   return r === "dark" || r === "light" ? r : null;
@@ -1267,7 +1267,7 @@ function Ee(e) {
 function He(e) {
   return (e?.artists ?? []).map((t) => A(t.name)).filter(Boolean).join(", ");
 }
-function Ve(e) {
+function We(e) {
   const t = e?.album?.images ?? [];
   return A(t[0]?.url ?? t[1]?.url);
 }
@@ -1277,7 +1277,7 @@ function ue(e) {
     trackName: A(t?.name) || "Nothing playing",
     artists: He(t) || "Open Spotify on a device, then refresh.",
     album: A(t?.album?.name),
-    imageUrl: Ve(t),
+    imageUrl: We(t),
     previewUrl: A(t?.preview_url),
     isPlaying: e?.is_playing === !0,
     progressMs: e?.progress_ms ?? 0,
@@ -1287,12 +1287,12 @@ function ue(e) {
     empty: !t
   };
 }
-function qt(e) {
+function At(e) {
   return {
     name: A(e.name),
     artists: He(e),
     uri: A(e.uri),
-    imageUrl: Ve(e)
+    imageUrl: We(e)
   };
 }
 m.ready(async () => {
@@ -1311,8 +1311,8 @@ m.ready(async () => {
       description: "Spotify Web API base URL. Custom local test endpoints do not receive the Spotify token."
     }
   ]);
-  const e = m.state(ue(null)), t = m.state("Connect a Spotify token to control an active device."), r = m.state(!1), n = m.state(!1), o = m.state(""), s = m.state(!1), a = m.state([]), u = m.state("light"), _ = m.state(!1);
-  function w() {
+  const e = m.state(ue(null)), t = m.state("Connect a Spotify token to control an active device."), r = m.state(!1), n = m.state(!1), o = m.state(""), s = m.state(!1), a = m.state([]), u = m.state("light"), w = m.state(!1);
+  function _() {
     return u.value === "dark" ? Ce : "#0f172a";
   }
   function k() {
@@ -1326,7 +1326,7 @@ m.ready(async () => {
   }
   async function C() {
     const l = await m.Settings.all(), p = A(l.accessToken).trim(), v = (A(l.apiBase).trim() || "https://api.spotify.com/v1").replace(/\/+$/, "");
-    if (_.value = !p, !p) throw new Error("Paste a Spotify user access token in the plugin settings, then refresh.");
+    if (w.value = !p, !p) throw new Error("Paste a Spotify user access token in the plugin settings, then refresh.");
     return { token: p, base: v };
   }
   async function P(l, p = "GET", v) {
@@ -1369,7 +1369,7 @@ m.ready(async () => {
       }
     }
   }
-  async function V(l, p) {
+  async function W(l, p) {
     if (!n.value) {
       n.value = !0;
       try {
@@ -1383,10 +1383,10 @@ m.ready(async () => {
       }
     }
   }
-  const We = () => V(
+  const Ve = () => W(
     e.value.isPlaying ? "Paused" : "Playing",
     () => P(e.value.isPlaying ? "/me/player/pause" : "/me/player/play", "PUT", {})
-  ), Le = () => V("Next track", () => P("/me/player/next", "POST")), Fe = () => V("Previous track", () => P("/me/player/previous", "POST")), _e = (l) => V("Volume updated", async () => {
+  ), Le = () => W("Next track", () => P("/me/player/next", "POST")), Fe = () => W("Previous track", () => P("/me/player/previous", "POST")), _e = (l) => W("Volume updated", async () => {
     const v = (await P("/me/player"))?.device?.volume_percent ?? e.value.volume, U = Math.max(0, Math.min(100, v + l));
     await P(`/me/player/volume?volume_percent=${encodeURIComponent(String(U))}`, "PUT");
   });
@@ -1396,7 +1396,7 @@ m.ready(async () => {
       s.value = !0;
       try {
         const p = await P(`/search?q=${encodeURIComponent(l)}&type=track&limit=4`);
-        a.value = (p?.tracks?.items ?? []).slice(0, 4).map(qt).filter((v) => v.uri), t.value = a.value.length ? `Found ${a.value.length} tracks.` : "No matching tracks.";
+        a.value = (p?.tracks?.items ?? []).slice(0, 4).map(At).filter((v) => v.uri), t.value = a.value.length ? `Found ${a.value.length} tracks.` : "No matching tracks.";
       } catch (p) {
         t.value = p instanceof Error ? p.message : String(p);
       } finally {
@@ -1404,13 +1404,13 @@ m.ready(async () => {
       }
     }
   }
-  async function Ze(l) {
-    await V(
+  async function Ke(l) {
+    await W(
       `Playing “${z(l.name, 32)}”`,
       () => P("/me/player/play", "PUT", { uris: [l.uri] })
     );
   }
-  function Y(l, p, v = "outline", U = l) {
+  function X(l, p, v = "outline", U = l) {
     return d.button({
       label: U,
       variant: v,
@@ -1422,47 +1422,50 @@ m.ready(async () => {
       ]
     });
   }
-  function W(l, p, v = !1, U = l) {
-    return Y(n.value ? "…" : l, p, v ? "primary" : "outline", U);
+  function V(l, p, v = !1, U = l) {
+    return X(n.value ? "…" : l, p, v ? "primary" : "outline", U);
   }
-  function Ke() {
+  function Ze() {
     const l = e.value, p = l.durationMs > 0 ? Math.max(0, Math.min(1, l.progressMs / l.durationMs)) : 0;
-    return d.column({ gap: 10, padding: 12, height: 175, background: Pt, borderColor: Ue, borderWidth: 1, cornerRadius: 14 }, [
-      d.row({ gap: 12, cross: "center" }, [
-        l.imageUrl ? d.image({ url: l.imageUrl, alt: l.album || "Album artwork", width: 72, height: 72 }) : d.column({ width: 72, height: 72, background: "#1e293b", cornerRadius: 8, main: "center", cross: "center" }, [
-          d.text({ content: "♪", size: 28, color: R })
+    return d.column({ gap: 12, padding: 16, background: Pt, borderColor: Ue, borderWidth: 1, cornerRadius: 18, shadow: !0 }, [
+      d.row({ gap: 14, cross: "center" }, [
+        l.imageUrl ? d.image({ url: l.imageUrl, alt: l.album || "Album artwork", width: 92, height: 92 }) : d.column({ width: 92, height: 92, background: "#1e293b", cornerRadius: 12, main: "center", cross: "center" }, [
+          d.text({ content: "♪", size: 34, color: R })
         ]),
-        d.column({ gap: 3, shrink: 1 }, [
-          d.text({ content: z(l.trackName, 44), size: 17, weight: 700, color: Ce, lineHeight: 22 }),
-          d.text({ content: z(l.artists, 54), size: 13, color: l.empty ? R : "#cbd5e1", lineHeight: 18 }),
-          d.text({ content: l.album ? z(l.album, 54) : l.deviceName, size: 12, color: R, lineHeight: 16 })
+        d.column({ gap: 5, shrink: 1 }, [
+          d.text({ content: "NOW PLAYING", size: 10, weight: 750, color: qt, lineHeight: 13 }),
+          d.text({ content: z(l.trackName, 38), size: 20, weight: 750, color: Ce, lineHeight: 25 }),
+          d.text({ content: z(l.artists, 48), size: 13, color: l.empty ? R : "#cbd5e1", lineHeight: 18 }),
+          d.text({ content: l.album ? z(l.album, 48) : l.deviceName, size: 11, color: R, lineHeight: 15 })
         ])
       ]),
       d.row({ gap: 8, cross: "center" }, [
         d.text({ content: Ee(l.progressMs), size: 11, color: R }),
-        d.column({ widthViewport: 0.24 }, [d.progress(p)]),
+        d.column({ shrink: 1 }, [d.progress(p)]),
         d.text({ content: Ee(l.durationMs), size: 11, color: R })
       ]),
-      d.row({ gap: 8, cross: "center", flexWrap: !0 }, [
-        W("Prev", Fe, !1, "Previous track"),
-        W(l.isPlaying ? "Pause" : "Play", We, !0, "Play or pause"),
-        W("Next", Le, !1, "Next track"),
-        W("−", () => void _e(-10), !1, "Decrease volume"),
-        d.text({ content: `${l.volume}%`, size: 12, color: R }),
-        W("+", () => void _e(10), !1, "Increase volume"),
-        Y(r.value ? "Refreshing…" : "Refresh", () => void we(), "outline", "Refresh")
+      d.row({ gap: 10, main: "center", cross: "center" }, [
+        V("Prev", Fe, !1, "Previous track"),
+        V(l.isPlaying ? "Pause" : "Play", Ve, !0, "Play or pause"),
+        V("Next", Le, !1, "Next track")
+      ]),
+      d.row({ gap: 8, main: "center", cross: "center", flexWrap: !0 }, [
+        V("−", () => void _e(-10), !1, "Decrease volume"),
+        d.text({ content: `Volume ${l.volume}%`, size: 11, color: R }),
+        V("+", () => void _e(10), !1, "Increase volume"),
+        X(r.value ? "Refreshing…" : "Refresh", () => void we(), "ghost", "Refresh")
       ]),
       ...l.previewUrl ? [d.media({ kind: "audio", url: l.previewUrl, width: 300, height: 44 })] : []
     ]);
   }
   function Ge(l) {
-    return d.row({ gap: 10, cross: "center", padding: 8, widthViewport: 0.42, borderColor: S(), borderWidth: 1, cornerRadius: 10 }, [
+    return d.row({ gap: 10, cross: "center", padding: 9, borderColor: S(), borderWidth: 1, cornerRadius: 12 }, [
       l.imageUrl ? d.image({ url: l.imageUrl, alt: l.name, width: 40, height: 40 }) : d.column({ width: 40, height: 40, background: "#1e293b", cornerRadius: 6 }, []),
-      d.column({ gap: 2, widthViewport: 0.28 }, [
-        d.text({ content: z(l.name, 36), size: 13, weight: 650, color: w(), lineHeight: 17 }),
+      d.column({ gap: 2, shrink: 1 }, [
+        d.text({ content: z(l.name, 36), size: 13, weight: 650, color: _(), lineHeight: 17 }),
         d.text({ content: z(l.artists, 42), size: 11, color: k(), lineHeight: 15 })
       ]),
-      Y("Play", () => void Ze(l))
+      X("Play", () => void Ke(l))
     ]);
   }
   try {
@@ -1473,13 +1476,13 @@ m.ready(async () => {
   m.App.onThemeModeChanged((l) => {
     const p = Re(l);
     p && (u.value = p);
-  }), await m.UI.popup({ key: "main", title: "Spotify Player", width: 0.46, height: 0.84, chrome: "framed" }, () => d.column({ gap: 10, padding: 2 }, [
-    Ke(),
-    d.text({ content: t.value, size: 12, color: _.value ? B() : k(), lineHeight: 17 }),
-    d.column({ gap: 8, padding: 10, borderColor: S(), borderWidth: 1, cornerRadius: 12 }, [
-      d.text({ content: "Play a track", size: 13, weight: 700, color: w() }),
+  }), await m.UI.popup({ key: "main", title: "Spotify Player", width: 0.42, height: 0.62, chrome: "framed" }, () => d.column({ gap: 12, padding: 4 }, [
+    Ze(),
+    d.text({ content: t.value, size: 12, color: w.value ? B() : k(), lineHeight: 17 }),
+    d.column({ gap: 10, padding: 12, borderColor: S(), borderWidth: 1, cornerRadius: 14 }, [
+      d.text({ content: "PLAY A TRACK", size: 10, weight: 750, color: k() }),
       d.row({ gap: 8, cross: "end" }, [
-        d.column({ widthViewport: 0.28 }, [
+        d.column({ shrink: 1 }, [
           d.input({
             value: o,
             placeholder: "Search Spotify tracks…",
@@ -1489,17 +1492,17 @@ m.ready(async () => {
             onSubmit: () => void Ie()
           })
         ]),
-        Y(s.value ? "Searching…" : "Search", () => void Ie(), "primary", "Search")
+        X(s.value ? "Searching…" : "Search", () => void Ie(), "primary", "Search")
       ]),
       ...a.value.length ? [d.column({ gap: 8 }, a.value.map(Ge))] : [
-        d.column({ height: 300, main: "center", cross: "center", gap: 6 }, [
-          d.text({ content: s.value ? "Searching Spotify…" : "Search results will appear here.", size: 13, weight: 600, color: w() }),
+        d.column({ height: 104, main: "center", cross: "center", gap: 6 }, [
+          d.text({ content: s.value ? "Searching Spotify…" : "Search results will appear here.", size: 13, weight: 600, color: _() }),
           d.text({ content: "Pick a result to start it on the active Spotify device.", size: 11, color: k() })
         ])
       ]
     ]),
     d.text({
-      content: "Controls the active Spotify device; audio keeps playing there. Manual tokens expire and are stored as ordinary plugin settings.",
+      content: "Controls the active Spotify device. Manual tokens expire.",
       size: 11,
       color: k(),
       lineHeight: 16
@@ -1520,5 +1523,5 @@ m.ready(async () => {
   );
 });
 export {
-  At as run
+  St as run
 };

@@ -280,32 +280,35 @@ void logseq.ready(async () => {
   function nowPlayingCard(): unknown {
     const state = player.value
     const progress = state.durationMs > 0 ? Math.max(0, Math.min(1, state.progressMs / state.durationMs)) : 0
-    return ui.column({ gap: 10, padding: 12, height: 175, background: SURFACE, borderColor: BORDER, borderWidth: 1, cornerRadius: 14 }, [
-      ui.row({ gap: 12, cross: 'center' }, [
+    return ui.column({ gap: 12, padding: 16, background: SURFACE, borderColor: BORDER, borderWidth: 1, cornerRadius: 18, shadow: true }, [
+      ui.row({ gap: 14, cross: 'center' }, [
         state.imageUrl
-          ? ui.image({ url: state.imageUrl, alt: state.album || 'Album artwork', width: 72, height: 72 })
-          : ui.column({ width: 72, height: 72, background: '#1e293b', cornerRadius: 8, main: 'center', cross: 'center' }, [
-              ui.text({ content: '♪', size: 28, color: MUTED }),
+          ? ui.image({ url: state.imageUrl, alt: state.album || 'Album artwork', width: 92, height: 92 })
+          : ui.column({ width: 92, height: 92, background: '#1e293b', cornerRadius: 12, main: 'center', cross: 'center' }, [
+              ui.text({ content: '♪', size: 34, color: MUTED }),
             ]),
-        ui.column({ gap: 3, shrink: 1 }, [
-          ui.text({ content: clip(state.trackName, 44), size: 17, weight: 700, color: TEXT, lineHeight: 22 }),
-          ui.text({ content: clip(state.artists, 54), size: 13, color: state.empty ? MUTED : '#cbd5e1', lineHeight: 18 }),
-          ui.text({ content: state.album ? clip(state.album, 54) : state.deviceName, size: 12, color: MUTED, lineHeight: 16 }),
+        ui.column({ gap: 5, shrink: 1 }, [
+          ui.text({ content: 'NOW PLAYING', size: 10, weight: 750, color: ACCENT, lineHeight: 13 }),
+          ui.text({ content: clip(state.trackName, 38), size: 20, weight: 750, color: TEXT, lineHeight: 25 }),
+          ui.text({ content: clip(state.artists, 48), size: 13, color: state.empty ? MUTED : '#cbd5e1', lineHeight: 18 }),
+          ui.text({ content: state.album ? clip(state.album, 48) : state.deviceName, size: 11, color: MUTED, lineHeight: 15 }),
         ]),
       ]),
       ui.row({ gap: 8, cross: 'center' }, [
         ui.text({ content: formatMs(state.progressMs), size: 11, color: MUTED }),
-        ui.column({ widthViewport: 0.24 }, [ui.progress(progress)]),
+        ui.column({ shrink: 1 }, [ui.progress(progress)]),
         ui.text({ content: formatMs(state.durationMs), size: 11, color: MUTED }),
       ]),
-      ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+      ui.row({ gap: 10, main: 'center', cross: 'center' }, [
         transportButton('Prev', previous, false, 'Previous track'),
         transportButton(state.isPlaying ? 'Pause' : 'Play', playPause, true, 'Play or pause'),
         transportButton('Next', next, false, 'Next track'),
+      ]),
+      ui.row({ gap: 8, main: 'center', cross: 'center', flexWrap: true }, [
         transportButton('−', () => void volumeBy(-10), false, 'Decrease volume'),
-        ui.text({ content: `${state.volume}%`, size: 12, color: MUTED }),
+        ui.text({ content: `Volume ${state.volume}%`, size: 11, color: MUTED }),
         transportButton('+', () => void volumeBy(10), false, 'Increase volume'),
-        labeledButton(loading.value ? 'Refreshing…' : 'Refresh', () => void refresh(), 'outline', 'Refresh'),
+        labeledButton(loading.value ? 'Refreshing…' : 'Refresh', () => void refresh(), 'ghost', 'Refresh'),
       ]),
       ...(state.previewUrl
         ? [ui.media({ kind: 'audio', url: state.previewUrl, width: 300, height: 44 })]
@@ -314,11 +317,11 @@ void logseq.ready(async () => {
   }
 
   function resultRow(track: SearchTrack): unknown {
-    return ui.row({ gap: 10, cross: 'center', padding: 8, widthViewport: 0.42, borderColor: line(), borderWidth: 1, cornerRadius: 10 }, [
+    return ui.row({ gap: 10, cross: 'center', padding: 9, borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
       track.imageUrl
         ? ui.image({ url: track.imageUrl, alt: track.name, width: 40, height: 40 })
         : ui.column({ width: 40, height: 40, background: '#1e293b', cornerRadius: 6 }, []),
-      ui.column({ gap: 2, widthViewport: 0.28 }, [
+      ui.column({ gap: 2, shrink: 1 }, [
         ui.text({ content: clip(track.name, 36), size: 13, weight: 650, color: ink(), lineHeight: 17 }),
         ui.text({ content: clip(track.artists, 42), size: 11, color: soft(), lineHeight: 15 }),
       ]),
@@ -338,14 +341,14 @@ void logseq.ready(async () => {
     if (mode) themeMode.value = mode
   })
 
-  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.46, height: 0.84, chrome: 'framed' }, () => {
-    return ui.column({ gap: 10, padding: 2 }, [
+  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.42, height: 0.62, chrome: 'framed' }, () => {
+    return ui.column({ gap: 12, padding: 4 }, [
       nowPlayingCard(),
       ui.text({ content: status.value, size: 12, color: tokenMissing.value ? failureColor() : soft(), lineHeight: 17 }),
-      ui.column({ gap: 8, padding: 10, borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
-        ui.text({ content: 'Play a track', size: 13, weight: 700, color: ink() }),
+      ui.column({ gap: 10, padding: 12, borderColor: line(), borderWidth: 1, cornerRadius: 14 }, [
+        ui.text({ content: 'PLAY A TRACK', size: 10, weight: 750, color: soft() }),
         ui.row({ gap: 8, cross: 'end' }, [
-          ui.column({ widthViewport: 0.28 }, [
+          ui.column({ shrink: 1 }, [
             ui.input({
               value: query,
               placeholder: 'Search Spotify tracks…',
@@ -360,14 +363,14 @@ void logseq.ready(async () => {
         ...(results.value.length
           ? [ui.column({ gap: 8 }, results.value.map(resultRow))]
           : [
-              ui.column({ height: 300, main: 'center', cross: 'center', gap: 6 }, [
+              ui.column({ height: 104, main: 'center', cross: 'center', gap: 6 }, [
                 ui.text({ content: searching.value ? 'Searching Spotify…' : 'Search results will appear here.', size: 13, weight: 600, color: ink() }),
                 ui.text({ content: 'Pick a result to start it on the active Spotify device.', size: 11, color: soft() }),
               ]),
             ]),
       ]),
       ui.text({
-        content: 'Controls the active Spotify device; audio keeps playing there. Manual tokens expire and are stored as ordinary plugin settings.',
+        content: 'Controls the active Spotify device. Manual tokens expire.',
         size: 11,
         color: soft(),
         lineHeight: 16,
