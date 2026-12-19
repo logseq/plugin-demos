@@ -469,7 +469,7 @@ void logseq.ready(async () => {
     let outgoingAfter: EdgePair | undefined
     let incomingAfter: EdgePair | undefined
     let outgoingDone = false
-    let incomingDone = false
+    let incomingDone = mode === 'both' /* internal edges are already covered by the outgoing direction */
     let merged: EdgePair[] = []
     while ((!outgoingDone || !incomingDone) && merged.length < MAX_EDGES) {
       if (!outgoingDone) {

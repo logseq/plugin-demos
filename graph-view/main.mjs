@@ -1493,7 +1493,7 @@ S.ready(async () => {
     } : { pairs: [], rawCount: 0 };
   }
   async function ne(l, a) {
-    let d = [], c = [], f, g, b = !1, E = !1, T = [];
+    let d = [], c = [], f, g, b = !1, E = a === "both", T = [];
     for (; (!b || !E) && T.length < ge; ) {
       if (!b) {
         const q = await Y(l, a, "outgoing", f);
