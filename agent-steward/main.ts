@@ -448,7 +448,7 @@ void logseq.ready(async () => {
 
   function agentCard(name: AgentName, role: string, color: string): unknown {
     const count = findings.value.filter((finding) => finding.agent === name).length
-    return ui.column({ gap: 4, padding: 10, widthViewport: 0.22, background: '#111827', borderColor: color, borderWidth: 1, cornerRadius: 10 }, [
+    return ui.column({ gap: 5, padding: 12, shrink: 1, background: '#151a21', borderColor: color, borderWidth: 1, cornerRadius: 14 }, [
       ui.text({ content: name, size: 13, weight: 750, color }),
       ui.text({ content: role, size: 11, color: MUTED, lineHeight: 15 }),
       ui.text({ content: `${count} suggestion${count === 1 ? '' : 's'}`, size: 11, weight: 700, color: INK }),
@@ -457,39 +457,39 @@ void logseq.ready(async () => {
 
   function findingCard(finding: Finding): unknown {
     const applied = appliedIds.value.includes(finding.id)
-    return ui.column({ gap: 6, padding: 10, background: '#111827', borderColor: applied ? GREEN : LINE, borderWidth: 1, cornerRadius: 10 }, [
+    return ui.column({ gap: 7, padding: 12, background: '#151a21', borderColor: applied ? GREEN : LINE, borderWidth: 1, cornerRadius: 14 }, [
       ui.row({ main: 'space-between', cross: 'center', gap: 8 }, [
-        ui.column({ gap: 2, widthViewport: 0.52 }, [
+        ui.column({ gap: 3, shrink: 1 }, [
           ui.text({ content: finding.title, size: 14, weight: 700, color: INK, lineHeight: 19 }),
           ui.text({ content: finding.agent, size: 11, weight: 700, color: finding.agent === 'Graph Gardener' ? BLUE : finding.agent === 'Journal Analyst' ? AMBER : PURPLE }),
         ]),
         ui.button({
           label: applied ? 'Applied' : finding.actionLabel,
-          variant: applied ? 'outline' : 'primary',
+          variant: 'outline',
           onPress: () => {
             void applyFinding(finding)
           },
         }),
       ]),
-      ui.text({ content: clip(finding.evidence, 260), size: 12, color: MUTED, lineHeight: 17 }),
-      ...(finding.report ? [ui.text({ content: clip(finding.report, 340), size: 12, color: INK, lineHeight: 17 })] : []),
+      ui.text({ content: clip(finding.evidence, 180), size: 12, color: MUTED, lineHeight: 17 }),
+      ...(finding.report ? [ui.text({ content: clip(finding.report, 220), size: 12, color: INK, lineHeight: 17 })] : []),
     ])
   }
 
   await logseq.UI.popup(
-    { key: 'main', title: 'Agent Steward', width: 0.82, height: 0.84, chrome: 'framed' },
+    { key: 'main', title: 'Agent Steward', width: 0.72, height: 0.78, chrome: 'framed' },
     () => {
       const cards = findings.value.map(findingCard)
       return ui.column({ gap: 10, padding: 14, background: PANEL }, [
         ui.row({ main: 'space-between', cross: 'center' }, [
           ui.column({ gap: 3 }, [
             ui.text({ content: 'Agent Steward', size: 22, weight: 800, color: INK }),
-            ui.text({ content: 'Review-first multi-agent graph maintenance', size: 12, color: MUTED }),
+            ui.text({ content: 'Review-first graph maintenance', size: 12, color: MUTED }),
           ]),
           ui.row({ gap: 8 }, [
             ui.button({ label: scanning.value ? 'Scanning…' : 'Scan graph', variant: 'primary', onPress: () => void scanGraph() }),
             ui.button({ label: enriching.value ? 'Thinking…' : 'AI brief', variant: 'outline', onPress: () => void enrichWithAi() }),
-            ui.button({ label: 'Close', variant: 'outline', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
+            ui.button({ label: 'Close', variant: 'ghost', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
           ]),
         ]),
         ui.row({ gap: 8, flexWrap: true }, [
@@ -501,14 +501,14 @@ void logseq.ready(async () => {
         ...(aiSummary.value
           ? [ui.column({ gap: 5, padding: 10, background: '#172033', borderColor: '#4263eb', borderWidth: 1, cornerRadius: 10 }, [
               ui.text({ content: 'Coordinating agent brief', size: 12, weight: 800, color: BLUE }),
-              ui.text({ content: aiSummary.value, size: 12, color: INK, lineHeight: 17 }),
+              ui.text({ content: clip(aiSummary.value, 1200), size: 12, color: INK, lineHeight: 17 }),
             ])]
           : []),
         ...(cards.length
           ? [ui.scroll(ui.column({ gap: 8, padding: 2 }, cards))]
-          : [ui.column({ main: 'center', cross: 'center', gap: 8, padding: 30 }, [
+          : [ui.column({ main: 'center', cross: 'center', gap: 8, padding: 22 }, [
               ui.text({ content: 'No queue yet', size: 16, weight: 750, color: INK }),
-              ui.text({ content: 'Run a scan to inspect the real graph. Structural analysis works locally; AI enrichment is optional.', size: 12, color: MUTED }),
+              ui.text({ content: 'Run a scan to inspect the real graph. AI enrichment is optional.', size: 12, color: MUTED }),
             ])]),
       ])
     },
