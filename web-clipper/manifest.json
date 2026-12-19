@@ -1,0 +1,12 @@
+{
+  "id": "web-clipper",
+  "name": "Web Clipper",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": ["editor-command", "editor-read", "graph-read", "db-query", "graph-write", "network"],
+  "network": {
+    "domains": ["*"],
+    "privateNetwork": false
+  },
+  "description": "Preview and save web articles as structured, linked Logseq pages."
+}
