@@ -38,10 +38,9 @@ type GraphModel = {
 const MAX_NODES = 96
 const MAX_EDGES = 180
 const MAX_ACTIVE_LABELS = 24
-const LOCAL_EXPANSION_LIMIT = 80
+const LOCAL_DEPTH_TWO_INCIDENT_LIMIT = 360
 const LOCAL_SECOND_HOP_RESERVE = 24
 const LOCAL_FIRST_HOP_EDGE_LIMIT = 640
-const LOCAL_INTERNAL_CHUNK_SIZE = 80
 const EDGE_SAMPLE_LIMIT = 240
 const GLOBAL_EDGE_SAMPLE_LIMIT = 320
 const TITLE_CHUNK_SIZE = 240
@@ -291,24 +290,31 @@ void logseq.ready(async () => {
     }
   }
 
-  type EdgePair = [string, string]
+  type EdgePair = [number, number]
+  type EdgeScopeMode = 'either' | 'both' | 'outside'
+  type PageInfo = { title: string; uuid: string }
+  type MaterializedEdges = {
+    rows: RawEdge[]
+    pages: Map<number, PageInfo>
+    entitiesByUuid: Map<string, number>
+  }
 
-  /* Edge rows intentionally carry only endpoint UUIDs through the portable
-     bridge. Titles are materialized separately in bounded chunks. Sampling is
-     semantic rather than cosmetic: small graphs return every edge, while huge
-     graphs return a bounded representative shell instead of exceeding the
-     bridge budget or rendering an unreadable hairball. */
+  /* Edge rows intentionally carry only numeric page entity ids through the
+     portable bridge. Titles and UUIDs are materialized separately in bounded
+     chunks. Entity ids can also be passed back as query inputs, which keeps
+     large-neighborhood queries small instead of embedding hundreds of UUID
+     literals in every page. Sampling is semantic rather than cosmetic: small
+     graphs return every edge, while huge graphs return a bounded
+     representative shell instead of exceeding the bridge budget or rendering
+     an unreadable hairball. */
   function edgePairQuery(sampleLimit: number, filters = ''): string {
     return `[:find (sample ${sampleLimit} ?edge)
       :with ?b
       :where
       [?b :block/page ?sp]
       [?b :block/refs ?tp]
-      [?sp :block/uuid ?su]
-      [?tp :block/uuid ?tu]
-      [?tp :block/name ?tn]
       ${filters}
-      [(tuple ?su ?tu) ?edge]]`
+      [(tuple ?sp ?tp) ?edge]]`
   }
 
   function ednString(value: string): string {
@@ -364,64 +370,70 @@ void logseq.ready(async () => {
   }
 
   const EDGE_PAGE_SIZE = 160
+  const EDGE_SCAN_MULTIPLIER = 4
 
-  type EdgeScopeMode = 'either' | 'both' | 'outside'
+  function entityEdgeKey(a: number, b: number): string {
+    return a < b ? `${a}->${b}` : `${b}->${a}`
+  }
+
+  function compareEntityPairs(a: EdgePair, b: EdgePair): number {
+    return a[0] - b[0] || a[1] - b[1]
+  }
+
+  function uuidText(value: unknown): string {
+    if (typeof value === 'string') return value
+    if (value && typeof value === 'object' && typeof (value as { uuid?: unknown }).uuid === 'string') {
+      return (value as { uuid: string }).uuid
+    }
+    return ''
+  }
+
+  function collectNumbers(value: unknown, output: number[]): void {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      output.push(value)
+      return
+    }
+    if (!Array.isArray(value)) return
+    for (const child of value) collectNumbers(child, output)
+  }
+
+  async function resolvePageEntityId(uuid: string): Promise<number | null> {
+    if (!UUID_PATTERN.test(uuid)) return null
+    const rows = await logseq.DB.datascriptQuery(`[:find ?page
+      :where
+      [?page :block/uuid #uuid "${uuid}"]]`)
+    const ids: number[] = []
+    collectNumbers(rows, ids)
+    return ids[0] ?? null
+  }
 
   function scopedDirectionalEdgeQuery(
-    ids: string[],
-    mode: EdgeScopeMode,
     direction: 'outgoing' | 'incoming',
     after?: EdgePair,
-    excludedIds: string[] = [],
     pageSize = EDGE_PAGE_SIZE,
-  ): string | null {
-    const valid = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
-    if (!valid.length) return null
-    const literals = valid.map((id) => `#uuid "${id}"`).join(' ')
-    const iterableLiterals = literals
-    const exclusionLiterals = mode === 'outside'
-      ? [...new Set(excludedIds.filter((id) => UUID_PATTERN.test(id)))]
-        .map((id) => `#uuid "${id}"`).join(' ')
-      : ''
-    const targetExclusions = exclusionLiterals
-      ? `[(ground #{${exclusionLiterals}}) ?target-exclusions]
-        (not [(contains? ?target-exclusions ?tu)])`
-      : ''
-    const sourceExclusions = exclusionLiterals
-      ? `[(ground #{${exclusionLiterals}}) ?source-exclusions]
-        (not [(contains? ?source-exclusions ?su)])`
-      : ''
+  ): string {
+    const binding = direction === 'outgoing' ? '?sp' : '?tp'
+    const clauses = direction === 'outgoing'
+      ? `[?b :block/page ?sp]
+        [?b :block/refs ?tp]`
+      : `[?b :block/refs ?tp]
+        [?b :block/page ?sp]`
     const pagination = after
-      ? `[(tuple #uuid "${after[0]}" #uuid "${after[1]}") ?floor]
+      ? `[(tuple ${after[0]} ${after[1]}) ?floor]
         [(> ?edge ?floor)]`
       : ''
-    const clauses = direction === 'outgoing'
-      ? `[(ground [${iterableLiterals}]) [?su ...]]
-        [?sp :block/uuid ?su]
-        [?b :block/page ?sp]
-        [?b :block/refs ?tp]
-        [?tp :block/uuid ?tu]
-        ${mode === 'both' ? `[(ground #{${literals}}) ?target-scope]\n        [(contains? ?target-scope ?tu)]` : ''}
-        ${targetExclusions}`
-      : `[(ground [${iterableLiterals}]) [?tu ...]]
-        [?tp :block/uuid ?tu]
-        [?b :block/refs ?tp]
-        [?b :block/page ?sp]
-        [?sp :block/uuid ?su]
-        ${mode === 'both' ? `[(ground #{${literals}}) ?source-scope]\n        [(contains? ?source-scope ?su)]` : ''}
-        ${sourceExclusions}`
     return `[:find (min ${pageSize} ?edge)
+      :with ?b
+      :in $ [${binding} ...]
       :where
       ${clauses}
-      [?tp :block/name ?tn]
-      [(tuple ?su ?tu) ?edge]
+      [(tuple ?sp ?tp) ?edge]
       ${pagination}]`
   }
 
   function collectEdgePairs(value: unknown, output: EdgePair[]): void {
     if (!Array.isArray(value)) return
-    if (value.length === 2 && typeof value[0] === 'string' && typeof value[1] === 'string' &&
-      UUID_PATTERN.test(value[0]) && UUID_PATTERN.test(value[1])) {
+    if (value.length === 2 && typeof value[0] === 'number' && typeof value[1] === 'number') {
       output.push([value[0], value[1]])
       return
     }
@@ -435,7 +447,7 @@ void logseq.ready(async () => {
     const unique: EdgePair[] = []
     for (const [source, target] of pairs) {
       if (source === target) continue
-      const key = edgeKey(source, target)
+      const key = entityEdgeKey(source, target)
       if (seen.has(key)) continue
       seen.add(key)
       unique.push([source, target])
@@ -444,7 +456,7 @@ void logseq.ready(async () => {
   }
 
   async function queryEdgePairs(queryText: string): Promise<EdgePair[]> {
-    return normalizePairs(await logseq.DB.q(queryText))
+    return normalizePairs(await logseq.DB.datascriptQuery(queryText))
   }
 
   function mergeAlternatingPairs(outgoing: EdgePair[], incoming: EdgePair[]): EdgePair[] {
@@ -454,7 +466,7 @@ void logseq.ready(async () => {
     for (let index = 0; index < length; index += 1) {
       for (const pair of [outgoing[index], incoming[index]]) {
         if (!pair) continue
-        const key = edgeKey(pair[0], pair[1])
+        const key = entityEdgeKey(pair[0], pair[1])
         if (seen.has(key)) continue
         seen.add(key)
         merged.push(pair)
@@ -464,20 +476,19 @@ void logseq.ready(async () => {
   }
 
   async function queryDirectionalEdgePage(
-    ids: string[],
-    mode: EdgeScopeMode,
+    ids: number[],
     direction: 'outgoing' | 'incoming',
     after?: EdgePair,
-    excludedIds: string[] = [],
     pageSize = EDGE_PAGE_SIZE,
   ): Promise<{ pairs: EdgePair[]; rawCount: number; after?: EdgePair }> {
-    const queryText = scopedDirectionalEdgeQuery(ids, mode, direction, after, excludedIds, pageSize)
-    if (!queryText) return { pairs: [], rawCount: 0 }
+    const validIds = [...new Set(ids.filter((id) => Number.isFinite(id)))]
+    if (!validIds.length) return { pairs: [], rawCount: 0 }
+    const queryText = scopedDirectionalEdgeQuery(direction, after, pageSize)
     const raw: EdgePair[] = []
-    collectEdgePairs(await logseq.DB.q(queryText), raw)
+    collectEdgePairs(await logseq.DB.datascriptQuery(queryText, validIds), raw)
     if (!raw.length) return { pairs: [], rawCount: 0 }
     const pairs = normalizePairs(raw)
-    pairs.sort((a, b) => a[0].localeCompare(b[0]) || a[1].localeCompare(b[1]))
+    pairs.sort(compareEntityPairs)
     return {
       pairs,
       rawCount: raw.length,
@@ -485,47 +496,46 @@ void logseq.ready(async () => {
     }
   }
 
-  async function queryScopedEdgePairs(ids: string[], mode: EdgeScopeMode, excludedIds: string[] = [], limit = MAX_EDGES, pageSize = EDGE_PAGE_SIZE): Promise<EdgePair[]> {
-    /* Put the grounded page UUID before the dependent uuid lookup. This lets
-       the storage-backed evaluator seek the uuid index for each scoped page
-       instead of joining the whole block reference relation. Outgoing and
-       incoming pages are interleaved so a high-outdegree hub cannot hide its
-       incoming context. */
+  async function queryScopedEdgePairs(ids: number[], mode: EdgeScopeMode, boundaryIds: number[] = [], limit = MAX_EDGES, pageSize = EDGE_PAGE_SIZE): Promise<EdgePair[]> {
+    /* Numeric entity ids are query inputs, so even a several-hundred-page
+       neighborhood stays far below the portable bridge string limit. The
+       scan first collects incident edges, then applies the scope in JS; this
+       avoids embedding a second large membership set in the query while
+       preserving the same progressive cap. */
+    const validIds = [...new Set(ids.filter((id) => Number.isFinite(id)))]
+    if (!validIds.length) return []
+    const scope = new Set(validIds)
+    const boundary = new Set((boundaryIds.length ? boundaryIds : validIds).filter((id) => Number.isFinite(id)))
+    const scanLimit = Math.max(limit, Math.min(960, limit * EDGE_SCAN_MULTIPLIER))
     let outgoing: EdgePair[] = []
     let incoming: EdgePair[] = []
     let outgoingAfter: EdgePair | undefined
     let incomingAfter: EdgePair | undefined
     let outgoingDone = false
     let incomingDone = mode === 'both' /* internal edges are already covered by the outgoing direction */
-    let merged: EdgePair[] = []
-    while ((!outgoingDone || !incomingDone) && merged.length < limit) {
+    let scanned: EdgePair[] = []
+    while ((!outgoingDone || !incomingDone) && scanned.length < scanLimit) {
       if (!outgoingDone) {
-        const page = await queryDirectionalEdgePage(ids, mode, 'outgoing', outgoingAfter, excludedIds, pageSize)
+        const page = await queryDirectionalEdgePage(validIds, 'outgoing', outgoingAfter, pageSize)
         outgoing = mergePairs(outgoing, page.pairs)
         outgoingAfter = page.after
         outgoingDone = page.rawCount < pageSize
       }
       if (!incomingDone) {
-        const page = await queryDirectionalEdgePage(ids, mode, 'incoming', incomingAfter, excludedIds, pageSize)
+        const page = await queryDirectionalEdgePage(validIds, 'incoming', incomingAfter, pageSize)
         incoming = mergePairs(incoming, page.pairs)
         incomingAfter = page.after
         incomingDone = page.rawCount < pageSize
       }
-      merged = mergeAlternatingPairs(outgoing, incoming)
+      scanned = mergeAlternatingPairs(outgoing, incoming)
     }
-    return merged.slice(0, limit)
-  }
-
-  async function queryScopedEdgePairsInChunks(ids: string[], mode: EdgeScopeMode, chunkSize: number, limit = MAX_EDGES): Promise<EdgePair[]> {
-    const chunkCount = Math.max(1, Math.ceil(ids.length / chunkSize))
-    const perChunkLimit = Math.max(4, Math.ceil(limit / chunkCount))
-    let merged: EdgePair[] = []
-    for (let start = 0; start < ids.length && merged.length < limit; start += chunkSize) {
-      const chunk = ids.slice(start, start + chunkSize)
-      const pairs = await queryScopedEdgePairs(chunk, mode, [], perChunkLimit, perChunkLimit)
-      merged = mergePairs(merged, pairs)
-    }
-    return merged.slice(0, limit)
+    return scanned.filter(([source, target]) => {
+      const sourceInBoundary = boundary.has(source)
+      const targetInBoundary = boundary.has(target)
+      if (mode === 'both') return scope.has(source) && scope.has(target)
+      if (mode === 'outside') return sourceInBoundary !== targetInBoundary
+      return true
+    }).slice(0, limit)
   }
 
   function mergePairs(...pairLists: EdgePair[][]): EdgePair[] {
@@ -533,7 +543,7 @@ void logseq.ready(async () => {
     const merged: EdgePair[] = []
     for (const pairs of pairLists) {
       for (const pair of pairs) {
-        const key = edgeKey(pair[0], pair[1])
+        const key = entityEdgeKey(pair[0], pair[1])
         if (seen.has(key)) continue
         seen.add(key)
         merged.push(pair)
@@ -542,57 +552,75 @@ void logseq.ready(async () => {
     return merged
   }
 
-  function titlesQuery(ids: string[]): string | null {
-    const valid = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
-    if (!valid.length) return null
-    const literals = valid.map((id) => `#uuid "${id}"`).join(' ')
-    return `[:find ?title ?uuid
-      :where
-      [(ground [${literals}]) [?uuid ...]]
-      [?page :block/uuid ?uuid]
-      [?page :block/title ?title]]`
+  const PAGES_QUERY = `[:find ?title ?uuid ?page
+    :in $ [?page ...]
+    :where
+    [?page :block/title ?title]
+    [?page :block/uuid ?uuid]]`
+
+  type PageRow = [string, unknown, number]
+
+  function collectPageRows(value: unknown, output: PageRow[]): void {
+    if (!Array.isArray(value)) return
+    if (value.length >= 3 && typeof value[0] === 'string' && typeof value[2] === 'number' && uuidText(value[1])) {
+      output.push([value[0], value[1], value[2]])
+      return
+    }
+    for (const child of value) collectPageRows(child, output)
   }
 
-  function normalizeTitleRows(rows: unknown): TitleRow[] {
-    return (Array.isArray(rows) ? rows : []).filter((row): row is TitleRow =>
-      Array.isArray(row) && row.length >= 2 && typeof row[0] === 'string' && typeof row[1] === 'string'
-    ) as TitleRow[]
-  }
-
-  async function queryTitles(ids: string[], cache?: Map<string, string>): Promise<Map<string, string>> {
-    const titles = new Map<string, string>()
-    const unique = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
-    const missing: string[] = []
+  async function queryPages(ids: number[], cache?: Map<number, PageInfo>): Promise<Map<number, PageInfo>> {
+    const pages = new Map<number, PageInfo>()
+    const unique = [...new Set(ids.filter((id) => Number.isFinite(id)))]
+    const missing: number[] = []
     for (const id of unique) {
       const cached = cache?.get(id)
-      if (cached) titles.set(id, cached)
+      if (cached) pages.set(id, cached)
       else missing.push(id)
     }
     for (let start = 0; start < missing.length; start += TITLE_CHUNK_SIZE) {
-      const queryText = titlesQuery(missing.slice(start, start + TITLE_CHUNK_SIZE))
-      if (!queryText) continue
-      for (const [title, id] of normalizeTitleRows(await logseq.DB.q(queryText))) {
-        const resolved = title || id
-        titles.set(id, resolved)
+      const chunk = missing.slice(start, start + TITLE_CHUNK_SIZE)
+      const rows: PageRow[] = []
+      collectPageRows(await logseq.DB.datascriptQuery(PAGES_QUERY, chunk), rows)
+      for (const [title, uuidValue, id] of rows) {
+        const uuid = uuidText(uuidValue)
+        const resolved = { title: title || uuid || String(id), uuid }
+        pages.set(id, resolved)
         cache?.set(id, resolved)
       }
     }
-    return titles
+    return pages
   }
 
-  async function materializeRows(pairs: EdgePair[], extraIds: string[] = [], titleCache?: Map<string, string>): Promise<RawEdge[]> {
+  async function materializeEdges(pairs: EdgePair[], extraIds: number[] = [], titleCache?: Map<number, PageInfo>): Promise<MaterializedEdges> {
     const ids = new Set(extraIds)
     for (const [source, target] of pairs) {
       ids.add(source)
       ids.add(target)
     }
-    const titles = await queryTitles([...ids], titleCache)
-    return pairs.map(([sourceId, targetId]) => [
-      titles.get(sourceId) || sourceId,
-      sourceId,
-      titles.get(targetId) || targetId,
-      targetId,
-    ])
+    const pages = await queryPages([...ids], titleCache)
+    const entitiesByUuid = new Map<string, number>()
+    for (const [id, page] of pages) {
+      if (page.uuid) entitiesByUuid.set(page.uuid, id)
+    }
+    return {
+      rows: pairs.map(([sourceId, targetId]) => {
+        const source = pages.get(sourceId)
+        const target = pages.get(targetId)
+        return [
+          source?.title || String(sourceId),
+          source?.uuid || '',
+          target?.title || String(targetId),
+          target?.uuid || '',
+        ]
+      }),
+      pages,
+      entitiesByUuid,
+    }
+  }
+
+  async function materializeRows(pairs: EdgePair[], extraIds: number[] = [], titleCache?: Map<number, PageInfo>): Promise<RawEdge[]> {
+    return (await materializeEdges(pairs, extraIds, titleCache)).rows
   }
 
   function mergeRows(...rowLists: RawEdge[][]): RawEdge[] {
@@ -621,92 +649,72 @@ void logseq.ready(async () => {
   }
 
 
-  function spreadExpansionNeighbors<T>(items: T[], limit: number): T[] {
-    if (items.length <= limit) return items
-    if (limit <= 1) return items.slice(0, Math.max(0, limit))
-    const selected: T[] = []
-    const used = new Set<number>()
-    const step = (items.length - 1) / (limit - 1)
-    for (let position = 0; position < limit; position += 1) {
-      const index = Math.round(position * step)
-      if (used.has(index)) continue
-      used.add(index)
-      selected.push(items[index])
+  function endpointEntityIds(pairs: EdgePair[], extraIds: number[] = []): number[] {
+    const ids = new Set(extraIds)
+    for (const [source, target] of pairs) {
+      ids.add(source)
+      ids.add(target)
     }
-    for (let index = 0; selected.length < limit && index < items.length; index += 1) {
-      if (used.has(index)) continue
-      used.add(index)
-      selected.push(items[index])
-    }
-    return selected
-  }
-
-  function rankedCandidateIds(rows: RawEdge[], centerId: string, titles: Map<string, string>): string[] {
-    const degrees = new Map<string, number>()
-    for (const row of rows) {
-      degrees.set(row[1], (degrees.get(row[1]) ?? 0) + 1)
-      degrees.set(row[3], (degrees.get(row[3]) ?? 0) + 1)
-    }
-    return [...degrees.keys()].sort((a, b) => {
-      if (a === centerId) return -1
-      if (b === centerId) return 1
-      return (degrees.get(b) ?? 0) - (degrees.get(a) ?? 0) ||
-        (titles.get(a) ?? a).localeCompare(titles.get(b) ?? b) || a.localeCompare(b)
-    })
+    return [...ids]
   }
 
   type FirstHopSnapshot = {
     centerId: string
-    firstRows: RawEdge[]
+    centerEntity: number
+    rows: RawEdge[]
+    pages: Map<number, PageInfo>
     direct: Array<{ id: string; title: string }>
-    firstHopIds: string[]
+    entityIds: number[]
   }
 
   let firstHopSnapshot: FirstHopSnapshot | null = null
 
-  async function localEdgeRows(centerId: string, localDepth: 1 | 2, reuseFirstHop = false): Promise<RawEdge[]> {
-    const titleCache = new Map<string, string>()
-    let snapshot = reuseFirstHop && firstHopSnapshot?.centerId === centerId ? firstHopSnapshot : null
-    if (!snapshot) {
-      const firstPairs = await queryScopedEdgePairs([centerId], 'either', [], LOCAL_FIRST_HOP_EDGE_LIMIT)
-      const firstRows = await materializeRows(firstPairs, [centerId], titleCache)
-      const direct = firstRows.length ? directNeighbors(firstRows, centerId) : []
-      snapshot = {
-        centerId,
-        firstRows,
-        direct,
-        firstHopIds: [centerId, ...direct.map((neighbor) => neighbor.id)],
-      }
-      firstHopSnapshot = snapshot
-      if (!firstRows.length) return firstRows
+  async function loadFirstHop(centerId: string, centerEntity: number, titleCache: Map<number, PageInfo>): Promise<FirstHopSnapshot> {
+    if (firstHopSnapshot?.centerId === centerId && firstHopSnapshot.centerEntity === centerEntity) {
+      for (const [id, page] of firstHopSnapshot.pages) titleCache.set(id, page)
+      return firstHopSnapshot
     }
-    const firstRows = snapshot.firstRows
-    const direct = snapshot.direct
-    const firstHopIds = snapshot.firstHopIds
-    const depthOneIds = localDepth === 2 ? firstHopIds : firstHopIds.slice(0, MAX_NODES)
-    const depthOneRows = await materializeRows(localDepth === 2
-      ? await queryScopedEdgePairsInChunks(depthOneIds, 'both', LOCAL_INTERNAL_CHUNK_SIZE)
-      : await queryScopedEdgePairs(depthOneIds, 'both'), [], titleCache)
-    if (localDepth === 1) return mergeRows(firstRows, depthOneRows)
+    const pairs = await queryScopedEdgePairs([centerEntity], 'either', [], LOCAL_FIRST_HOP_EDGE_LIMIT)
+    const material = await materializeEdges(pairs, [centerEntity], titleCache)
+    const snapshot = {
+      centerId,
+      centerEntity,
+      rows: material.rows,
+      pages: material.pages,
+      direct: directNeighbors(material.rows, centerId),
+      entityIds: endpointEntityIds(pairs, [centerEntity]),
+    }
+    /* Cache empty neighborhoods too. Otherwise deleting the last direct link
+       leaves the previous nonempty snapshot in place and a depth toggle can
+       resurrect that removed link. Database mutations clear this snapshot. */
+    firstHopSnapshot = snapshot
+    return snapshot
+  }
 
-    const expansionIds = spreadExpansionNeighbors(direct, LOCAL_EXPANSION_LIMIT).map((neighbor) => neighbor.id)
-    const secondHopRows = expansionIds.length
-      ? await materializeRows(await queryScopedEdgePairs(expansionIds, 'outside', firstHopIds), [], titleCache)
-      : []
-    const discoveryRows = mergeRows(firstRows, depthOneRows, secondHopRows)
-    const titles = new Map<string, string>()
-    for (const row of discoveryRows) {
-      titles.set(row[1], row[0] || row[1])
-      titles.set(row[3], row[2] || row[3])
+  async function localEdgeRows(centerId: string, localDepth: 1 | 2, centerEntity: number): Promise<RawEdge[]> {
+    const titleCache = new Map<number, PageInfo>()
+    const firstHop = await loadFirstHop(centerId, centerEntity, titleCache)
+    const firstRows = firstHop.rows
+    if (!firstRows.length) return firstRows
+    const firstHopEntityIds = firstHop.entityIds
+    const firstHopEntitySet = new Set(firstHopEntityIds)
+
+    if (localDepth === 1) {
+      const depthOnePairs = await queryScopedEdgePairs(firstHopEntityIds.slice(0, MAX_NODES), 'both')
+      const depthOneRows = await materializeRows(depthOnePairs, [], titleCache)
+      return mergeRows(firstRows, depthOneRows)
     }
-    const rankedIds = rankedCandidateIds(discoveryRows, centerId, titles)
-    const firstHopSet = new Set(firstHopIds)
-    const secondHopIds = rankedIds.filter((id) => !firstHopSet.has(id)).slice(0, LOCAL_SECOND_HOP_RESERVE)
-    const selectedFirstHopIds = rankedIds.filter((id) => firstHopSet.has(id)).slice(0, MAX_NODES - secondHopIds.length)
-    const chosenIds = new Set([...selectedFirstHopIds, ...secondHopIds])
-    const selectedIds = rankedIds.filter((id) => chosenIds.has(id))
-    const selectedRows = await materializeRows(await queryScopedEdgePairs(selectedIds, 'both'), [], titleCache)
-    return mergeRows(firstRows, depthOneRows, secondHopRows, selectedRows)
+
+    /* Depth 2 is one bounded incident-edge scan across the first hop. Splitting
+       that scan into internal and outside queries duplicated most database and
+       bridge work; deriving the two relation classes from the same scan keeps
+       the activation within the QuickJS CPU budget on large hubs. */
+    const incidentPairs = await queryScopedEdgePairs(firstHopEntityIds, 'either', [], LOCAL_DEPTH_TWO_INCIDENT_LIMIT)
+    const depthOnePairs = incidentPairs.filter(([source, target]) => firstHopEntitySet.has(source) && firstHopEntitySet.has(target)).slice(0, MAX_EDGES)
+    const secondHopPairs = incidentPairs.filter(([source, target]) => firstHopEntitySet.has(source) !== firstHopEntitySet.has(target)).slice(0, MAX_EDGES)
+    const depthOneMaterial = await materializeEdges(depthOnePairs, [], titleCache)
+    const secondHopRows = await materializeRows(secondHopPairs, [], titleCache)
+    return mergeRows(firstRows, depthOneMaterial.rows, secondHopRows)
   }
 
   type GlobalRows = {
@@ -715,7 +723,7 @@ void logseq.ready(async () => {
     scannedNodes: number
   }
 
-  function rankedShellPairs(sampled: EdgePair[], selected: string[]): EdgePair[] {
+  function rankedShellPairs(sampled: EdgePair[], selected: number[]): EdgePair[] {
     const selectedSet = new Set(selected)
     const inner: EdgePair[] = []
     const fringe: EdgePair[] = []
@@ -732,31 +740,36 @@ void logseq.ready(async () => {
      because every incident reference is a sample opportunity, so the bounded
      shell preserves the entities that carry the graph structure without
      serializing one row per page in a 10k vault. */
-  async function globalEdgeRows(centerId: string, filter: string): Promise<GlobalRows> {
+  async function globalEdgeRows(centerEntity: number | null, filter: string): Promise<GlobalRows> {
     const sampled = await queryEdgePairs(edgePairQuery(GLOBAL_EDGE_SAMPLE_LIMIT, globalFilterClauses(filter)))
-    const endpointFrequency = new Map<string, number>()
+    const endpointFrequency = new Map<number, number>()
     for (const [source, target] of sampled) {
       endpointFrequency.set(source, (endpointFrequency.get(source) ?? 0) + 1)
       endpointFrequency.set(target, (endpointFrequency.get(target) ?? 0) + 1)
     }
     const selected = [...endpointFrequency.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .sort((a, b) => b[1] - a[1] || a[0] - b[0])
       .slice(0, MAX_NODES)
       .map(([id]) => id)
-    if (centerId && UUID_PATTERN.test(centerId) && !selected.includes(centerId)) {
-      if (selected.length >= MAX_NODES) selected[selected.length - 1] = centerId
-      else selected.push(centerId)
+    if (centerEntity !== null && !selected.includes(centerEntity)) {
+      if (selected.length >= MAX_NODES) selected[selected.length - 1] = centerEntity
+      else selected.push(centerEntity)
     }
     const sampledShell = rankedShellPairs(sampled, selected)
     const neighborhoodShell = filter.trim()
       ? await queryScopedEdgePairs(selected, 'both')
       : []
     const shellPairs = mergePairs(neighborhoodShell, sampledShell).slice(0, MAX_EDGES)
-    const rows = await materializeRows(shellPairs, selected)
-    return { rows, degrees: endpointFrequency, scannedNodes: endpointFrequency.size }
+    const material = await materializeEdges(shellPairs, selected)
+    const degrees = new Map<string, number>()
+    for (const [entity, degree] of endpointFrequency) {
+      const uuid = material.pages.get(entity)?.uuid
+      if (uuid) degrees.set(uuid, degree)
+    }
+    return { rows: material.rows, degrees, scannedNodes: endpointFrequency.size }
   }
 
-  async function refresh(options: { reuseFirstHop?: boolean } = {}): Promise<void> {
+  async function refresh(): Promise<void> {
     if (loading.value) return
     loading.value = true
     error.value = ''
@@ -768,8 +781,9 @@ void logseq.ready(async () => {
       }
       const centerId = text(current?.uuid) || text(current?.name) || text(current?.title)
       const centerTitle = text(current?.title) || text(current?.originalName) || text(current?.name) || 'Current page'
-      const global = mode.value === 'global' ? await globalEdgeRows(centerId, query.value) : null
-      const edges = global ? global.rows : await localEdgeRows(centerId, depth.value, options.reuseFirstHop === true)
+      const centerEntity = await resolvePageEntityId(centerId)
+      const global = mode.value === 'global' ? await globalEdgeRows(centerEntity, query.value) : null
+      const edges = global ? global.rows : centerEntity === null ? [] : await localEdgeRows(centerId, depth.value, centerEntity)
       const chosenCenter = centerId || edges[0]?.[1] || ''
       model.value = buildModel(edges, chosenCenter, centerTitle, mode.value, depth.value, query.value, global?.degrees, global?.scannedNodes ?? 0)
       selectedNode.value = chosenCenter || null
@@ -1046,7 +1060,7 @@ void logseq.ready(async () => {
         variant: 'outline',
         onPress: () => {
           depth.value = depth.value === 1 ? 2 : 1
-          void refresh({ reuseFirstHop: true })
+          void refresh()
         },
       })] : []),
       ui.button({ label: 'Fit', variant: 'outline', onPress: () => void syncHostViewport().then(() => fit()) }),
