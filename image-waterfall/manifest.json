@@ -1,0 +1,12 @@
+{
+  "id": "image-waterfall",
+  "name": "Image Waterfall",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": ["editor-command", "editor-read", "graph-read", "db-query", "network"],
+  "network": {
+    "domains": ["*"],
+    "privateNetwork": false
+  },
+  "description": "Browse graph image assets in a fast aspect-ratio-preserving masonry gallery."
+}
