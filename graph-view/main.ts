@@ -60,6 +60,11 @@ const MUTED_COLOR = '#94a3b8'
 const BACKGROUND = '#020617'
 const GLASS = '#0f172acc'
 const GLASS_LINE = '#33415580'
+const CONTROL_SURFACE = '#f8fafced'
+const CONTROL_LINE = '#cbd5e1'
+const CONTROL_TEXT = '#0f172a'
+const CONTROL_MUTED = '#64748b'
+const CONTROL_INSET = '#e2e8f0'
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value : ''
@@ -172,15 +177,15 @@ function segmentedControl(children: unknown[]) {
     gap: 2,
     padding: 2,
     cross: 'center',
-    background: '#0f172ab8',
-    borderColor: '#33415566',
+    background: CONTROL_INSET,
+    borderColor: CONTROL_LINE,
     borderWidth: 1,
     cornerRadius: 10,
   }, children)
 }
 
 function controlDivider() {
-  return ui.row({ width: 1, height: 22, background: '#33415566' }, [])
+  return ui.row({ width: 1, height: 22, background: CONTROL_LINE }, [])
 }
 
 function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode: 'local' | 'global', depth: 1 | 2, query: string, globalDegrees?: Map<string, number>, scannedNodes = 0, pinnedSelection?: Set<string>): GraphModel {
@@ -1143,15 +1148,15 @@ void logseq.ready(async () => {
       gap: 8,
       padding: 12,
       width: 360,
-      background: GLASS,
-      borderColor: GLASS_LINE,
+      background: CONTROL_SURFACE,
+      borderColor: CONTROL_LINE,
       borderWidth: 1,
       cornerRadius: 14,
       shadow: true,
     }, [
       ui.column({ gap: 2 }, [
-        ui.text({ content: 'Graph View', size: 17, weight: 700, color: TEXT_COLOR, lineHeight: 21 }),
-        ui.text({ content: mode.value === 'local' ? 'Entity neighborhood' : 'Ranked graph constellation', size: 11, color: MUTED_COLOR, lineHeight: 14 }),
+        ui.text({ content: 'Graph View', size: 17, weight: 700, color: CONTROL_TEXT, lineHeight: 21 }),
+        ui.text({ content: mode.value === 'local' ? 'Entity neighborhood' : 'Ranked graph constellation', size: 11, color: CONTROL_MUTED, lineHeight: 14 }),
       ]),
       ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
         segmentedControl([
@@ -1194,15 +1199,15 @@ void logseq.ready(async () => {
         }),
         ui.button({ label: loading.value ? '…' : 'Apply', variant: 'primary', onPress: () => void refresh() }),
       ]),
-      ui.text({ content: statusText, size: 11, color: error.value ? '#fca5a5' : MUTED_COLOR, lineHeight: 15 }),
+      ui.text({ content: statusText, size: 11, color: error.value ? '#dc2626' : CONTROL_MUTED, lineHeight: 15 }),
     ])
 
     const actionCard = ui.row({
       gap: 4,
       padding: 5,
       cross: 'center',
-      background: GLASS,
-      borderColor: GLASS_LINE,
+      background: CONTROL_SURFACE,
+      borderColor: CONTROL_LINE,
       borderWidth: 1,
       cornerRadius: 12,
       shadow: true,
