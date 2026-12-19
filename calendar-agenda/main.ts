@@ -31,7 +31,7 @@ const SOFT = '#f8fafc'
 const BLUE = '#2563eb'
 const AMBER = '#d97706'
 const GREEN = '#059669'
-const MAX_TASKS = 500
+const MAX_TASKS = 300
 const MAX_AGENDA_TASKS = 24
 const MAX_JOURNAL_ENTRIES = 10
 
@@ -88,6 +88,17 @@ function collectRows(result: unknown, width: number): unknown[][] {
   return rows
 }
 
+function collectNumbers(value: unknown, output: number[] = []): number[] {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    output.push(value)
+  } else if (Array.isArray(value)) {
+    for (const item of value) collectNumbers(item, output)
+  } else if (value && typeof value === 'object') {
+    for (const item of Object.values(value as Record<string, unknown>)) collectNumbers(item, output)
+  }
+  return output
+}
+
 function clip(value: string, max = 82): string {
   const characters = Array.from(value.replace(/\s+/g, ' ').trim())
   return characters.length > max ? `${characters.slice(0, max - 1).join('')}…` : characters.join('')
@@ -136,6 +147,23 @@ function selectedLabel(day: number): string {
   const parsed = parseDayInt(day)
   const weekday = WEEKDAY_NAMES[new Date(parsed.year, parsed.month - 1, parsed.day).getDay()]
   return `${weekday}, ${MONTH_NAMES[parsed.month - 1].slice(0, 3)} ${parsed.day}`
+}
+
+function ordinal(day: number): string {
+  if (day >= 11 && day <= 13) return `${day}th`
+  if (day % 10 === 1) return `${day}st`
+  if (day % 10 === 2) return `${day}nd`
+  if (day % 10 === 3) return `${day}rd`
+  return `${day}th`
+}
+
+function journalTitle(day: number): string {
+  const parsed = parseDayInt(day)
+  return `${MONTH_NAMES[parsed.month - 1].slice(0, 3)} ${ordinal(parsed.day)}, ${parsed.year}`
+}
+
+function daysInMonth(year: number, month: number): number {
+  return new Date(year, month, 0).getDate()
 }
 
 function statusLabel(ident: string): string {
@@ -192,46 +220,63 @@ void logseq.ready(async () => {
         if (uuid && day) journals.set(day, uuid)
       }
 
-      const taskResult = await logseq.DB.datascriptQuery(`[:find ?e ?uuid ?title ?statusIdent ?scheduled ?deadline ?pageUuid ?pageTitle
+      const rangeStartMs = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate()).getTime()
+      const rangeEndMs = new Date(gridEnd.getFullYear(), gridEnd.getMonth(), gridEnd.getDate() + 1).getTime()
+      const taskIdResult = await logseq.DB.datascriptQuery(`[:find (max ${MAX_TASKS} ?e)
+        :in $ ?startMs ?endMs
         :where
         [?e :block/tags ?tag]
         [?tag :db/ident :logseq.class/Task]
-        [?e :block/uuid ?uuid]
-        [(get-else $ ?e :block/title "") ?title]
         [?e :logseq.property/status ?status]
-        [?status :db/ident ?statusIdent]
         [(get-else $ ?e :logseq.property/scheduled 0) ?scheduled]
         [(get-else $ ?e :logseq.property/deadline 0) ?deadline]
-        [?e :block/page ?page]
-        [?page :block/uuid ?pageUuid]
-        [(get-else $ ?page :block/title "Untitled") ?pageTitle]]`)
+        (or (and [(>= ?scheduled ?startMs)] [(< ?scheduled ?endMs)])
+            (and [(>= ?deadline ?startMs)] [(< ?deadline ?endMs)]))]`, rangeStartMs, rangeEndMs)
       if (generation !== loadGeneration) return
+      const entities = Array.from(new Set(collectNumbers(taskIdResult).map((value) => Math.trunc(value)).filter((value) => value > 0))).slice(0, MAX_TASKS)
       const parsed: Task[] = []
       const taskCounts = new Map<number, number>()
-      for (const row of collectRows(taskResult, 8)) {
-        const entity = numberValue(row[0])
-        const uuid = uuidText(row[1])
-        if (!entity || !uuid) continue
-        const item: Task = {
-          entity,
-          uuid,
-          title: text(row[2]) || 'Untitled task',
-          statusIdent: keywordText(row[3]),
-          scheduled: numberValue(row[4]),
-          deadline: numberValue(row[5]),
-          pageUuid: uuidText(row[6]),
-          pageTitle: text(row[7]) || 'Untitled',
-        }
-        if (!item.scheduled && !item.deadline) continue
-        parsed.push(item)
-        for (let offset = 0; offset < 42; offset++) {
-          const date = new Date(gridStart)
-          date.setDate(date.getDate() + offset)
-          const day = dayInt(date.getFullYear(), date.getMonth() + 1, date.getDate())
-          if (sameDay(item.scheduled, day) || sameDay(item.deadline, day)) taskCounts.set(day, (taskCounts.get(day) ?? 0) + 1)
+      if (entities.length) {
+        const taskResult = await logseq.DB.datascriptQuery(`[:find ?e ?uuid ?title ?statusIdent ?scheduled ?deadline ?pageUuid ?pageTitle
+          :in $ [?e ...]
+          :where
+          [?e :block/tags ?tag]
+          [?tag :db/ident :logseq.class/Task]
+          [?e :block/uuid ?uuid]
+          [(get-else $ ?e :block/title "") ?title]
+          [?e :logseq.property/status ?status]
+          [?status :db/ident ?statusIdent]
+          [(get-else $ ?e :logseq.property/scheduled 0) ?scheduled]
+          [(get-else $ ?e :logseq.property/deadline 0) ?deadline]
+          [?e :block/page ?page]
+          [?page :block/uuid ?pageUuid]
+          [(get-else $ ?page :block/title "Untitled") ?pageTitle]]`, entities)
+        if (generation !== loadGeneration) return
+        for (const row of collectRows(taskResult, 8)) {
+          const entity = numberValue(row[0])
+          const uuid = uuidText(row[1])
+          if (!entity || !uuid) continue
+          const item: Task = {
+            entity,
+            uuid,
+            title: text(row[2]) || 'Untitled task',
+            statusIdent: keywordText(row[3]),
+            scheduled: numberValue(row[4]),
+            deadline: numberValue(row[5]),
+            pageUuid: uuidText(row[6]),
+            pageTitle: text(row[7]) || 'Untitled',
+          }
+          if ((!item.scheduled && !item.deadline) || item.pageTitle === 'Recycle') continue
+          parsed.push(item)
+          for (let offset = 0; offset < 42; offset++) {
+            const date = new Date(gridStart)
+            date.setDate(date.getDate() + offset)
+            const day = dayInt(date.getFullYear(), date.getMonth() + 1, date.getDate())
+            if (sameDay(item.scheduled, day) || sameDay(item.deadline, day)) taskCounts.set(day, (taskCounts.get(day) ?? 0) + 1)
+          }
         }
       }
-      tasks.value = parsed.slice(0, MAX_TASKS)
+      tasks.value = parsed
       dayInfo.value = { journals, taskCounts }
 
       const selectedUuid = journals.get(selectedDay.value) ?? ''
@@ -276,6 +321,8 @@ void logseq.ready(async () => {
     const date = new Date(year.value, month.value - 1 + delta, 1)
     year.value = date.getFullYear()
     month.value = date.getMonth() + 1
+    const selected = parseDayInt(selectedDay.value)
+    selectedDay.value = dayInt(year.value, month.value, Math.min(selected.day, daysInMonth(year.value, month.value)))
     void loadCalendar()
   }
 
@@ -290,7 +337,7 @@ void logseq.ready(async () => {
   }
 
   async function createScheduledTask(): Promise<void> {
-    const title = clip(draft.value, 140)
+    const title = draft.value.replace(/\s+/g, ' ').trim()
     if (!title || creating.value) return
     creating.value = true
     statusMessage.value = `Scheduling “${clip(title, 42)}” on ${selectedLabel(selectedDay.value)}…`
@@ -302,9 +349,13 @@ void logseq.ready(async () => {
       const statusRow = collectRows(statuses, 2)[0]
       const statusEntity = numberValue(statusRow?.[0])
       if (!statusEntity) throw new Error('The built-in Todo status is unavailable in this graph.')
-      const today = await logseq.Editor.getTodayPage()
-      if (!today?.uuid) throw new Error('Today\'s journal page is unavailable as the task capture location.')
-      const created = await logseq.Editor.appendBlockInPage(today.uuid, title)
+      let captureUuid = journalUuid.value
+      if (!captureUuid) {
+        const journal = await logseq.Editor.createPage(journalTitle(selectedDay.value), {}, { redirect: false })
+        captureUuid = uuidText((journal as any)?.uuid ?? journal)
+      }
+      if (!captureUuid) throw new Error('The selected journal page is unavailable as the task capture location.')
+      const created = await logseq.Editor.appendBlockInPage(captureUuid, title)
       const uuid = typeof created === 'string' ? created : uuidText((created as any)?.uuid ?? created)
       if (!uuid) throw new Error('The host did not return the new task UUID.')
       const tags = await logseq.Editor.getTagsByName('Task')
@@ -467,18 +518,20 @@ void logseq.ready(async () => {
     }
   )
 
-  const openPlanner = () => {
-    void logseq.UI.setPopupVisible('main', true)
+  const loadPlanner = () => {
     void loadCalendar()
   }
 
   await logseq.App.registerToolbarItem(
     { key: 'calendar-agenda-open', label: 'Open calendar agenda', icon: 'calendar' },
-    openPlanner
+    loadPlanner
   )
 
   await logseq.App.registerCommandPalette(
     { key: 'calendar-agenda-palette', label: 'Calendar Agenda: open planner' },
-    openPlanner
+    () => {
+      void logseq.UI.setPopupVisible('main', true)
+      loadPlanner()
+    }
   )
 })
