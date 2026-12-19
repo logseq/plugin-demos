@@ -272,8 +272,8 @@ void logseq.ready(async () => {
   }
 
   function metrics(): { width: number; height: number; worldWidth: number; centerX: number; centerY: number; railY: number; railStart: number; railEnd: number } {
-    const width = Math.max(760, Math.round(hostViewport.width * 0.9))
-    const height = Math.max(280, Math.round(hostViewport.height * 0.78))
+    const width = Math.max(760, Math.round(hostViewport.width))
+    const height = Math.max(280, Math.round(hostViewport.height))
     const panelWidth = width < 980 ? 236 : 302
     const worldWidth = Math.max(420, width - panelWidth - 24)
     return {
@@ -766,7 +766,7 @@ void logseq.ready(async () => {
   }
 
   await logseq.UI.popup(
-    { key: 'main', title: 'Knowledge Cosmos', width: 0.92, height: 0.86, chrome: 'framed' },
+    { key: 'main', title: 'Knowledge Cosmos', width: 1, height: 1, chrome: 'frameless' },
     () => {
       const data = model.value
       const m = metrics()
@@ -956,7 +956,7 @@ void logseq.ready(async () => {
       const selectedRaw = data?.nodes.find((node) => node.id === selectedId.value) ?? null
       const neighbors = currentNeighbors()
       const firstEvidence = narration.value
-      const panelContent = ui.column({ gap: 8, padding: 12, widthViewport: 0.23, background: PANEL, borderColor: LINE, borderWidth: 1, cornerRadius: 12 }, [
+      const panelContent = ui.column({ gap: 9, padding: 14, widthViewport: 0.23, background: PANEL, borderColor: LINE, borderWidth: 1, cornerRadius: 16, shadow: true }, [
         ui.text({ content: 'Knowledge Cosmos', size: 18, weight: 800, color: INK, lineHeight: 24 }),
         ui.text({ content: status.value, size: 11, color: status.value.includes('failed') || status.value.includes('unavailable') ? '#fca5a5' : MUTED, lineHeight: 15 }),
         ui.row({ gap: 6, flexWrap: true }, [
@@ -971,7 +971,7 @@ void logseq.ready(async () => {
               focusId.value = null
             },
           }),
-          ui.button({ label: 'Close', variant: 'outline', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
+          ui.button({ label: 'Close', variant: 'ghost', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
         ]),
         ui.row({ gap: 6, flexWrap: true }, [
           ui.button({ label: 'PNG', variant: 'outline', onPress: () => void exportPng() }),
@@ -984,7 +984,7 @@ void logseq.ready(async () => {
           color: INK,
           lineHeight: 15,
         }),
-        ui.text({ content: 'Museum guide', size: 12, weight: 800, color: INK }),
+        ui.text({ content: 'MUSEUM GUIDE', size: 10, weight: 800, color: MUTED }),
         ui.text({ content: selectedRaw ? clip(selectedRaw.title, 34) : 'Click a landmark in the cosmos.', size: 13, weight: 720, color: selectedRaw ? selectedRaw.color : MUTED, lineHeight: 17 }),
         ui.text({
           content: selectedRaw ? `${selectedRaw.cluster} realm · ${selectedRaw.degree} roads · ${selectedRaw.journal ? 'history comet' : atmosphere(selectedRaw, '')}` : 'Pages become landmarks; journals become comets.',
@@ -992,9 +992,9 @@ void logseq.ready(async () => {
           color: MUTED,
           lineHeight: 15,
         }),
-        ui.text({ content: narrationBusy.value ? 'The guide is listening…' : firstEvidence, size: 11, color: '#c4b5fd', lineHeight: 16 }),
+        ui.text({ content: narrationBusy.value ? 'The guide is listening…' : clip(firstEvidence, 280), size: 11, color: '#c4b5fd', lineHeight: 16 }),
         ui.text({ content: `voice: ${narrationMode.value}`, size: 10, color: MUTED, lineHeight: 13 }),
-        ...(neighbors.length ? [ui.text({ content: 'Walk a stargate road', size: 12, weight: 800, color: INK })] : []),
+        ...(neighbors.length ? [ui.text({ content: 'WALK A STARGATE ROAD', size: 10, weight: 800, color: MUTED })] : []),
         ...neighbors.map((node, index) => ui.row({ gap: 7, cross: 'center' }, [
           ui.button({
             label: 'Walk',
@@ -1016,7 +1016,7 @@ void logseq.ready(async () => {
           panEnabled: false,
           onPointer: canvasPointer,
         }),
-        ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 10 }, [panelContent]) }),
+        ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 12 }, [ui.scroll(panelContent)]) }),
       ])
     }
   )
