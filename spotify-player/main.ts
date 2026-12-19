@@ -296,7 +296,7 @@ void logseq.ready(async () => {
       ]),
       ui.row({ gap: 8, cross: 'center' }, [
         ui.text({ content: formatMs(state.progressMs), size: 11, color: MUTED }),
-        ui.column({ shrink: 1 }, [ui.progress(progress)]),
+        ui.column({ widthViewport: 0.2 }, [ui.progress(progress)]),
         ui.text({ content: formatMs(state.durationMs), size: 11, color: MUTED }),
       ]),
       ui.row({ gap: 10, main: 'center', cross: 'center' }, [
@@ -317,11 +317,11 @@ void logseq.ready(async () => {
   }
 
   function resultRow(track: SearchTrack): unknown {
-    return ui.row({ gap: 10, cross: 'center', padding: 9, borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
+    return ui.row({ gap: 10, cross: 'center', padding: 9, widthViewport: 0.34, borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
       track.imageUrl
         ? ui.image({ url: track.imageUrl, alt: track.name, width: 40, height: 40 })
         : ui.column({ width: 40, height: 40, background: '#1e293b', cornerRadius: 6 }, []),
-      ui.column({ gap: 2, shrink: 1 }, [
+      ui.column({ gap: 2, widthViewport: 0.18 }, [
         ui.text({ content: clip(track.name, 36), size: 13, weight: 650, color: ink(), lineHeight: 17 }),
         ui.text({ content: clip(track.artists, 42), size: 11, color: soft(), lineHeight: 15 }),
       ]),
@@ -348,7 +348,7 @@ void logseq.ready(async () => {
       ui.column({ gap: 10, padding: 12, borderColor: line(), borderWidth: 1, cornerRadius: 14 }, [
         ui.text({ content: 'PLAY A TRACK', size: 10, weight: 750, color: soft() }),
         ui.row({ gap: 8, cross: 'end' }, [
-          ui.column({ shrink: 1 }, [
+          ui.column({ widthViewport: 0.24 }, [
             ui.input({
               value: query,
               placeholder: 'Search Spotify tracks…',

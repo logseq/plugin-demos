@@ -1267,7 +1267,7 @@ function Ee(e) {
 function He(e) {
   return (e?.artists ?? []).map((t) => A(t.name)).filter(Boolean).join(", ");
 }
-function We(e) {
+function Ve(e) {
   const t = e?.album?.images ?? [];
   return A(t[0]?.url ?? t[1]?.url);
 }
@@ -1277,7 +1277,7 @@ function ue(e) {
     trackName: A(t?.name) || "Nothing playing",
     artists: He(t) || "Open Spotify on a device, then refresh.",
     album: A(t?.album?.name),
-    imageUrl: We(t),
+    imageUrl: Ve(t),
     previewUrl: A(t?.preview_url),
     isPlaying: e?.is_playing === !0,
     progressMs: e?.progress_ms ?? 0,
@@ -1292,7 +1292,7 @@ function At(e) {
     name: A(e.name),
     artists: He(e),
     uri: A(e.uri),
-    imageUrl: We(e)
+    imageUrl: Ve(e)
   };
 }
 m.ready(async () => {
@@ -1369,7 +1369,7 @@ m.ready(async () => {
       }
     }
   }
-  async function W(l, p) {
+  async function V(l, p) {
     if (!n.value) {
       n.value = !0;
       try {
@@ -1383,10 +1383,10 @@ m.ready(async () => {
       }
     }
   }
-  const Ve = () => W(
+  const We = () => V(
     e.value.isPlaying ? "Paused" : "Playing",
     () => P(e.value.isPlaying ? "/me/player/pause" : "/me/player/play", "PUT", {})
-  ), Le = () => W("Next track", () => P("/me/player/next", "POST")), Fe = () => W("Previous track", () => P("/me/player/previous", "POST")), _e = (l) => W("Volume updated", async () => {
+  ), Le = () => V("Next track", () => P("/me/player/next", "POST")), Fe = () => V("Previous track", () => P("/me/player/previous", "POST")), _e = (l) => V("Volume updated", async () => {
     const v = (await P("/me/player"))?.device?.volume_percent ?? e.value.volume, U = Math.max(0, Math.min(100, v + l));
     await P(`/me/player/volume?volume_percent=${encodeURIComponent(String(U))}`, "PUT");
   });
@@ -1405,7 +1405,7 @@ m.ready(async () => {
     }
   }
   async function Ke(l) {
-    await W(
+    await V(
       `Playing “${z(l.name, 32)}”`,
       () => P("/me/player/play", "PUT", { uris: [l.uri] })
     );
@@ -1422,7 +1422,7 @@ m.ready(async () => {
       ]
     });
   }
-  function V(l, p, v = !1, U = l) {
+  function W(l, p, v = !1, U = l) {
     return X(n.value ? "…" : l, p, v ? "primary" : "outline", U);
   }
   function Ze() {
@@ -1441,27 +1441,27 @@ m.ready(async () => {
       ]),
       d.row({ gap: 8, cross: "center" }, [
         d.text({ content: Ee(l.progressMs), size: 11, color: R }),
-        d.column({ shrink: 1 }, [d.progress(p)]),
+        d.column({ widthViewport: 0.2 }, [d.progress(p)]),
         d.text({ content: Ee(l.durationMs), size: 11, color: R })
       ]),
       d.row({ gap: 10, main: "center", cross: "center" }, [
-        V("Prev", Fe, !1, "Previous track"),
-        V(l.isPlaying ? "Pause" : "Play", Ve, !0, "Play or pause"),
-        V("Next", Le, !1, "Next track")
+        W("Prev", Fe, !1, "Previous track"),
+        W(l.isPlaying ? "Pause" : "Play", We, !0, "Play or pause"),
+        W("Next", Le, !1, "Next track")
       ]),
       d.row({ gap: 8, main: "center", cross: "center", flexWrap: !0 }, [
-        V("−", () => void _e(-10), !1, "Decrease volume"),
+        W("−", () => void _e(-10), !1, "Decrease volume"),
         d.text({ content: `Volume ${l.volume}%`, size: 11, color: R }),
-        V("+", () => void _e(10), !1, "Increase volume"),
+        W("+", () => void _e(10), !1, "Increase volume"),
         X(r.value ? "Refreshing…" : "Refresh", () => void we(), "ghost", "Refresh")
       ]),
       ...l.previewUrl ? [d.media({ kind: "audio", url: l.previewUrl, width: 300, height: 44 })] : []
     ]);
   }
   function Ge(l) {
-    return d.row({ gap: 10, cross: "center", padding: 9, borderColor: S(), borderWidth: 1, cornerRadius: 12 }, [
+    return d.row({ gap: 10, cross: "center", padding: 9, widthViewport: 0.34, borderColor: S(), borderWidth: 1, cornerRadius: 12 }, [
       l.imageUrl ? d.image({ url: l.imageUrl, alt: l.name, width: 40, height: 40 }) : d.column({ width: 40, height: 40, background: "#1e293b", cornerRadius: 6 }, []),
-      d.column({ gap: 2, shrink: 1 }, [
+      d.column({ gap: 2, widthViewport: 0.18 }, [
         d.text({ content: z(l.name, 36), size: 13, weight: 650, color: _(), lineHeight: 17 }),
         d.text({ content: z(l.artists, 42), size: 11, color: k(), lineHeight: 15 })
       ]),
@@ -1482,7 +1482,7 @@ m.ready(async () => {
     d.column({ gap: 10, padding: 12, borderColor: S(), borderWidth: 1, cornerRadius: 14 }, [
       d.text({ content: "PLAY A TRACK", size: 10, weight: 750, color: k() }),
       d.row({ gap: 8, cross: "end" }, [
-        d.column({ shrink: 1 }, [
+        d.column({ widthViewport: 0.24 }, [
           d.input({
             value: o,
             placeholder: "Search Spotify tracks…",
