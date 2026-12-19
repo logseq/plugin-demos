@@ -618,12 +618,12 @@ void logseq.ready(async () => {
     const m = metrics()
     if (event.type === 'down') {
       pointerMoves = 0
-      if (event.y >= m.railY - 18) {
+      const hit = nearestNode(event.x, event.y)
+      if (!hit && event.y >= m.railY - 18) {
         pointerStart = { x: event.x, y: event.y, rotX: rotX.value, rotY: rotY.value, nodeId: null, mode: 'history', moved: true }
         updateHistoryFromX(event.x)
         return
       }
-      const hit = nearestNode(event.x, event.y)
       pointerStart = {
         x: event.x,
         y: event.y,

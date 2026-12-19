@@ -1591,11 +1591,12 @@ ${I || "(no blocks)"}`
     if (typeof c.x != "number" || typeof c.y != "number") return;
     const g = be();
     if (c.type === "down") {
-      if (K = 0, c.y >= g.railY - 18) {
+      K = 0;
+      const p = _t(c.x, c.y);
+      if (!p && c.y >= g.railY - 18) {
         T = { x: c.x, y: c.y, rotX: n.value, rotY: i.value, nodeId: null, mode: "history", moved: !0 }, je(c.x);
         return;
       }
-      const p = _t(c.x, c.y);
       T = {
         x: c.x,
         y: c.y,
