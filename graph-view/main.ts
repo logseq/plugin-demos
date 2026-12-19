@@ -39,6 +39,7 @@ const MAX_NODES = 96
 const MAX_EDGES = 180
 const MAX_ACTIVE_LABELS = 24
 const LOCAL_DEPTH_TWO_INCIDENT_LIMIT = 360
+const LOCAL_SECOND_HOP_SHELL_LIMIT = 64
 const LOCAL_SECOND_HOP_RESERVE = 24
 const LOCAL_FIRST_HOP_EDGE_LIMIT = 640
 const EDGE_SAMPLE_LIMIT = 240
@@ -746,8 +747,39 @@ void logseq.ready(async () => {
     const depthOnePairs = incidentPairs.filter(([source, target]) => firstHopEntitySet.has(source) && firstHopEntitySet.has(target)).slice(0, MAX_EDGES)
     const secondHopPairs = incidentPairs.filter(([source, target]) => firstHopEntitySet.has(source) !== firstHopEntitySet.has(target)).slice(0, MAX_EDGES)
     const depthOneMaterial = await materializeEdges(depthOnePairs, [], titleCache)
-    const secondHopRows = await materializeRows(secondHopPairs, [], titleCache)
-    return mergeRows(firstRows, depthOneMaterial.rows, secondHopRows)
+    const secondHopMaterial = await materializeEdges(secondHopPairs, [], titleCache)
+    const discoveryRows = mergeRows(firstRows, depthOneMaterial.rows, secondHopMaterial.rows)
+
+    /* The visible shell reserves a small number of second-hop pages. Scan
+       links inside that shell explicitly: those edges have neither endpoint in
+       the first hop, so the neighborhood scan above cannot discover them. */
+    const degrees = new Map<string, number>()
+    const titles = new Map<string, string>()
+    for (const row of discoveryRows) {
+      degrees.set(row[1], (degrees.get(row[1]) ?? 0) + 1)
+      degrees.set(row[3], (degrees.get(row[3]) ?? 0) + 1)
+      titles.set(row[1], row[0] || row[1])
+      titles.set(row[3], row[2] || row[3])
+    }
+    const firstHopUuidSet = new Set([centerId, ...firstHop.direct.map((neighbor) => neighbor.id)])
+    const secondHopUuids = [...degrees.keys()]
+      .filter((id) => !firstHopUuidSet.has(id))
+      .sort((a, b) => (degrees.get(b) ?? 0) - (degrees.get(a) ?? 0) ||
+        (titles.get(a) ?? a).localeCompare(titles.get(b) ?? b) || a.localeCompare(b))
+      .slice(0, LOCAL_SECOND_HOP_RESERVE)
+    const entitiesByUuid = new Map<string, number>()
+    for (const pages of [firstHop.pages, depthOneMaterial.pages, secondHopMaterial.pages]) {
+      for (const [entity, page] of pages) {
+        if (page.uuid) entitiesByUuid.set(page.uuid, entity)
+      }
+    }
+    const secondHopEntities = secondHopUuids
+      .map((uuid) => entitiesByUuid.get(uuid))
+      .filter((id): id is number => typeof id === 'number')
+    const secondHopShellRows = secondHopEntities.length
+      ? await materializeRows(await queryScopedEdgePairs(secondHopEntities, 'both', [], LOCAL_SECOND_HOP_SHELL_LIMIT), [], titleCache)
+      : []
+    return mergeRows(discoveryRows, secondHopShellRows)
   }
 
   type GlobalRows = {
