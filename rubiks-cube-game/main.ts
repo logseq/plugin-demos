@@ -16,12 +16,12 @@ const PADDING = 20
 const NET_WIDTH = PADDING * 2 + FACE_SIZE * 4 + FACE_GAP * 3
 const NET_HEIGHT = PADDING * 2 + FACE_SIZE * 3 + FACE_GAP * 2
 
-const PANEL = '#111c2df2'
-const PANEL_LINE = '#31445f'
+const PANEL = '#151a21f2'
+const PANEL_LINE = '#2a323d'
 const INK = '#e5edf7'
 const MUTED = '#91a4bd'
 const ACCENT = '#38bdf8'
-const NET_BACKGROUND = '#172335'
+const NET_BACKGROUND = '#18202b'
 const STICKER_LINE = '#0f172a'
 
 const positionVersion = logseq.state(0)
@@ -401,7 +401,7 @@ void logseq.ready(async () => {
       ]),
     ])
 
-    const panel = ui.column({ gap: 11, padding: 16, width: canvasView.panelWidth, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 16 }, [
+    const panel = ui.column({ gap: 12, padding: 18, width: canvasView.panelWidth, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 18, shadow: true }, [
       ui.row({ main: 'space-between', cross: 'center' }, [
         ui.text({ content: "Rubik's Cube", size: 20, weight: 750, color: INK }),
         ui.text({ content: cubeIsSolved() ? 'solved' : 'mixed', size: 11, weight: 700, color: cubeIsSolved() ? '#34d399' : ACCENT }),
@@ -419,19 +419,19 @@ void logseq.ready(async () => {
         labeledButton('Reset', resetSolved, 'outline'),
       ]),
       ui.column({ gap: 7 }, [
-        ui.text({ content: 'Face turns', size: 11, weight: 700, color: MUTED }),
+        ui.text({ content: 'FACE TURNS', size: 10, weight: 750, color: MUTED }),
         ...moveRows,
       ]),
       ...(canvasView.compact ? [] : [
         ui.column({ gap: 6 }, [
-          ui.text({ content: 'Scramble', size: 11, weight: 700, color: MUTED }),
+          ui.text({ content: 'SCRAMBLE', size: 10, weight: 750, color: MUTED }),
           ui.text({ content: scrambleText, size: 11, color: INK, mono: true, lineHeight: 16 }),
         ]),
         ui.column({ gap: 6 }, [
-          ui.text({ content: 'Latest turns', size: 11, weight: 700, color: MUTED }),
+          ui.text({ content: 'LATEST TURNS', size: 10, weight: 750, color: MUTED }),
           ui.text({ content: latestText, size: 11, color: INK, mono: true, lineHeight: 16 }),
         ]),
-        ui.text({ content: 'Click any sticker to turn that face clockwise, or select a face and apply clockwise, inverse, or half turns in standard notation.', size: 11, color: MUTED, lineHeight: 16 }),
+        ui.text({ content: 'Click a sticker for a clockwise turn, or use standard notation controls.', size: 11, color: MUTED, lineHeight: 16 }),
       ]),
     ])
 
@@ -440,7 +440,7 @@ void logseq.ready(async () => {
     return ui.overlay([
       ui.canvas({
         children,
-        background: '#1f2937',
+        background: '#121416',
         offsetX: canvasView.offsetX,
         offsetY: canvasView.offsetY,
         scale: 1,
