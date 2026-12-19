@@ -3783,23 +3783,27 @@ function vs() {
 }
 function bs(r = "hard") {
   if (r === "easy") {
-    const d = Ge();
-    if (!d.length) return null;
-    const g = vs();
-    return Math.random() < 0.28 ? d[Math.floor(Math.random() * Math.min(8, d.length))] : g;
+    const o = Ge();
+    if (!o.length) return null;
+    const a = vs();
+    return Math.random() < 0.28 ? o[Math.floor(Math.random() * Math.min(8, o.length))] : a;
   }
   const e = Lr();
   if (!e.length) return null;
   const t = r === "hard" ? 2 : 1, n = [];
   let i = -1 / 0;
-  for (const d of e) {
-    Ur(d);
-    const g = Fr(t - 1, i, 1 / 0, 1);
-    Kr(), n.push({ move: d, score: g }), i = Math.max(i, g);
+  for (const o of e) {
+    Ur(o);
+    const a = Fr(t - 1, i, 1 / 0, 1);
+    Kr(), n.push({ move: o, score: a }), i = Math.max(i, a);
   }
-  n.sort((d, g) => g.score - d.score);
-  const s = n[0]?.score ?? 0, o = n.filter((d) => s - d.score <= 12), a = (o[Math.floor(Math.random() * o.length)] ?? n[0]).move;
-  return { from: Ir(a.from), to: Ir(a.to), promotion: a.promotion };
+  n.sort((o, a) => a.score - o.score);
+  let s = n[0].move;
+  if (r === "normal") {
+    const o = n[0]?.score ?? 0, a = n.filter((d) => o - d.score <= 12);
+    s = (a[Math.floor(Math.random() * a.length)] ?? n[0]).move;
+  }
+  return { from: Ir(s.from), to: Ir(s.to), promotion: s.promotion };
 }
 function zr() {
   if (ae.value = null, ce.value = null, oe.value += 1, !We() && se.value === "ai" && P.turn() === "b") {

@@ -333,9 +333,12 @@ function chooseAiMove(level: 'easy' | 'normal' | 'hard' = 'hard'): Move | null {
     alpha = Math.max(alpha, score)
   }
   scored.sort((a, b) => b.score - a.score)
-  const bestScore = scored[0]?.score ?? 0
-  const close = scored.filter((entry) => bestScore - entry.score <= 12)
-  const chosen = (close[Math.floor(Math.random() * close.length)] ?? scored[0]).move
+  let chosen = scored[0].move
+  if (level === 'normal') {
+    const bestScore = scored[0]?.score ?? 0
+    const close = scored.filter((entry) => bestScore - entry.score <= 12)
+    chosen = (close[Math.floor(Math.random() * close.length)] ?? scored[0]).move
+  }
   return { from: squareName(chosen.from), to: squareName(chosen.to), promotion: chosen.promotion }
 }
 
