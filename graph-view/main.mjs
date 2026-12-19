@@ -1392,6 +1392,7 @@ j.ready(async () => {
       :where
       [?b :block/page ?sp]
       [?b :block/refs ?tp]
+      [?tp :block/name ?tn]
       ${c}
       [(tuple ?sp ?tp) ?edge]]`;
   }
@@ -1464,6 +1465,7 @@ j.ready(async () => {
       :in $ [${f} ...]
       :where
       ${d}
+      [?tp :block/name ?tn]
       [(tuple ?sp ?tp) ?edge]
       ${g}]`;
   }

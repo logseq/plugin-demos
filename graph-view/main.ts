@@ -323,6 +323,7 @@ void logseq.ready(async () => {
       :where
       [?b :block/page ?sp]
       [?b :block/refs ?tp]
+      [?tp :block/name ?tn]
       ${filters}
       [(tuple ?sp ?tp) ?edge]]`
   }
@@ -437,6 +438,7 @@ void logseq.ready(async () => {
       :in $ [${binding} ...]
       :where
       ${clauses}
+      [?tp :block/name ?tn]
       [(tuple ?sp ?tp) ?edge]
       ${pagination}]`
   }
