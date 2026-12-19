@@ -319,17 +319,17 @@ void logseq.ready(async () => {
   }
 
   function resultRow(track: SearchTrack): unknown {
-    return ui.row({ gap: 10, main: 'space-between', cross: 'center', padding: 10, borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
+    return ui.row({ gap: 10, main: 'space-between', cross: 'center', paddingVertical: 8, paddingHorizontal: 10, borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
       ui.row({ gap: 10, cross: 'center', shrink: 1 }, [
         track.imageUrl
-          ? ui.image({ url: track.imageUrl, alt: track.name, width: 44, height: 44 })
-          : ui.column({ width: 44, height: 44, background: '#1e293b', cornerRadius: 8 }, []),
-        ui.column({ gap: 2, shrink: 1 }, [
-          ui.text({ content: clip(track.name, 34), size: 13, weight: 650, color: ink(), lineHeight: 17 }),
-          ui.text({ content: clip(track.artists, 40), size: 11, color: soft(), lineHeight: 15 }),
+          ? ui.image({ url: track.imageUrl, alt: track.name, width: 38, height: 38 })
+          : ui.column({ width: 38, height: 38, background: '#1e293b', cornerRadius: 8 }, []),
+        ui.column({ gap: 6, shrink: 1 }, [
+          ui.text({ content: clip(track.name, 34), size: 13, weight: 650, color: ink(), lineHeight: 15 }),
+          ui.text({ content: clip(track.artists, 40), size: 11, color: soft(), lineHeight: 13 }),
         ]),
       ]),
-      labeledButton('Play', () => void playTrack(track)),
+      labeledButton('Play', () => void playTrack(track), 'outline', 'Play track'),
     ])
   }
 

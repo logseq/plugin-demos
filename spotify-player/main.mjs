@@ -1461,15 +1461,15 @@ m.ready(async () => {
     ]);
   }
   function Je(l) {
-    return d.row({ gap: 10, main: "space-between", cross: "center", padding: 10, borderColor: S(), borderWidth: 1, cornerRadius: 12 }, [
+    return d.row({ gap: 10, main: "space-between", cross: "center", paddingVertical: 8, paddingHorizontal: 10, borderColor: S(), borderWidth: 1, cornerRadius: 12 }, [
       d.row({ gap: 10, cross: "center", shrink: 1 }, [
-        l.imageUrl ? d.image({ url: l.imageUrl, alt: l.name, width: 44, height: 44 }) : d.column({ width: 44, height: 44, background: "#1e293b", cornerRadius: 8 }, []),
-        d.column({ gap: 2, shrink: 1 }, [
-          d.text({ content: z(l.name, 34), size: 13, weight: 650, color: _(), lineHeight: 17 }),
-          d.text({ content: z(l.artists, 40), size: 11, color: k(), lineHeight: 15 })
+        l.imageUrl ? d.image({ url: l.imageUrl, alt: l.name, width: 38, height: 38 }) : d.column({ width: 38, height: 38, background: "#1e293b", cornerRadius: 8 }, []),
+        d.column({ gap: 6, shrink: 1 }, [
+          d.text({ content: z(l.name, 34), size: 13, weight: 650, color: _(), lineHeight: 15 }),
+          d.text({ content: z(l.artists, 40), size: 11, color: k(), lineHeight: 13 })
         ])
       ]),
-      X("Play", () => void Ze(l))
+      X("Play", () => void Ze(l), "outline", "Play track")
     ]);
   }
   try {
