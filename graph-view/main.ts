@@ -40,7 +40,7 @@ const MAX_EDGES = 180
 const MAX_ACTIVE_LABELS = 24
 const LOCAL_EXPANSION_LIMIT = 80
 const EDGE_SAMPLE_LIMIT = 240
-const GLOBAL_EDGE_SAMPLE_LIMIT = 240
+const GLOBAL_EDGE_SAMPLE_LIMIT = 320
 const TITLE_CHUNK_SIZE = 80
 const FIT_WIDTH = 1120
 const FIT_HEIGHT = 680
@@ -630,10 +630,7 @@ void logseq.ready(async () => {
      shell preserves the entities that carry the graph structure without
      serializing one row per page in a 10k vault. */
   async function globalEdgeRows(centerId: string, filter: string): Promise<GlobalRows> {
-    let sampled: EdgePair[] = []
-    for (let round = 0; round < 2; round += 1) {
-      sampled = mergePairs(sampled, await queryEdgePairs(edgePairQuery(GLOBAL_EDGE_SAMPLE_LIMIT, globalFilterClauses(filter))))
-    }
+    const sampled = await queryEdgePairs(edgePairQuery(GLOBAL_EDGE_SAMPLE_LIMIT, globalFilterClauses(filter)))
     const endpointFrequency = new Map<string, number>()
     for (const [source, target] of sampled) {
       endpointFrequency.set(source, (endpointFrequency.get(source) ?? 0) + 1)
