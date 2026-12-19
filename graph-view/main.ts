@@ -369,18 +369,19 @@ void logseq.ready(async () => {
     const valid = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
     if (!valid.length) return null
     const literals = valid.map((id) => `#uuid "${id}"`).join(' ')
+    const iterableLiterals = valid.map((id) => `#uuid "${id}"`).join(' ')
     const pagination = after
       ? `[(tuple #uuid "${after[0]}" #uuid "${after[1]}") ?floor]
         [(> ?edge ?floor)]`
       : ''
     const clauses = direction === 'outgoing'
-      ? `[(ground #{${literals}}) ?su]
+      ? `[(ground [${iterableLiterals}]) [?su ...]]
         [?sp :block/uuid ?su]
         [?b :block/page ?sp]
         [?b :block/refs ?tp]
         [?tp :block/uuid ?tu]
         ${mode === 'both' ? `[(ground #{${literals}}) ?target-scope]\n        [(contains? ?target-scope ?tu)]` : ''}`
-      : `[(ground #{${literals}}) ?tu]
+      : `[(ground [${iterableLiterals}]) [?tu ...]]
         [?tp :block/uuid ?tu]
         [?b :block/refs ?tp]
         [?b :block/page ?sp]
