@@ -36,6 +36,7 @@ let scanAfter = 0
 let scanDone = false
 let totalAssetCount = 0
 let loadInProgress = false
+let scanForFilterPending = false
 let draftQuery = ''
 
 const loading = logseq.state(false)
@@ -129,7 +130,7 @@ function assetScanQuery(after: number): string {
     ${pagination}]`
 }
 
-async function loadAssets(reset = true): Promise<void> {
+async function loadAssets(reset = true, scanAll = false): Promise<void> {
   if (loadInProgress) return
   loadInProgress = true
   loading.value = true
@@ -140,63 +141,75 @@ async function loadAssets(reset = true): Promise<void> {
     totalAssetCount = 0
   }
   try {
-    let parsed: AssetItem[] = []
-    if (!scanDone) {
+    const parsedAll: AssetItem[] = []
+    let firstScan = reset
+    while (!scanDone) {
       const scan = scanPage(await logseq.DB.datascriptQuery(assetScanQuery(scanAfter)))
       const ids = scan?.ids ?? []
-      if (reset) totalAssetCount = scan?.count ?? 0
-      scanDone = ids.length < SCAN_PAGE_SIZE
-      if (ids.length) {
-        scanAfter = Math.max(...ids)
-        const result = await logseq.DB.datascriptQuery(`[:find ?e ?uuid ?type ?width ?height ?pageTitle ?blockTitle ?externalUrl ?pageUuid ?created
-          :in $ [?e ...]
-          :where
-          [?e :block/uuid ?uuid]
-          [?e :logseq.property.asset/type ?type]
-          [(get-else $ ?e :logseq.property.asset/width 0) ?width]
-          [(get-else $ ?e :logseq.property.asset/height 0) ?height]
-          [(get-else $ ?e :logseq.property.asset/external-url "") ?externalUrl]
-          [(get-else $ ?e :block/title "") ?blockTitle]
-          [(get-else $ ?e :block/created-at 0) ?created]
-          [?e :block/page ?page]
-          [?page :block/uuid ?pageUuid]
-          [(get-else $ ?page :block/title "Untitled") ?pageTitle]]`, ids)
-
-        for (const row of collectRows(result, 10)) {
-          const entity = numberValue(row[0])
-          const id = uuidText(row[1])
-          const type = stringValue(row[2]).toLowerCase()
-          if (!entity || !id || !isImageType(type)) continue
-          const width = numberValue(row[3])
-          const height = numberValue(row[4])
-          const externalUrl = stringValue(row[7]).trim()
-          const url = externalUrl || `asset:${id}.${type}`
-          const aspect = width > 0 && height > 0 ? width / height : 4 / 3
-          parsed.push({
-            entity,
-            id,
-            url,
-            type,
-            width,
-            height,
-            aspect,
-            title: cleanTitle(stringValue(row[6]), id, type),
-            pageTitle: stringValue(row[5]) || 'Untitled',
-            pageUuid: uuidText(row[8]),
-            external: externalUrl.length > 0,
-            createdAt: numberValue(row[9]),
-          })
-        }
-        parsed.sort((a, b) => a.entity - b.entity)
+      if (firstScan) {
+        totalAssetCount = scan?.count ?? 0
+        firstScan = false
       }
+      scanDone = ids.length < SCAN_PAGE_SIZE
+      if (!ids.length) break
+      scanAfter = Math.max(...ids)
+      const result = await logseq.DB.datascriptQuery(`[:find ?e ?uuid ?type ?width ?height ?pageTitle ?blockTitle ?externalUrl ?pageUuid ?created
+        :in $ [?e ...]
+        :where
+        [?e :block/uuid ?uuid]
+        [?e :logseq.property.asset/type ?type]
+        [(get-else $ ?e :logseq.property.asset/width 0) ?width]
+        [(get-else $ ?e :logseq.property.asset/height 0) ?height]
+        [(get-else $ ?e :logseq.property.asset/external-url "") ?externalUrl]
+        [(get-else $ ?e :block/title "") ?blockTitle]
+        [(get-else $ ?e :block/created-at 0) ?created]
+        [?e :block/page ?page]
+        [?page :block/uuid ?pageUuid]
+        [(get-else $ ?page :block/title "Untitled") ?pageTitle]]`, ids)
+
+      const parsed: AssetItem[] = []
+      for (const row of collectRows(result, 10)) {
+        const entity = numberValue(row[0])
+        const id = uuidText(row[1])
+        const type = stringValue(row[2]).toLowerCase()
+        if (!entity || !id || !isImageType(type)) continue
+        const width = numberValue(row[3])
+        const height = numberValue(row[4])
+        const externalUrl = stringValue(row[7]).trim()
+        const url = externalUrl || `asset:${id}.${type}`
+        const aspect = width > 0 && height > 0 ? width / height : 4 / 3
+        parsed.push({
+          entity,
+          id,
+          url,
+          type,
+          width,
+          height,
+          aspect,
+          title: cleanTitle(stringValue(row[6]), id, type),
+          pageTitle: stringValue(row[5]) || 'Untitled',
+          pageUuid: uuidText(row[8]),
+          external: externalUrl.length > 0,
+          createdAt: numberValue(row[9]),
+        })
+      }
+      parsed.sort((a, b) => a.entity - b.entity)
+      parsedAll.push(...parsed)
+      if (!scanAll || !query.value.trim()) break
     }
-    items.value = reset ? parsed : [...items.value, ...parsed]
+    items.value = reset ? parsedAll : [...items.value, ...parsedAll]
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err)
     if (reset) items.value = []
   } finally {
     loading.value = false
     loadInProgress = false
+    if (scanForFilterPending && query.value.trim() && !scanDone) {
+      scanForFilterPending = false
+      void loadAssets(false, true)
+    } else {
+      scanForFilterPending = false
+    }
   }
 }
 
@@ -205,6 +218,10 @@ function applyFilter(): void {
   query.value = draftQuery
   if (detailIndex.value !== null) detailIndex.value = null
   if (visibleCount.value !== INITIAL_BATCH) visibleCount.value = INITIAL_BATCH
+  if (draftQuery.trim() && !scanDone) {
+    if (loadInProgress) scanForFilterPending = true
+    else void loadAssets(false, true)
+  }
 }
 
 function filteredItems(): AssetItem[] {
