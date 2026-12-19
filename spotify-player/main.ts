@@ -55,12 +55,6 @@ const SURFACE = '#0f172a'
 const BORDER = '#334155'
 const ACCENT = '#1db954'
 
-function preferenceTheme(payload: Record<string, unknown>): 'light' | 'dark' | null {
-  const preferences = payload?.preferences as Record<string, unknown> | undefined
-  const mode = preferences?.themeMode ?? payload?.themeMode ?? payload?.mode
-  return mode === 'dark' || mode === 'light' ? mode : null
-}
-
 function text(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
@@ -136,23 +130,23 @@ void logseq.ready(async () => {
   const query = logseq.state('')
   const searching = logseq.state(false)
   const results = logseq.state<SearchTrack[]>([])
-  const themeMode = logseq.state<'light' | 'dark'>('light')
   const tokenMissing = logseq.state(false)
+  const searchOpen = logseq.state(true)
 
   function ink(): string {
-    return themeMode.value === 'dark' ? TEXT : '#0f172a'
+    return TEXT
   }
 
   function soft(): string {
-    return themeMode.value === 'dark' ? MUTED : '#475569'
+    return MUTED
   }
 
   function line(): string {
-    return themeMode.value === 'dark' ? BORDER : '#cbd5e1'
+    return '#1e293b'
   }
 
   function failureColor(): string {
-    return themeMode.value === 'dark' ? '#fca5a5' : '#dc2626'
+    return '#fca5a5'
   }
 
   async function credentials(): Promise<{ token: string; base: string }> {
@@ -298,7 +292,7 @@ void logseq.ready(async () => {
     })
   }
 
-  function transportButton(label: string, onPress: () => void, primary = false, accessibilityLabel = label): unknown {
+  function transportButton(kind: 'previous' | 'play' | 'pause' | 'next', onPress: () => void, primary = false, accessibilityLabel = kind): unknown {
     const size = primary ? 58 : 42
     return ui.button({
       label: accessibilityLabel,
@@ -316,7 +310,7 @@ void logseq.ready(async () => {
           cornerRadius: primary ? 29 : 21,
         }, [
           ui.text({
-            content: acting.value && primary ? '…' : label,
+            content: acting.value && primary ? '…' : { previous: '‹', play: '▶', pause: 'Ⅱ', next: '›' }[kind],
             size: primary ? 24 : 17,
             weight: 750,
             color: primary ? '#020617' : '#e2e8f0',
@@ -328,9 +322,7 @@ void logseq.ready(async () => {
   }
 
   function progressRail(progress: number): unknown {
-    return ui.column({ width: 270, height: 5, background: '#33415588', cornerRadius: 3 }, [
-      ui.column({ width: Math.max(5, Math.round(270 * progress)), height: 5, background: '#f8fafc', cornerRadius: 3 }, []),
-    ])
+    return ui.column({ widthViewport: 0.34 }, [ui.progress(progress)])
   }
 
   function nowPlayingCard(): unknown {
@@ -339,8 +331,8 @@ void logseq.ready(async () => {
     return ui.column({ gap: 13, padding: 16, background: '#07111f', borderColor: '#1e3a5f', borderWidth: 1, cornerRadius: 22, shadow: true }, [
       ui.row({ gap: 15, cross: 'center' }, [
         state.imageUrl
-          ? ui.image({ url: state.imageUrl, alt: state.album || 'Album artwork', width: 128, height: 128 })
-          : ui.column({ width: 128, height: 128, background: '#102a43', cornerRadius: 16, main: 'center', cross: 'center' }, [
+          ? ui.image({ url: state.imageUrl, alt: state.album || 'Album artwork', width: 148, height: 148 })
+          : ui.column({ width: 148, height: 148, background: '#102a43', cornerRadius: 16, main: 'center', cross: 'center' }, [
               ui.text({ content: '♪', size: 54, color: '#7dd3fc' }),
             ]),
         ui.column({ gap: 7, shrink: 1, main: 'center' }, [
@@ -348,7 +340,7 @@ void logseq.ready(async () => {
             ui.circle({ diameter: 7, fill: state.isPlaying ? ACCENT : '#64748b' }),
             ui.text({ content: state.isPlaying ? 'PLAYING NOW' : state.empty ? 'SPOTIFY REMOTE' : 'PAUSED', size: 10, weight: 800, color: state.isPlaying ? ACCENT : '#94a3b8', lineHeight: 13 }),
           ]),
-          ui.text({ content: clip(state.trackName, 34), size: 24, weight: 800, color: '#f8fafc', lineHeight: 29 }),
+          ui.text({ content: clip(state.trackName, 34), size: 26, weight: 800, color: '#f8fafc', lineHeight: 29 }),
           ui.text({ content: clip(state.artists, 48), size: 14, weight: 550, color: state.empty ? MUTED : '#cbd5e1', lineHeight: 19 }),
           ui.text({ content: state.album ? clip(state.album, 48) : 'Open Spotify on a device, then refresh.', size: 11, color: '#7f8ea3', lineHeight: 15 }),
           ui.text({ content: state.deviceName, size: 10, weight: 650, color: '#38bdf8', lineHeight: 13 }),
@@ -362,9 +354,9 @@ void logseq.ready(async () => {
         progressRail(progress),
       ]),
       ui.row({ gap: 18, main: 'center', cross: 'center' }, [
-        transportButton('‹', previous, false, 'Previous track'),
-        transportButton(state.isPlaying ? 'Ⅱ' : '▶', playPause, true, 'Play or pause'),
-        transportButton('›', next, false, 'Next track'),
+        transportButton('previous', previous, false, 'Previous track'),
+        transportButton(state.isPlaying ? 'pause' : 'play', playPause, true, 'Play or pause'),
+        transportButton('next', next, false, 'Next track'),
       ]),
       ui.row({ gap: 10, main: 'center', cross: 'center' }, [
         ui.text({ content: 'Volume', size: 10, weight: 650, color: '#7f8ea3' }),
@@ -375,7 +367,7 @@ void logseq.ready(async () => {
   }
 
   function resultRow(track: SearchTrack): unknown {
-    return ui.row({ gap: 10, main: 'space-between', cross: 'center', paddingVertical: 8, paddingHorizontal: 10, borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
+    return ui.row({ gap: 10, main: 'space-between', cross: 'center', paddingVertical: 8, paddingHorizontal: 10, background: '#111c2f', borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
       ui.row({ gap: 10, cross: 'center', shrink: 1 }, [
         track.imageUrl
           ? ui.image({ url: track.imageUrl, alt: track.name, width: 38, height: 38 })
@@ -389,53 +381,54 @@ void logseq.ready(async () => {
     ])
   }
 
-  try {
-    const info = await logseq.App.getHostInfo()
-    const mode = preferenceTheme(info)
-    if (mode) themeMode.value = mode
-  } catch {
-    /* Hosts without theme projection keep the light defaults. */
-  }
-  void logseq.App.onThemeModeChanged((payload: Record<string, unknown>) => {
-    const mode = preferenceTheme(payload)
-    if (mode) themeMode.value = mode
-  })
-
-  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.44, height: 0.72, chrome: 'framed' }, () => {
-    return ui.column({ gap: 12, padding: 4 }, [
+  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.48, height: 0.70, chrome: 'frameless' }, () => {
+    return ui.column({ gap: 11, padding: 12, heightViewport: 0.70, background: '#020617', borderColor: '#1e293b', borderWidth: 1, cornerRadius: 22, shadow: true }, [
       nowPlayingCard(),
-      ui.text({ content: status.value, size: 12, color: tokenMissing.value ? failureColor() : soft(), lineHeight: 17 }),
-      ui.column({ gap: 10, padding: 12, borderColor: line(), borderWidth: 1, cornerRadius: 14 }, [
-        ui.row({ main: 'space-between', cross: 'center' }, [
-          ui.text({ content: 'PLAY A TRACK', size: 10, weight: 750, color: soft() }),
+      ui.row({ gap: 10, main: 'space-between', cross: 'center' }, [
+        ui.column({ shrink: 1 }, [
+          ui.text({ content: status.value, size: 12, color: tokenMissing.value ? failureColor() : soft(), lineHeight: 17 }),
+        ]),
+        ui.row({ gap: 7, cross: 'center' }, [
           labeledButton(loading.value ? 'Refreshing…' : 'Refresh', () => void refresh(), 'outline', 'Refresh'),
+          labeledButton(searchOpen.value ? 'Hide search' : 'Search', () => {
+            searchOpen.value = !searchOpen.value
+          }, searchOpen.value ? 'outline' : 'primary', 'Toggle search'),
+          labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'outline', 'Close Spotify player'),
         ]),
-        ui.row({ gap: 8, cross: 'end' }, [
-          ui.column({ widthViewport: 0.24 }, [
-            ui.input({
-              value: query,
-              placeholder: 'Search Spotify tracks…',
-              onChange: (args: any) => {
-                query.value = String(args?.value ?? '')
-              },
-              onSubmit: () => void search(),
-            }),
-          ]),
-          labeledButton(searching.value ? 'Searching…' : 'Search', () => void search(), 'primary', 'Search'),
-        ]),
-        ...(results.value.length
-          ? [ui.column({ gap: 8 }, results.value.map(resultRow))]
-          : [
-              ui.column({ height: 104, main: 'center', cross: 'center', gap: 6 }, [
-                ui.text({ content: searching.value ? 'Searching Spotify…' : 'Search results will appear here.', size: 13, weight: 600, color: ink() }),
-                ui.text({ content: 'Pick a result to start it on the active Spotify device.', size: 11, color: soft() }),
-              ]),
-            ]),
       ]),
+      ...(searchOpen.value
+        ? [ui.column({ gap: 10, padding: 12, background: '#0f172a', borderColor: line(), borderWidth: 1, cornerRadius: 16 }, [
+            ui.row({ main: 'space-between', cross: 'center' }, [
+              ui.text({ content: 'PLAY A TRACK', size: 10, weight: 750, color: soft() }),
+              ui.text({ content: `${results.value.length}/3`, size: 10, color: soft() }),
+            ]),
+            ui.row({ gap: 8, cross: 'end' }, [
+              ui.column({ widthViewport: 0.27 }, [
+                ui.input({
+                  value: query,
+                  placeholder: 'Search Spotify tracks…',
+                  onChange: (args: any) => {
+                    query.value = String(args?.value ?? '')
+                  },
+                  onSubmit: () => void search(),
+                }),
+              ]),
+              labeledButton(searching.value ? 'Searching…' : 'Search', () => void search(), 'primary', 'Search'),
+            ]),
+            ...(results.value.length
+              ? [ui.column({ gap: 8 }, results.value.map(resultRow))]
+              : [
+                  ui.column({ height: 72, main: 'center', cross: 'center', gap: 5 }, [
+                    ui.text({ content: searching.value ? 'Searching Spotify…' : 'Search results will appear here.', size: 13, weight: 600, color: ink() }),
+                    ui.text({ content: 'Pick a result to start it on the active Spotify device.', size: 11, color: soft() }),
+                  ]),
+                ]),
+          ])]
+        : []),
       ui.text({
         content: 'Controls the active Spotify device. Manual tokens expire.',
         size: 11,
-        color: soft(),
+        color: '#64748b',
         lineHeight: 16,
       }),
     ])
