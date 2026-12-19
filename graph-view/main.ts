@@ -336,6 +336,7 @@ void logseq.ready(async () => {
   const mode = logseq.state<'local' | 'global'>('local')
   const depth = logseq.state<1 | 2>(1)
   const query = logseq.state('')
+  const controlsOpen = logseq.state(false)
   /* Popup visibility already repaints. Keeping this non-reactive avoids
      serializing the full graph tree during plugin registration, where the
      QuickJS activation budget is easiest to exceed on large graphs. */
@@ -1158,7 +1159,7 @@ void logseq.ready(async () => {
       ? `${data.nodes.length} shown · ${data.edges.length} links · ${data.totalNodes} connected pages scanned${data.truncated ? ' · ranked cap' : ''}`
       : loading.value ? 'Scanning graph relationships…' : 'Open from a page to explore its local graph.')
 
-    const overviewCard = ui.column({
+    const controlsPanel = ui.column({
       gap: 8,
       padding: 12,
       width: 360,
@@ -1169,7 +1170,7 @@ void logseq.ready(async () => {
       shadow: true,
     }, [
       ui.column({ gap: 2 }, [
-        ui.text({ content: 'Graph View', size: 17, weight: 700, color: CONTROL_TEXT, lineHeight: 21 }),
+        ui.text({ content: 'Graph controls', size: 15, weight: 700, color: CONTROL_TEXT, lineHeight: 19 }),
         ui.text({ content: mode.value === 'local' ? 'Entity neighborhood' : 'Ranked graph constellation', size: 11, color: CONTROL_MUTED, lineHeight: 14 }),
       ]),
       ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
@@ -1213,12 +1214,15 @@ void logseq.ready(async () => {
         }),
         ui.button({ label: loading.value ? '…' : 'Apply', variant: 'primary', onPress: () => void refresh() }),
       ]),
+      ui.row({ gap: 6, cross: 'center' }, [
+        ui.button({ label: 'Fit', variant: 'outline', onPress: () => void syncHostViewport().then(() => fit()) }),
+      ]),
       ui.text({ content: statusText, size: 11, color: error.value ? '#dc2626' : CONTROL_MUTED, lineHeight: 15 }),
     ])
 
-    const actionCard = ui.row({
+    const chromeControls = ui.row({
       gap: 4,
-      padding: 5,
+      padding: 4,
       cross: 'center',
       background: CONTROL_SURFACE,
       borderColor: CONTROL_LINE,
@@ -1226,10 +1230,27 @@ void logseq.ready(async () => {
       cornerRadius: 12,
       shadow: true,
     }, [
-      ui.button({ label: 'Fit', variant: 'outline', onPress: () => void syncHostViewport().then(() => fit()) }),
+      ui.button({
+        label: controlsOpen.value ? 'Hide graph controls' : 'Show graph controls',
+        icon: 'settings',
+        variant: controlsOpen.value ? 'primary' : 'outline',
+        onPress: () => {
+          controlsOpen.value = !controlsOpen.value
+        },
+      }),
       controlDivider(),
-      ui.button({ label: 'Close', variant: 'outline', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
+      ui.button({
+        label: 'Close graph view',
+        icon: 'x',
+        variant: 'outline',
+        onPress: () => void logseq.UI.setPopupVisible('main', false),
+      }),
     ])
+
+    const controlOverlay = ui.align({
+      alignment: 'top-trailing',
+      child: ui.column({ padding: 16, gap: 8, cross: 'end' }, controlsOpen.value ? [chromeControls, controlsPanel] : [chromeControls]),
+    })
 
     const legendRow = (dot: string, label: string) => ui.row({ gap: 7, cross: 'center' }, [
       ui.circle({ diameter: 8, fill: dot }),
@@ -1274,8 +1295,7 @@ void logseq.ready(async () => {
     if (!data || data.nodes.length === 0) {
       return ui.overlay([
         ui.column({ background: BACKGROUND, heightViewport: 1 }, []),
-        ui.align({ alignment: 'top-leading', child: ui.column({ padding: 16 }, [overviewCard]) }),
-        ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 16 }, [actionCard]) }),
+        controlOverlay,
         ui.align({ alignment: 'center', child: ui.column({ gap: 8, padding: 18, width: 360, cross: 'center', background: GLASS, borderColor: GLASS_LINE, borderWidth: 1, cornerRadius: 16, shadow: true }, [
           ui.text({ content: loading.value ? 'Scanning relationships…' : 'No connected entities in this scope', size: 15, weight: 700, color: TEXT_COLOR, align: 'center' }),
           ui.text({ content: error.value || 'Try Global mode, depth 2, or clear the title filter.', size: 12, color: error.value ? '#fca5a5' : MUTED_COLOR, align: 'center', lineHeight: 16 }),
@@ -1303,8 +1323,7 @@ void logseq.ready(async () => {
           if (zoomBucket.value !== bucket) zoomBucket.value = bucket
         },
       }),
-      ui.align({ alignment: 'top-leading', child: ui.column({ padding: 16 }, [overviewCard]) }),
-      ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 16 }, [actionCard]) }),
+      controlOverlay,
       ui.align({ alignment: 'bottom-leading', child: ui.column({ padding: 16 }, [detailCard]) }),
     ])
   })
