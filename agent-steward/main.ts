@@ -110,7 +110,8 @@ function normalizeJournalRows(rows: unknown): RawJournal[] {
 }
 
 function normalizeConcept(title: string): string {
-  let normalized = title.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '')
+  const compact = title.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '')
+  let normalized = compact.replace(/\p{M}+/gu, '') ? compact : title.toLowerCase().replace(/\s+/gu, '')
   if (normalized.length > 4 && normalized.endsWith('s')) normalized = normalized.slice(0, -1)
   return normalized
 }

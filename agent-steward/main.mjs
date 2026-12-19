@@ -132,7 +132,7 @@ function gt(e) {
       "properties" in s ? s.properties : {}
     );
     return n += Object.keys(a).length, n > 32 && i("Resource_limit"), "children" in s && !Array.isArray(s.children) && i("Invalid_request"), {
-      content: C(s.content),
+      content: E(s.content),
       properties: a,
       children: Array.isArray(s.children) ? s.children.map(o) : []
     };
@@ -146,7 +146,7 @@ function Me(e) {
 function ee(e) {
   return (typeof e != "string" || !e.length || !/^[a-zA-Z0-9_-]+$/.test(e)) && i("Invalid_request"), P(e) > 64 && i("Resource_limit"), e;
 }
-function C(e) {
+function E(e) {
   return typeof e != "string" && i("Invalid_request"), g(e);
 }
 function yt(e, t, r = !1) {
@@ -245,7 +245,7 @@ function At(e) {
   for (const r of Object.keys(t)) r !== "text" && i("Unsupported");
   return l((r) => r.querySimple(t));
 }
-const Ee = /* @__PURE__ */ new Map(), be = /* @__PURE__ */ new Map(), pe = /* @__PURE__ */ new Map();
+const Ce = /* @__PURE__ */ new Map(), be = /* @__PURE__ */ new Map(), pe = /* @__PURE__ */ new Map();
 function _t(e) {
   let t = "";
   for (const r of e) t += `${r.length}:${r}`;
@@ -263,12 +263,12 @@ function qt(e, t, r) {
   r.set(n, t);
   let o = be.get(n);
   return o || (o = Pt((s) => {
-    const a = Ee.get(n);
+    const a = Ce.get(n);
     if (a) return a(s);
   }), be.set(n, o)), o;
 }
 function et(e) {
-  Ee.delete(e);
+  Ce.delete(e);
   const t = be.get(e);
   return t ? (be.delete(e), t) : null;
 }
@@ -296,7 +296,7 @@ function St(e, t) {
       const o = et(n);
       o && r.push(o);
     }
-  for (const [n, o] of t) Ee.set(n, o);
+  for (const [n, o] of t) Ce.set(n, o);
   t.size === 0 ? pe.delete(e) : pe.set(e, new Set(t.keys())), tt(r);
 }
 async function he(e, t, r, n) {
@@ -329,10 +329,10 @@ async function he(e, t, r, n) {
   }
   i("Invalid_request");
 }
-const Ce = /* @__PURE__ */ new Map();
+const Ee = /* @__PURE__ */ new Map();
 let Oe = !1, Te = !1, $e = !1;
 function rt() {
-  if (Ce.size !== 0) {
+  if (Ee.size !== 0) {
     if (!F) {
       $e = !0;
       return;
@@ -352,7 +352,7 @@ async function Ue(e, t) {
 async function Ot() {
   for (; Te; ) {
     Te = !1;
-    for (const [e, t] of Ce)
+    for (const [e, t] of Ee)
       try {
         await Ue(e, t);
       } catch (r) {
@@ -639,7 +639,7 @@ function Bt(e) {
 }
 const oe = /* @__PURE__ */ new Map();
 let X = null;
-function Et(e) {
+function Ct(e) {
   if (e === void 0) return {};
   (!e || typeof e != "object" || Array.isArray(e)) && i("Invalid_request");
   const t = e, r = {};
@@ -650,7 +650,7 @@ function Et(e) {
   }
   return r;
 }
-async function Ct(e) {
+async function Et(e) {
   const t = e.streamId;
   if (typeof t != "number" || !Number.isInteger(t)) return;
   const r = oe.get(t);
@@ -669,7 +669,7 @@ function Ut() {
   if (!X) {
     const e = U(
       "network",
-      (t) => Ct(t)
+      (t) => Et(t)
     );
     X = e, e.catch(() => {
       X === e && (X = null);
@@ -686,7 +686,7 @@ function Rt(e, t) {
 async function ke(e, t, r) {
   r !== void 0 && typeof r != "function" && i("Invalid_request");
   const n = Rt(e, t), o = n.key;
-  await l((s) => s.registerSurface(n)), r !== void 0 && (await Ue(o, r), Ce.set(o, r));
+  await l((s) => s.registerSurface(n)), r !== void 0 && (await Ue(o, r), Ee.set(o, r));
 }
 function k(e, ...t) {
   const r = g([e, ...t]);
@@ -773,13 +773,13 @@ const b = q({
       return l((a) => a.insertBatchBlock(n, o, s));
     },
     prependBlockInPage(e, t, r = {}) {
-      const n = d(e), o = C(t), s = Me(r);
+      const n = d(e), o = E(t), s = Me(r);
       return l(
         (a) => a.insertPageBlock(n, o, "prepend", s)
       );
     },
     appendBlockInPage(e, t, r = {}) {
-      const n = d(e), o = C(t), s = Me(r);
+      const n = d(e), o = E(t), s = Me(r);
       return l(
         (a) => a.insertPageBlock(n, o, "append", s)
       );
@@ -799,7 +799,7 @@ const b = q({
       );
     },
     createBlock(e, t, r = {}) {
-      const n = d(e), o = C(t), s = g(r);
+      const n = d(e), o = E(t), s = g(r);
       (!s || typeof s != "object" || Array.isArray(s)) && i("Invalid_request");
       const { properties: a = {}, ...f } = s, w = re(a), I = me(f);
       return l(
@@ -845,7 +845,7 @@ const b = q({
       ) || s.before && s.children) && i("Invalid_request"), l((a) => a.moveBlock(n, o, s));
     },
     createPage(e, t, r = {}) {
-      const n = C(e), o = g(r);
+      const n = E(e), o = g(r);
       if (n.trim() || i("Invalid_request"), t !== void 0) {
         const s = g(t);
         (!s || typeof s != "object" || Array.isArray(s)) && i("Invalid_request"), Object.keys(s).length && i("Unsupported");
@@ -856,7 +856,7 @@ const b = q({
       return l((s) => s.createPage(n, o));
     },
     renamePage(e, t) {
-      const r = d(e), n = C(t);
+      const r = d(e), n = E(t);
       return n.trim() || i("Invalid_request"), l((o) => o.renamePage(r, n));
     },
     deletePage(e) {
@@ -895,11 +895,11 @@ const b = q({
       return l((r) => r.getBlockProperties(t));
     },
     insertBlock(e, t, r) {
-      const n = d(e), o = C(t), s = me(r);
+      const n = d(e), o = E(t), s = me(r);
       return l((a) => a.insertBlock(n, o, s));
     },
     updateBlock(e, t, r = {}) {
-      const n = d(e), o = C(t), s = g(r);
+      const n = d(e), o = E(t), s = g(r);
       (!s || typeof s != "object" || Array.isArray(s)) && i("Invalid_request");
       for (const f of Object.keys(s))
         f === "schema" && i("Unsupported"), f !== "properties" && i("Invalid_request");
@@ -999,7 +999,7 @@ const b = q({
        finishes. Response/chunk/done/error notifications arrive as later
        network event invocations after the initiating invocation retires. */
     async fetchStream(e, t = {}) {
-      const r = Ke(e), n = Et(t);
+      const r = Ke(e), n = Ct(t);
       await Ut();
       const o = g(await l((a) => a.networkFetchStream(r)));
       (!o || typeof o != "object" || Array.isArray(o) || typeof o.streamId != "number" || !Number.isInteger(
@@ -1299,8 +1299,9 @@ function Vt(e) {
   );
 }
 function Kt(e) {
-  let t = e.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, "");
-  return t.length > 4 && t.endsWith("s") && (t = t.slice(0, -1)), t;
+  const t = e.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, "");
+  let r = t.replace(/\p{M}+/gu, "") ? t : e.toLowerCase().replace(/\s+/gu, "");
+  return r.length > 4 && r.endsWith("s") && (r = r.slice(0, -1)), r;
 }
 function Ae(e, t) {
   if (t.has(e.uuid)) return !0;
@@ -1369,14 +1370,14 @@ b.ready(async () => {
     const u = ++a;
     e.value = [], s.value = "", o.value = "Agents are scanning the graph…";
     try {
-      const v = (await b.Editor.getAllPages()).filter((c) => c?.uuid && c.title), j = v.filter((c) => c.title !== we), z = Gt(await b.DB.q(Dt)), D = new Set(Vt(await b.DB.q(zt)).map(([c]) => c)), B = new Map(v.map((c) => [c.uuid, c])), Y = /* @__PURE__ */ new Map(), E = /* @__PURE__ */ new Map(), G = /* @__PURE__ */ new Set(), N = [];
+      const v = (await b.Editor.getAllPages()).filter((c) => c?.uuid && c.title), j = v.filter((c) => c.title !== we), z = Gt(await b.DB.q(Dt)), D = new Set(Vt(await b.DB.q(zt)).map(([c]) => c)), B = new Map(v.map((c) => [c.uuid, c])), Y = /* @__PURE__ */ new Map(), C = /* @__PURE__ */ new Map(), G = /* @__PURE__ */ new Set(), N = [];
       for (const c of z) {
         const [, h, , A] = c;
         if (!B.has(h) || !B.has(A) || h === A) continue;
         const V = `${h}->${A}`;
-        G.has(V) || (G.add(V), N.push(c)), E.has(h) || E.set(h, /* @__PURE__ */ new Set()), Y.has(A) || Y.set(A, /* @__PURE__ */ new Set()), E.get(h).add(A), Y.get(A).add(h);
+        G.has(V) || (G.add(V), N.push(c)), C.has(h) || C.set(h, /* @__PURE__ */ new Set()), Y.has(A) || Y.set(A, /* @__PURE__ */ new Set()), C.get(h).add(A), Y.get(A).add(h);
       }
-      const H = (c) => (Y.get(c)?.size ?? 0) + (E.get(c)?.size ?? 0), T = [], ot = j.filter((c) => !Ae(c, D) && H(c.uuid) === 0).sort((c, h) => (h.updatedAt ?? 0) - (c.updatedAt ?? 0)).slice(0, 4);
+      const H = (c) => (Y.get(c)?.size ?? 0) + (C.get(c)?.size ?? 0), T = [], ot = j.filter((c) => !Ae(c, D) && H(c.uuid) === 0).sort((c, h) => (h.updatedAt ?? 0) - (c.updatedAt ?? 0)).slice(0, 4);
       for (const c of ot)
         T.push({
           id: `orphan:${c.uuid}`,
@@ -1539,9 +1540,9 @@ ${Ye(D, 6e3)}`
         });
         if (B.status < 200 || B.status >= 300)
           throw new Error(`provider returned HTTP ${B.status}: ${ye(B.body ?? "", 160)}`);
-        const E = JSON.parse(B.body).choices?.[0]?.message?.content;
-        if (typeof E != "string" || !E.trim()) throw new Error("provider returned an empty brief");
-        s.value = Ye(E.trim(), 5e3), o.value = "AI brief ready. Deterministic scan results remain the source of truth.";
+        const C = JSON.parse(B.body).choices?.[0]?.message?.content;
+        if (typeof C != "string" || !C.trim()) throw new Error("provider returned an empty brief");
+        s.value = Ye(C.trim(), 5e3), o.value = "AI brief ready. Deterministic scan results remain the source of truth.";
       } catch (u) {
         o.value = `AI brief unavailable: ${_e(u)}`;
       } finally {
