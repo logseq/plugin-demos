@@ -301,6 +301,7 @@ void logseq.ready(async () => {
       [?b :block/refs ?tp]
       [?sp :block/uuid ?su]
       [?tp :block/uuid ?tu]
+      [?tp :block/name ?tn]
       ${filters}
       [(tuple ?su ?tu) ?edge]]`
   }

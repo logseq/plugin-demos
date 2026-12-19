@@ -1386,6 +1386,7 @@ S.ready(async () => {
       [?b :block/refs ?tp]
       [?sp :block/uuid ?su]
       [?tp :block/uuid ?tu]
+      [?tp :block/name ?tn]
       ${l}
       [(tuple ?su ?tu) ?edge]]`;
   }
