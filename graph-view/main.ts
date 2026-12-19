@@ -15,6 +15,7 @@ type GraphNode = {
   x: number
   y: number
   radius: number
+  distance?: number
 }
 
 type GraphEdge = {
@@ -283,7 +284,10 @@ function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode
   }
 
   const nodes = layoutGraph(selected, degrees, visibleEdges, centerId)
-  for (const node of nodes) node.title = titles[node.id] ?? node.id
+  for (const node of nodes) {
+    node.title = titles[node.id] ?? node.id
+    node.distance = distances.get(node.id)
+  }
   return {
     nodes,
     edges: visibleEdges,
@@ -735,19 +739,36 @@ void logseq.ready(async () => {
     return snapshot
   }
 
-  async function localEdgeRows(centerId: string, localDepth: 1 | 2, centerEntity: number): Promise<RawEdge[]> {
+  type LocalEdgeRowsResult = {
+    rows: RawEdge[]
+    pages: Map<number, PageInfo>
+    entitiesByUuid: Map<string, number>
+  }
+
+  async function localEdgeRows(centerId: string, localDepth: 1 | 2, centerEntity: number): Promise<LocalEdgeRowsResult> {
     const titleCache = new Map<number, PageInfo>()
     const firstHop = await loadFirstHop(centerId, centerEntity, titleCache)
     const firstRows = firstHop.rows
-    if (!firstRows.length) return firstRows
+    const pages = new Map(firstHop.pages)
+    const entitiesByUuid = new Map<string, number>()
+    const includePages = (source: Map<number, PageInfo>) => {
+      for (const [entity, page] of source) {
+        pages.set(entity, page)
+        if (page.uuid) entitiesByUuid.set(page.uuid, entity)
+      }
+    }
+    includePages(firstHop.pages)
+    const finish = (rows: RawEdge[]): LocalEdgeRowsResult => ({ rows, pages, entitiesByUuid })
+    if (!firstRows.length) return finish(firstRows)
     const firstHopEntityIds = firstHop.entityIds
     const firstHopEntitySet = new Set(firstHopEntityIds)
 
     const neighborEntityIds = firstHopEntityIds.filter((id) => id !== centerEntity)
     if (localDepth === 1) {
       const depthOnePairs = await queryScopedEdgePairs(neighborEntityIds.slice(0, MAX_NODES), 'both')
-      const depthOneRows = await materializeRows(depthOnePairs, [], titleCache)
-      return mergeRows(firstRows, depthOneRows)
+      const depthOneMaterial = await materializeEdges(depthOnePairs, [], titleCache)
+      includePages(depthOneMaterial.pages)
+      return finish(mergeRows(firstRows, depthOneMaterial.rows))
     }
 
     /* Depth 2 is one bounded incident-edge scan across the direct neighbors.
@@ -761,38 +782,9 @@ void logseq.ready(async () => {
     const secondHopPairs = incidentPairs.filter(([source, target]) => firstHopEntitySet.has(source) !== firstHopEntitySet.has(target)).slice(0, MAX_EDGES)
     const depthOneMaterial = await materializeEdges(depthOnePairs, [], titleCache)
     const secondHopMaterial = await materializeEdges(secondHopPairs, [], titleCache)
-    const discoveryRows = mergeRows(firstRows, depthOneMaterial.rows, secondHopMaterial.rows)
-
-    /* The visible shell reserves a small number of second-hop pages. Scan
-       links inside that shell explicitly: those edges have neither endpoint in
-       the first hop, so the neighborhood scan above cannot discover them. */
-    const degrees = new Map<string, number>()
-    const titles = new Map<string, string>()
-    for (const row of discoveryRows) {
-      degrees.set(row[1], (degrees.get(row[1]) ?? 0) + 1)
-      degrees.set(row[3], (degrees.get(row[3]) ?? 0) + 1)
-      titles.set(row[1], row[0] || row[1])
-      titles.set(row[3], row[2] || row[3])
-    }
-    const firstHopUuidSet = new Set([centerId, ...firstHop.direct.map((neighbor) => neighbor.id)])
-    const secondHopUuids = [...degrees.keys()]
-      .filter((id) => !firstHopUuidSet.has(id))
-      .sort((a, b) => (degrees.get(b) ?? 0) - (degrees.get(a) ?? 0) ||
-        (titles.get(a) ?? a).localeCompare(titles.get(b) ?? b) || a.localeCompare(b))
-      .slice(0, LOCAL_SECOND_HOP_RESERVE)
-    const entitiesByUuid = new Map<string, number>()
-    for (const pages of [firstHop.pages, depthOneMaterial.pages, secondHopMaterial.pages]) {
-      for (const [entity, page] of pages) {
-        if (page.uuid) entitiesByUuid.set(page.uuid, entity)
-      }
-    }
-    const secondHopEntities = secondHopUuids
-      .map((uuid) => entitiesByUuid.get(uuid))
-      .filter((id): id is number => typeof id === 'number')
-    const secondHopShellRows = secondHopEntities.length
-      ? await materializeRows(await queryScopedEdgePairs(secondHopEntities, 'both', [], LOCAL_SECOND_HOP_SHELL_LIMIT), [], titleCache)
-      : []
-    return mergeRows(discoveryRows, secondHopShellRows)
+    includePages(depthOneMaterial.pages)
+    includePages(secondHopMaterial.pages)
+    return finish(mergeRows(firstRows, depthOneMaterial.rows, secondHopMaterial.rows))
   }
 
   type GlobalRows = {
@@ -861,9 +853,33 @@ void logseq.ready(async () => {
       const centerTitle = text(current?.title) || text(current?.originalName) || text(current?.name) || 'Current page'
       const centerEntity = await resolvePageEntityId(centerId)
       const global = mode.value === 'global' ? await globalEdgeRows(centerEntity, query.value) : null
-      const edges = global ? global.rows : centerEntity === null ? [] : await localEdgeRows(centerId, depth.value, centerEntity)
+      const local = !global && centerEntity !== null ? await localEdgeRows(centerId, depth.value, centerEntity) : null
+      let edges = global ? global.rows : local?.rows ?? []
       const chosenCenter = centerId || edges[0]?.[1] || ''
-      model.value = buildModel(edges, chosenCenter, centerTitle, mode.value, depth.value, query.value, global?.degrees, global?.scannedNodes ?? 0)
+      const build = (rows: RawEdge[]) => buildModel(rows, chosenCenter, centerTitle, mode.value, depth.value, query.value, global?.degrees, global?.scannedNodes ?? 0)
+      let nextModel = build(edges)
+
+      /* Shell links among second-hop pages depend on the filtered visual
+         selection, so query them only after the first model pass has chosen
+         the exact visible nodes. These edges cannot introduce nodes outside
+         the already selected shell because both endpoints are constrained to
+         that shell. */
+      if (local && depth.value === 2) {
+        const secondHopEntities = nextModel.nodes
+          .filter((node) => node.distance === 2)
+          .map((node) => local.entitiesByUuid.get(node.id))
+          .filter((id): id is number => typeof id === 'number')
+        if (secondHopEntities.length) {
+          const shellPairs = await queryScopedEdgePairs(secondHopEntities, 'both', [], LOCAL_SECOND_HOP_SHELL_LIMIT)
+          const shellRows = await materializeRows(shellPairs, [], new Map(local.pages))
+          const merged = mergeRows(edges, shellRows)
+          if (merged.length !== edges.length) {
+            edges = merged
+            nextModel = build(edges)
+          }
+        }
+      }
+      model.value = nextModel
       selectedNode.value = chosenCenter || null
       await syncHostViewport()
       fit(false)
