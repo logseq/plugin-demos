@@ -172,7 +172,7 @@ void logseq.ready(async () => {
       universeWidth,
       centerX: Math.round(universeWidth / 2),
       centerY: Math.round((height - 96) / 2 + 16),
-      timelineY: height - 62,
+      timelineY: height - 110,
       railStart: 42,
       railEnd: Math.max(160, universeWidth - 56),
     }
@@ -407,20 +407,25 @@ void logseq.ready(async () => {
   function updateTimeFromX(x: number): void {
     const m = metrics()
     const next = Math.max(0, Math.min(1, (x - m.railStart) / Math.max(1, m.railEnd - m.railStart)))
-    if (Math.abs(next - timeRatio.value) > 0.004) timeRatio.value = next
+    if (next !== timeRatio.value) timeRatio.value = next
   }
 
   function nearestNode(x: number, y: number): ProjectedNode | null {
     let best: ProjectedNode | null = null
     let bestDistance = Number.POSITIVE_INFINITY
+    let bestSlack: ProjectedNode | null = null
+    let bestSlackDistance = Number.POSITIVE_INFINITY
     for (const node of pickTargets) {
       const distance = Math.sqrt((node.sx - x) ** 2 + (node.sy - y) ** 2)
-      if (distance <= Math.max(16, node.radius + 6) && distance < bestDistance) {
+      if (distance <= node.radius + 2 && distance < bestDistance) {
         best = node
         bestDistance = distance
+      } else if (distance <= Math.max(16, node.radius + 6) && distance < bestSlackDistance) {
+        bestSlack = node
+        bestSlackDistance = distance
       }
     }
-    return best
+    return best ?? bestSlack
   }
 
   function canvasPointer(args: unknown): void {
