@@ -18,8 +18,8 @@ const BLACK: Player = 1
 const WHITE: Player = 2
 const INK = '#e2e8f0'
 const MUTED = '#94a3b8'
-const PANEL = '#0f172a'
-const PANEL_LINE = '#334155'
+const PANEL = '#151a21f2'
+const PANEL_LINE = '#2a323d'
 const BOARD = '#d3a557'
 const BOARD_EDGE = '#7c4a21'
 const GRID = '#5f3517'
@@ -284,7 +284,7 @@ void logseq.ready(async () => {
         key: 'board-surface',
         x: 0,
         y: 0,
-        child: ui.column({ width: scaledPx(BOARD_SIZE), height: scaledPx(BOARD_SIZE), background: BOARD, borderColor: BOARD_EDGE, borderWidth: scaledPx(2), cornerRadius: scaledPx(12) }, []),
+        child: ui.column({ width: scaledPx(BOARD_SIZE), height: scaledPx(BOARD_SIZE), background: BOARD, borderColor: BOARD_EDGE, borderWidth: scaledPx(2), cornerRadius: scaledPx(14), shadow: true }, []),
       }),
     ]
 
@@ -366,10 +366,13 @@ void logseq.ready(async () => {
       ])
     })
 
-    const panel = ui.column({ gap: 12, padding: 16, width: 272, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 16 }, [
+    const panel = ui.column({ gap: 13, padding: 18, width: 272, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 18, shadow: true }, [
       ui.row({ main: 'space-between', cross: 'center' }, [
-        ui.text({ content: 'Gomoku', size: 21, weight: 750, color: INK }),
-        ui.text({ content: mode.value === 'ai' ? 'vs computer' : 'two players', size: 11, color: ACCENT }),
+        ui.column({ gap: 3 }, [
+          ui.text({ content: 'Gomoku', size: 22, weight: 750, color: INK }),
+          ui.text({ content: mode.value === 'ai' ? 'VS COMPUTER' : 'TWO PLAYERS', size: 10, weight: 750, color: ACCENT }),
+        ]),
+        labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'ghost', 'Close Gomoku'),
       ]),
       ui.text({ content: status.value, size: 13, color: winner.value ? '#fda4af' : INK, lineHeight: 19 }),
       ui.column({ gap: 7 }, [
@@ -383,17 +386,16 @@ void logseq.ready(async () => {
         labeledButton(mode.value === 'ai' ? 'Two players' : 'Vs computer', () => reset(mode.value === 'ai' ? 'local' : 'ai'), 'outline', 'Switch game mode'),
       ]),
       ui.column({ gap: 7 }, [
-        ui.text({ content: 'Latest moves', size: 11, weight: 700, color: MUTED }),
+        ui.text({ content: 'LATEST MOVES', size: 10, weight: 750, color: MUTED }),
         ...(latestMoves.length ? latestMoves : [ui.text({ content: 'No stones yet.', size: 12, color: MUTED })]),
       ]),
-      ui.text({ content: 'First unbroken line of five stones wins. Click an empty intersection; the blue ring previews placement.', size: 11, color: MUTED, lineHeight: 16 }),
-      labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'outline', 'Close Gomoku'),
+      ui.text({ content: 'Five in a row wins. Click an empty intersection.', size: 11, color: MUTED, lineHeight: 16 }),
     ])
 
     return ui.overlay([
       ui.canvas({
         children,
-        background: '#1f2937',
+        background: '#121416',
         offsetX: canvasView.offsetX,
         offsetY: canvasView.offsetY,
         scale: 1,

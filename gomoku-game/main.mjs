@@ -601,7 +601,7 @@ const Pt = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], xt = /* @__PURE__ 
   "connection",
   "proxy-authorization"
 ]);
-function Le(e) {
+function Ve(e) {
   const t = d(e);
   (!t || typeof t != "object" || Array.isArray(t)) && o("Invalid_request");
   const r = t;
@@ -693,7 +693,7 @@ function _(e, ...t) {
   return c((n) => n.graphSchema(r));
 }
 const ye = /* @__PURE__ */ new Set();
-function Ve(e) {
+function Le(e) {
   typeof e != "function" && o("Invalid_request"), (!Q?.grantedCapabilities.includes("graph_read") || !Q.grantedCapabilities.includes("db_query")) && o("Permission_denied"), oe.db.length || H("db", async (r) => {
     for (const n of [...ye])
       ye.has(n) && await n(r);
@@ -947,9 +947,9 @@ const x = T({
     }
   }),
   DB: T({
-    onChanged: Ve,
+    onChanged: Le,
     onBlockChanged(e, t) {
-      return (typeof e != "string" || !e || typeof t != "function") && o("Invalid_request"), Ve(({ blocks: r, txData: n, txMeta: i }) => {
+      return (typeof e != "string" || !e || typeof t != "function") && o("Invalid_request"), Le(({ blocks: r, txData: n, txMeta: i }) => {
         const s = r.find((a) => a.uuid === e);
         if (s) return t(s, n, i);
       });
@@ -991,7 +991,7 @@ const x = T({
        current invocation and is therefore intentionally short-timeout and
        small-response; use fetchStream for LLM-length or incremental output. */
     async fetch(e) {
-      const t = Le(e);
+      const t = Ve(e);
       return jt(await c((r) => r.networkFetch(t)));
     },
     /* Start a host-owned streaming request. The returned promise resolves
@@ -999,7 +999,7 @@ const x = T({
        finishes. Response/chunk/done/error notifications arrive as later
        network event invocations after the initiating invocation retires. */
     async fetchStream(e, t = {}) {
-      const r = Le(e), n = St(t);
+      const r = Ve(e), n = St(t);
       await Ct();
       const i = d(await c((a) => a.networkFetchStream(r)));
       (!i || typeof i != "object" || Array.isArray(i) || typeof i.streamId != "number" || !Number.isInteger(
@@ -1248,12 +1248,12 @@ async function Wt(e) {
     K = !1;
   }
 }
-const q = 15, Y = q * q, U = 34, B = 28, Be = U * (q - 1), G = Be + B * 2, z = 0, S = 1, L = 2, ge = "#e2e8f0", te = "#94a3b8", Tt = "#0f172a", Et = "#334155", Rt = "#d3a557", Ut = "#7c4a21", Ge = "#5f3517", _e = "#38bdf8", Ye = "#f43f5e";
+const q = 15, G = q * q, U = 34, B = 28, Be = U * (q - 1), Y = Be + B * 2, z = 0, S = 1, V = 2, ge = "#e2e8f0", te = "#94a3b8", Tt = "#151a21f2", Et = "#2a323d", Rt = "#d3a557", Ut = "#7c4a21", Ye = "#5f3517", _e = "#38bdf8", Ge = "#f43f5e";
 function re(e) {
   return e === S ? "Black" : "White";
 }
 function zt(e) {
-  return e === S ? L : S;
+  return e === S ? V : S;
 }
 function Ze(e) {
   const t = Math.floor(e / q), r = e % q;
@@ -1304,10 +1304,10 @@ function Fe(e, t, r) {
 }
 function Dt(e) {
   const t = [];
-  for (let i = 0; i < Y; i += 1) e[i] === z && t.push(i);
+  for (let i = 0; i < G; i += 1) e[i] === z && t.push(i);
   if (!t.length) return -1;
   if (e[112] === z) return 112;
-  for (const i of [L, S])
+  for (const i of [V, S])
     for (const s of t) {
       e[s] = i;
       const a = tt(e, s, i) !== null;
@@ -1315,47 +1315,47 @@ function Dt(e) {
     }
   let r = t[0], n = -1;
   for (const i of t) {
-    const s = Fe(e, i, L) * 1.08 + Fe(e, i, S);
+    const s = Fe(e, i, V) * 1.08 + Fe(e, i, S);
     s > n && (n = s, r = i);
   }
   return r;
 }
 x.ready(async () => {
-  const e = x.state(Array(Y).fill(z)), t = x.state([]), r = x.state(S), n = x.state(0), i = x.state([]), s = x.state(-1), a = x.state("ai"), l = x.state("Your move as Black. Click an intersection to begin."), b = x.state(0), g = { scale: 1, offsetX: 0, offsetY: 0 };
+  const e = x.state(Array(G).fill(z)), t = x.state([]), r = x.state(S), n = x.state(0), i = x.state([]), s = x.state(-1), a = x.state("ai"), l = x.state("Your move as Black. Click an intersection to begin."), b = x.state(0), g = { scale: 1, offsetX: 0, offsetY: 0 };
   function w(v = n.value, u = r.value) {
     v === 3 ? l.value = "Draw. Start a new game to play again." : v ? l.value = `${re(v)} wins. Review the line or start a new game.` : a.value === "ai" ? l.value = u === S ? "Your move as Black." : "Computer is moving as White." : l.value = `${re(u)} to move.`;
   }
   function j(v, u, m) {
     m[v] = u;
     const A = tt(m, v, u);
-    return t.value = [...t.value, v], A ? (n.value = u, i.value = A) : t.value.length === Y ? (n.value = 3, i.value = []) : r.value = zt(u), A;
+    return t.value = [...t.value, v], A ? (n.value = u, i.value = A) : t.value.length === G ? (n.value = 3, i.value = []) : r.value = zt(u), A;
   }
   function O(v) {
     if (n.value || e.value[v] !== z || a.value === "ai" && r.value !== S) return;
     const u = e.value.slice();
     if (j(v, r.value, u), !n.value && a.value === "ai") {
       const m = Dt(u);
-      m >= 0 && j(m, L, u);
+      m >= 0 && j(m, V, u);
     }
     e.value = u, s.value = -1, w();
   }
   function E(v = a.value) {
-    a.value = v, e.value = Array(Y).fill(z), t.value = [], r.value = S, n.value = 0, i.value = [], s.value = -1, l.value = v === "ai" ? "Your move as Black. Click an intersection to begin." : "Black to move. Click an intersection to place a stone.";
+    a.value = v, e.value = Array(G).fill(z), t.value = [], r.value = S, n.value = 0, i.value = [], s.value = -1, l.value = v === "ai" ? "Your move as Black. Click an intersection to begin." : "Black to move. Click an intersection to place a stone.";
   }
   function J() {
     if (!t.value.length) {
       l.value = "There is no move to undo.";
       return;
     }
-    const v = t.value.length % 2 === 0, u = a.value === "ai" && v && t.value.length >= 2 ? 2 : 1, m = t.value.slice(0, Math.max(0, t.value.length - u)), A = Array(Y).fill(z);
+    const v = t.value.length % 2 === 0, u = a.value === "ai" && v && t.value.length >= 2 ? 2 : 1, m = t.value.slice(0, Math.max(0, t.value.length - u)), A = Array(G).fill(z);
     for (let P = 0; P < m.length; P += 1)
-      A[m[P]] = P % 2 === 0 ? S : L;
-    e.value = A, t.value = m, n.value = 0, i.value = [], r.value = m.length % 2 === 0 ? S : L, l.value = `Undid ${u === 2 ? "the last round" : "the last move"}. ${re(r.value)} to move.`;
+      A[m[P]] = P % 2 === 0 ? S : V;
+    e.value = A, t.value = m, n.value = 0, i.value = [], r.value = m.length % 2 === 0 ? S : V, l.value = `Undid ${u === 2 ? "the last round" : "the last move"}. ${re(r.value)} to move.`;
   }
   async function rt() {
     try {
-      const u = (await x.App.getHostInfo())?.viewport, m = typeof u?.width == "number" && u.width > 0 ? u.width : 1150, A = typeof u?.height == "number" && u.height > 0 ? u.height : 760, P = Math.max(120, m - 330), M = Math.max(180, A - 16), D = Math.max(0.24, Math.min(1.08, Math.min(P / G, M / G)));
-      g.scale = D, g.offsetX = 12 + Math.max(0, (P - G * D) / 2), g.offsetY = 8 + Math.max(0, (M - G * D) / 2);
+      const u = (await x.App.getHostInfo())?.viewport, m = typeof u?.width == "number" && u.width > 0 ? u.width : 1150, A = typeof u?.height == "number" && u.height > 0 ? u.height : 760, P = Math.max(120, m - 330), M = Math.max(180, A - 16), D = Math.max(0.24, Math.min(1.08, Math.min(P / Y, M / Y)));
+      g.scale = D, g.offsetX = 12 + Math.max(0, (P - Y * D) / 2), g.offsetY = 8 + Math.max(0, (M - Y * D) / 2);
     } catch {
       g.scale = 0.9, g.offsetX = 20, g.offsetY = 8;
     }
@@ -1403,29 +1403,29 @@ x.ready(async () => {
         key: "board-surface",
         x: 0,
         y: 0,
-        child: y.column({ width: m(G), height: m(G), background: Rt, borderColor: Ut, borderWidth: m(2), cornerRadius: m(12) }, [])
+        child: y.column({ width: m(Y), height: m(Y), background: Rt, borderColor: Ut, borderWidth: m(2), cornerRadius: m(14), shadow: !0 }, [])
       })
     ], M = [];
     for (let p = 0; p < q; p += 1) {
       const I = B + p * U;
       M.push({ type: "move", x: u(B), y: u(I) }, { type: "line", x: u(B + Be), y: u(I) }), M.push({ type: "move", x: u(I), y: u(B) }, { type: "line", x: u(I), y: u(B + Be) });
     }
-    P.push(y.path({ key: "grid", x: 0, y: 0, commands: M, stroke: Ge, strokeWidth: Math.max(1, v) }));
+    P.push(y.path({ key: "grid", x: 0, y: 0, commands: M, stroke: Ye, strokeWidth: Math.max(1, v) }));
     for (const p of [3, 7, 11])
       for (const I of [3, 7, 11]) {
-        const R = u(B + I * U), V = u(B + p * U);
+        const R = u(B + I * U), L = u(B + p * U);
         P.push(y.positioned({
           key: `hoshi-${p}-${I}`,
           x: R - u(3),
-          y: V - u(3),
-          child: y.circle({ diameter: m(6), fill: Ge })
+          y: L - u(3),
+          child: y.circle({ diameter: m(6), fill: Ye })
         }));
       }
     const D = new Set(i.value);
-    for (let p = 0; p < Y; p += 1) {
+    for (let p = 0; p < G; p += 1) {
       const I = e.value[p];
       if (I === z) continue;
-      const R = A(p), V = t.value.length > 0 && t.value[t.value.length - 1] === p, ze = D.has(p);
+      const R = A(p), L = t.value.length > 0 && t.value[t.value.length - 1] === p, ze = D.has(p);
       P.push(y.positioned({
         key: `stone-${p}`,
         x: R.x - u(14),
@@ -1433,8 +1433,8 @@ x.ready(async () => {
         child: y.circle({
           diameter: m(28),
           fill: I === S ? "#111827" : "#f8fafc",
-          stroke: ze ? Ye : V ? _e : I === S ? "#020617" : "#64748b",
-          strokeWidth: Math.max(1, u(ze || V ? 3 : 1))
+          stroke: ze ? Ge : L ? _e : I === S ? "#020617" : "#64748b",
+          strokeWidth: Math.max(1, u(ze || L ? 3 : 1))
         })
       }));
     }
@@ -1459,20 +1459,23 @@ x.ready(async () => {
         x: 0,
         y: 0,
         commands: [{ type: "move", x: p.x, y: p.y }, { type: "line", x: I.x, y: I.y }],
-        stroke: Ye,
+        stroke: Ge,
         strokeWidth: Math.max(1, u(5))
       }));
     }
     const fe = t.value.slice(-6).reverse().map((p, I) => {
-      const R = t.value.length - I, V = R % 2 === 1 ? S : L;
+      const R = t.value.length - I, L = R % 2 === 1 ? S : V;
       return y.row({ gap: 8, main: "space-between" }, [
-        y.text({ content: `${R}. ${re(V)}`, size: 12, color: ge }),
+        y.text({ content: `${R}. ${re(L)}`, size: 12, color: ge }),
         y.text({ content: Ze(p), size: 12, weight: 650, color: te, mono: !0 })
       ]);
-    }), be = y.column({ gap: 12, padding: 16, width: 272, background: Tt, borderColor: Et, borderWidth: 1, cornerRadius: 16 }, [
+    }), be = y.column({ gap: 13, padding: 18, width: 272, background: Tt, borderColor: Et, borderWidth: 1, cornerRadius: 18, shadow: !0 }, [
       y.row({ main: "space-between", cross: "center" }, [
-        y.text({ content: "Gomoku", size: 21, weight: 750, color: ge }),
-        y.text({ content: a.value === "ai" ? "vs computer" : "two players", size: 11, color: _e })
+        y.column({ gap: 3 }, [
+          y.text({ content: "Gomoku", size: 22, weight: 750, color: ge }),
+          y.text({ content: a.value === "ai" ? "VS COMPUTER" : "TWO PLAYERS", size: 10, weight: 750, color: _e })
+        ]),
+        ue("Close", () => void x.UI.setPopupVisible("main", !1), "ghost", "Close Gomoku")
       ]),
       y.text({ content: l.value, size: 13, color: n.value ? "#fda4af" : ge, lineHeight: 19 }),
       y.column({ gap: 7 }, [
@@ -1486,16 +1489,15 @@ x.ready(async () => {
         ue(a.value === "ai" ? "Two players" : "Vs computer", () => E(a.value === "ai" ? "local" : "ai"), "outline", "Switch game mode")
       ]),
       y.column({ gap: 7 }, [
-        y.text({ content: "Latest moves", size: 11, weight: 700, color: te }),
+        y.text({ content: "LATEST MOVES", size: 10, weight: 750, color: te }),
         ...fe.length ? fe : [y.text({ content: "No stones yet.", size: 12, color: te })]
       ]),
-      y.text({ content: "First unbroken line of five stones wins. Click an empty intersection; the blue ring previews placement.", size: 11, color: te, lineHeight: 16 }),
-      ue("Close", () => void x.UI.setPopupVisible("main", !1), "outline", "Close Gomoku")
+      y.text({ content: "Five in a row wins. Click an empty intersection.", size: 11, color: te, lineHeight: 16 })
     ]);
     return y.overlay([
       y.canvas({
         children: P,
-        background: "#1f2937",
+        background: "#121416",
         offsetX: g.offsetX,
         offsetY: g.offsetY,
         scale: 1,
