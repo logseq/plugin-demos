@@ -238,8 +238,20 @@ function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode
     if (mode === 'local' && depth === 2) {
       const secondHop = selected.filter((id) => distances.get(id) === 2).sort(rank).slice(0, LOCAL_SECOND_HOP_RESERVE)
       const reserved = new Set(secondHop)
-      const firstHop = selected.filter((id) => !reserved.has(id)).sort(rank).slice(0, MAX_NODES - secondHop.length)
-      selected = [...firstHop, ...secondHop]
+      const connectorIds = new Set<string>()
+      for (const id of secondHop) {
+        const connector = (adjacency.get(id) ?? [])
+          .filter((neighbor) => distances.get(neighbor) === 1 && candidateIds.has(neighbor))
+          .sort(rank)[0]
+        if (connector) connectorIds.add(connector)
+      }
+      const connectors = [...connectorIds].sort(rank)
+      const remainingSlots = MAX_NODES - secondHop.length - connectors.length
+      const firstHop = selected
+        .filter((id) => !reserved.has(id) && !connectorIds.has(id))
+        .sort(rank)
+        .slice(0, Math.max(0, remainingSlots))
+      selected = [...connectors, ...firstHop, ...secondHop]
     } else {
       selected = selected.sort(rank).slice(0, MAX_NODES)
     }
