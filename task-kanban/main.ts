@@ -35,7 +35,8 @@ const FAINT = '#94a3b8'
 const LINE = '#e2e8f0'
 const PAPER = '#ffffff'
 const BOARD = '#f8fafc'
-const MAX_TASKS = 320
+const MAX_TASKS = 240
+const MAX_CARDS_PER_COLUMN = 10
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
@@ -88,6 +89,17 @@ function collectRows(result: unknown, width: number): unknown[][] {
   }
   visit(result)
   return rows
+}
+
+function collectNumbers(value: unknown, output: number[] = []): number[] {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    output.push(value)
+  } else if (Array.isArray(value)) {
+    for (const item of value) collectNumbers(item, output)
+  } else if (value && typeof value === 'object') {
+    for (const item of Object.values(value as Record<string, unknown>)) collectNumbers(item, output)
+  }
+  return output
 }
 
 function clip(value: string, max = 92): string {
@@ -170,46 +182,57 @@ void logseq.ready(async () => {
     loading.value = true
     try {
       const nextStatuses = await loadStatuses()
-      const query = `[:find ?e ?uuid ?title ?statusIdent ?scheduled ?deadline ?pageUuid ?pageTitle ?created
+      const idQuery = `[:find (max ${MAX_TASKS} ?e)
         :where
         [?e :block/tags ?tag]
         [?tag :db/ident :logseq.class/Task]
-        [?e :block/uuid ?uuid]
-        [(get-else $ ?e :block/title "") ?title]
-        [?e :logseq.property/status ?status]
-        [?status :db/ident ?statusIdent]
-        [(get-else $ ?e :logseq.property/scheduled 0) ?scheduled]
-        [(get-else $ ?e :logseq.property/deadline 0) ?deadline]
-        [?e :block/page ?page]
-        [?page :block/uuid ?pageUuid]
-        [(get-else $ ?page :block/title "Untitled") ?pageTitle]
-        [(get-else $ ?e :block/created-at 0) ?created]]`
-      const result = await logseq.DB.datascriptQuery(query)
+        [?e :logseq.property/status ?status]]`
+      const idResult = await logseq.DB.datascriptQuery(idQuery)
       if (generation !== loadGeneration) return
+      const entities = Array.from(new Set(collectNumbers(idResult).map((value) => Math.trunc(value)).filter((value) => value > 0))).slice(0, MAX_TASKS)
       const parsed: Task[] = []
-      for (const row of collectRows(result, 9)) {
-        const entity = numberValue(row[0])
-        const uuid = uuidText(row[1])
-        const statusIdent = keywordText(row[3])
-        if (!entity || !uuid || !statusIdent) continue
-        parsed.push({
-          entity,
-          uuid,
-          title: text(row[2]) || 'Untitled task',
-          statusIdent,
-          scheduled: numberValue(row[4]),
-          deadline: numberValue(row[5]),
-          pageUuid: uuidText(row[6]),
-          pageTitle: text(row[7]) || 'Untitled',
-          createdAt: numberValue(row[8]),
-        })
+      if (entities.length) {
+        const query = `[:find ?e ?uuid ?title ?statusIdent ?scheduled ?deadline ?pageUuid ?pageTitle ?created
+          :in $ [?e ...]
+          :where
+          [?e :block/tags ?tag]
+          [?tag :db/ident :logseq.class/Task]
+          [?e :block/uuid ?uuid]
+          [(get-else $ ?e :block/title "") ?title]
+          [?e :logseq.property/status ?status]
+          [?status :db/ident ?statusIdent]
+          [(get-else $ ?e :logseq.property/scheduled 0) ?scheduled]
+          [(get-else $ ?e :logseq.property/deadline 0) ?deadline]
+          [?e :block/page ?page]
+          [?page :block/uuid ?pageUuid]
+          [(get-else $ ?page :block/title "Untitled") ?pageTitle]
+          [(get-else $ ?e :block/created-at 0) ?created]]`
+        const result = await logseq.DB.datascriptQuery(query, entities)
+        if (generation !== loadGeneration) return
+        for (const row of collectRows(result, 9)) {
+          const entity = numberValue(row[0])
+          const uuid = uuidText(row[1])
+          const statusIdent = keywordText(row[3])
+          const pageTitle = text(row[7]) || 'Untitled'
+          if (!entity || !uuid || !statusIdent || pageTitle === 'Recycle') continue
+          parsed.push({
+            entity,
+            uuid,
+            title: text(row[2]) || 'Untitled task',
+            statusIdent,
+            scheduled: numberValue(row[4]),
+            deadline: numberValue(row[5]),
+            pageUuid: uuidText(row[6]),
+            pageTitle,
+            createdAt: numberValue(row[8]),
+          })
+        }
       }
-      parsed.sort((a, b) => a.createdAt - b.createdAt || a.entity - b.entity)
+      parsed.sort((a, b) => b.createdAt - a.createdAt || b.entity - a.entity)
       statuses.value = nextStatuses
-      tasks.value = parsed.slice(0, MAX_TASKS)
-      const hidden = Math.max(0, parsed.length - MAX_TASKS)
+      tasks.value = parsed
       statusMessage.value = parsed.length
-        ? `${parsed.length} task${parsed.length === 1 ? '' : 's'} on the board${hidden ? `; ${hidden} oldest omitted for responsiveness` : ''}.`
+        ? `${parsed.length} newest task${parsed.length === 1 ? '' : 's'} on the board.`
         : 'No DB tasks yet. Create one in a column to start the board.'
     } catch (error) {
       if (generation !== loadGeneration) return
@@ -271,7 +294,7 @@ void logseq.ready(async () => {
   }
 
   async function createTask(status: Status): Promise<void> {
-    const title = clip(draft.value, 140)
+    const title = draft.value.replace(/\s+/g, ' ').trim()
     if (!title || creating.value) return
     if (!status.entity) {
       statusMessage.value = `The ${status.title} status entity is unavailable in this graph.`
@@ -364,7 +387,12 @@ void logseq.ready(async () => {
         }),
       ]),
       ...(columnTasks.length
-        ? columnTasks.slice(0, 40).map(taskCard)
+        ? [
+            ...columnTasks.slice(0, MAX_CARDS_PER_COLUMN).map(taskCard),
+            ...(columnTasks.length > MAX_CARDS_PER_COLUMN
+              ? [ui.text({ content: `+${columnTasks.length - MAX_CARDS_PER_COLUMN} more`, size: 11, color: FAINT, align: 'center' })]
+              : []),
+          ]
         : [ui.column({ padding: 14, cross: 'center' }, [ui.text({ content: 'No cards', size: 12, color: FAINT })])]),
     ])
   }
@@ -428,18 +456,20 @@ void logseq.ready(async () => {
     }
   )
 
-  const openBoard = () => {
-    void logseq.UI.setPopupVisible('main', true)
+  const loadBoard = () => {
     void loadTasks()
   }
 
   await logseq.App.registerToolbarItem(
     { key: 'task-kanban-open', label: 'Open task kanban', icon: 'layout-kanban' },
-    openBoard
+    loadBoard
   )
 
   await logseq.App.registerCommandPalette(
     { key: 'task-kanban-palette', label: 'Task Kanban: open board' },
-    openBoard
+    () => {
+      void logseq.UI.setPopupVisible('main', true)
+      loadBoard()
+    }
   )
 })
