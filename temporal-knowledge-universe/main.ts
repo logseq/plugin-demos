@@ -63,7 +63,7 @@ const MAX_NODES = 60
 const MAX_EDGES = 120
 const CLUSTER_COLORS = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#22d3ee', '#c084fc', '#f97316']
 const BACKGROUND = '#020617'
-const PANEL = '#0f172a'
+const PANEL = '#0f172ae8'
 const LINE = '#334155'
 const INK = '#e2e8f0'
 const MUTED = '#94a3b8'
@@ -162,8 +162,8 @@ void logseq.ready(async () => {
   }
 
   function metrics(): { width: number; height: number; universeWidth: number; centerX: number; centerY: number; timelineY: number; railStart: number; railEnd: number } {
-    const width = Math.max(760, Math.round(hostViewport.width * 0.9))
-    const height = Math.max(280, Math.round(hostViewport.height * 0.78))
+    const width = Math.max(760, Math.round(hostViewport.width))
+    const height = Math.max(280, Math.round(hostViewport.height))
     const panelWidth = width < 980 ? 224 : 286
     const universeWidth = Math.max(420, width - panelWidth - 24)
     return {
@@ -500,7 +500,7 @@ void logseq.ready(async () => {
   }
 
   await logseq.UI.popup(
-    { key: 'main', title: 'Temporal Knowledge Universe', width: 0.92, height: 0.86, chrome: 'framed' },
+    { key: 'main', title: 'Temporal Knowledge Universe', width: 1, height: 1, chrome: 'frameless' },
     () => {
       void viewVersion.value
       const data = model.value
@@ -609,8 +609,8 @@ void logseq.ready(async () => {
           return data.nodes.find((node) => node.id === other)?.title ?? 'unknown'
         })
         .slice(0, 3) : []
-      const panel = ui.column({ gap: 9, padding: 12, widthViewport: 0.22, background: PANEL, borderColor: LINE, borderWidth: 1, cornerRadius: 12 }, [
-        ui.text({ content: 'Knowledge Universe', size: 18, weight: 800, color: INK, lineHeight: 24 }),
+      const panel = ui.column({ gap: 10, padding: 14, widthViewport: 0.22, background: PANEL, borderColor: LINE, borderWidth: 1, cornerRadius: 16, shadow: true }, [
+        ui.text({ content: 'Knowledge Universe', size: 19, weight: 800, color: INK, lineHeight: 24 }),
         ui.text({ content: status.value, size: 11, color: status.value.includes('failed') ? '#fca5a5' : MUTED, lineHeight: 15 }),
         ui.row({ gap: 6, flexWrap: true }, [
           ui.button({ label: loading.value ? 'Scanning…' : 'Scan', variant: 'primary', onPress: () => void scan() }),
@@ -623,7 +623,7 @@ void logseq.ready(async () => {
             },
           }),
           ui.button({ label: 'Now', variant: 'outline', onPress: () => { timeRatio.value = 1 } }),
-          ui.button({ label: 'Close', variant: 'outline', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
+          ui.button({ label: 'Close', variant: 'ghost', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
         ]),
         ui.text({
           content: data ? `${data.nodes.length}/${data.totalPages} pages · ${visible.edges.length}/${data.totalEdges} links · drag to rotate · click a planet` : 'No universe yet',
@@ -632,12 +632,12 @@ void logseq.ready(async () => {
           color: INK,
           lineHeight: 15,
         }),
-        ui.text({ content: 'Galaxies', size: 12, weight: 800, color: INK }),
+        ui.text({ content: 'GALAXIES', size: 10, weight: 800, color: MUTED }),
         ...(data ? data.clusters.slice(0, 5).map((cluster) => ui.row({ gap: 7, cross: 'center' }, [
           ui.column({ width: 8, height: 8, background: cluster.color, cornerRadius: 4 }, []),
           ui.text({ content: `${clip(cluster.key, 18)} · ${cluster.count}`, size: 11, color: MUTED, lineHeight: 15 }),
         ])) : []),
-        ui.text({ content: 'Selected planet', size: 12, weight: 800, color: INK }),
+        ui.text({ content: 'SELECTED PLANET', size: 10, weight: 800, color: MUTED }),
         ui.text({ content: selectedRaw ? clip(selectedRaw.title, 34) : 'Click a planet in the constellation.', size: 13, weight: 700, color: selectedRaw ? selectedRaw.color : MUTED, lineHeight: 17 }),
         ui.text({
           content: selectedRaw ? `${selectedRaw.cluster} · ${selectedRaw.degree} links · born ${dateLabel(selectedRaw.createdAt)}${selectedRaw.journal ? ' · journal event' : ''}` : 'Timeline events and journal pages appear as amber bodies.',
@@ -659,7 +659,7 @@ void logseq.ready(async () => {
           panEnabled: false,
           onPointer: canvasPointer,
         }),
-        ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 10 }, [panel]) }),
+        ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 12 }, [ui.scroll(panel)]) }),
       ])
     }
   )
