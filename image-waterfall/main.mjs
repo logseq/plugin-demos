@@ -1386,7 +1386,8 @@ function Xe(e) {
   return e.width > 0 && e.height > 0 ? `${e.width}×${e.height}` : e.external ? "external image" : e.type.toUpperCase();
 }
 function Bt(e, t = 30) {
-  return e.length > t ? `${e.slice(0, t - 1)}…` : e;
+  const r = Array.from(e);
+  return r.length > t ? `${r.slice(0, t - 1).join("")}…` : e;
 }
 function Ut(e, t, r) {
   const n = Math.max(80, r - ie * 2);

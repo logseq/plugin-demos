@@ -243,7 +243,8 @@ function fileSizeLabel(item: AssetItem): string {
 }
 
 function ellipsize(text: string, max = 30): string {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text
+  const characters = Array.from(text)
+  return characters.length > max ? `${characters.slice(0, max - 1).join('')}…` : text
 }
 
 function imageCard(item: AssetItem, index: number, columnWidth: number) {
