@@ -331,6 +331,18 @@ void logseq.ready(async () => {
         [(clojure.string/includes? ?tlow ${literal})])`
   }
 
+  function distinctEdgeQuery(filters = ''): string {
+    return `[:find (distinct ?edge)
+      :where
+      [?b :block/page ?sp]
+      [?b :block/refs ?tp]
+      [?sp :block/uuid ?su]
+      [?tp :block/uuid ?tu]
+      [?tp :block/name ?tn]
+      ${filters}
+      [(tuple ?su ?tu) ?edge]]`
+  }
+
   function scopedEdgeQuery(ids: string[], mode: 'either' | 'both'): string | null {
     const valid = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
     if (!valid.length) return null
@@ -341,7 +353,7 @@ void logseq.ready(async () => {
       : `(or-join [?su ?tu ?ids]
         [(contains? ?ids ?su)]
         [(contains? ?ids ?tu)])`
-    return edgePairQuery(EDGE_SAMPLE_LIMIT, `[(ground #{${literals}}) ?ids]
+    return distinctEdgeQuery(`[(ground #{${literals}}) ?ids]
       ${predicate}`)
   }
 
