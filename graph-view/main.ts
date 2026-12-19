@@ -6,6 +6,7 @@ import { logseq, ui } from '@logseq/libs'
    and selective detail are preferable to a full-vault hairball. */
 
 type RawEdge = [string, string, string, string]
+type TitleRow = [string, string]
 
 type GraphNode = {
   id: string
@@ -34,32 +35,27 @@ type GraphModel = {
   query: string
 }
 
-const MAX_NODES = 180
-const MAX_EDGES = 540
+const MAX_NODES = 96
+const MAX_EDGES = 180
 const MAX_ACTIVE_LABELS = 24
 const LOCAL_EXPANSION_LIMIT = 80
+const EDGE_SAMPLE_LIMIT = 240
+const GLOBAL_EDGE_SAMPLE_LIMIT = 240
+const TITLE_CHUNK_SIZE = 80
 const FIT_WIDTH = 1120
 const FIT_HEIGHT = 680
-const EDGE_QUERY_PREFIX = `[:find ?st ?su ?tt ?tu
-  :where
-  [?b :block/page ?sp]
-  [?b :block/refs ?tp]
-  [?sp :block/name ?sn]
-  [?tp :block/name ?tn]
-  [?sp :block/title ?st]
-  [?sp :block/uuid ?su]
-  [?tp :block/title ?tt]
-  [?tp :block/uuid ?tu]`
-const EDGE_QUERY_SUFFIX = ']'
 const UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
-const EDGE_COLOR = '#334155'
-const EDGE_ACTIVE = '#60a5fa'
-const NODE_COLOR = '#38bdf8'
-const NODE_NEIGHBOR = '#a78bfa'
+const EDGE_COLOR = '#33415566'
+const EDGE_ACTIVE = '#7dd3fc'
+const NODE_COLOR = '#22d3ee'
+const NODE_NEIGHBOR = '#c4b5fd'
 const NODE_CENTER = '#fbbf24'
+const NODE_HUB = '#f472b6'
 const TEXT_COLOR = '#e2e8f0'
 const MUTED_COLOR = '#94a3b8'
 const BACKGROUND = '#020617'
+const GLASS = '#0f172acc'
+const GLASS_LINE = '#33415580'
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value : ''
@@ -95,97 +91,75 @@ function edgeKey(a: string, b: string): string {
 function layoutGraph(ids: string[], degrees: Record<string, number>, edges: GraphEdge[], centerId: string): GraphNode[] {
   const count = ids.length
   const random = randomFactory(hashSeed(ids.join('|')))
-  const initialRadius = 130 + Math.sqrt(count) * 18
   const indexById = new Map<string, number>()
-  const x = new Float64Array(count)
-  const y = new Float64Array(count)
-  const vx = new Float64Array(count)
-  const vy = new Float64Array(count)
-  ids.forEach((id, index) => {
-    indexById.set(id, index)
-    const angle = (Math.PI * 2 * index) / Math.max(1, count)
-    const jitter = (random() - 0.5) * 40
-    x[index] = id === centerId ? 0 : Math.cos(angle) * (initialRadius + jitter)
-    y[index] = id === centerId ? 0 : Math.sin(angle) * (initialRadius + jitter)
+  ids.forEach((id, index) => indexById.set(id, index))
+
+  /* Portable QuickJS activations have a hard CPU budget, so this is a
+     deterministic one-pass radial/community layout rather than a quadratic
+     force simulation. High-degree anchors receive stable sectors; their
+     neighbors cluster around those sectors, which keeps relationship structure
+     legible and makes even a 10k-page scan open immediately after capping. */
+  const sorted = [...ids].sort((a, b) => (degrees[b] ?? 0) - (degrees[a] ?? 0) || a.localeCompare(b))
+  const center = centerId && indexById.has(centerId) ? centerId : ''
+  const hubCount = Math.max(2, Math.min(10, Math.round(Math.sqrt(Math.max(1, count)))))
+  const hubs = sorted.filter((id) => id !== center).slice(0, hubCount)
+  const hubSet = new Set(hubs)
+  const anchorAngle = new Map<string, number>()
+  hubs.forEach((id, index) => {
+    anchorAngle.set(id, (Math.PI * 2 * index) / Math.max(1, hubs.length) - Math.PI / 2)
   })
 
-  const ticks = count <= 80 ? 120 : 80
-  const centerIndex = indexById.get(centerId) ?? -1
-  const linkDistance = 135
-
-  for (let tick = 0; tick < ticks; tick += 1) {
-    const cooling = 1 - tick / ticks
-    for (let a = 0; a < count; a += 1) {
-      for (let b = a + 1; b < count; b += 1) {
-        let dx = x[a] - x[b]
-        let dy = y[a] - y[b]
-        let distanceSquared = dx * dx + dy * dy
-        if (distanceSquared < 1) {
-          dx = (random() - 0.5) * 2
-          dy = (random() - 0.5) * 2
-          distanceSquared = dx * dx + dy * dy + 0.01
-        }
-        const distance = Math.sqrt(distanceSquared)
-        const force = Math.min(8, 1650 / distanceSquared) * cooling
-        const fx = (dx / distance) * force
-        const fy = (dy / distance) * force
-        if (a !== centerIndex) {
-          vx[a] += fx
-          vy[a] += fy
-        }
-        if (b !== centerIndex) {
-          vx[b] -= fx
-          vy[b] -= fy
-        }
-      }
-    }
-
-    for (const edge of edges) {
-      const source = indexById.get(edge.source)
-      const target = indexById.get(edge.target)
-      if (source === undefined || target === undefined) continue
-      const dx = x[target] - x[source]
-      const dy = y[target] - y[source]
-      const distance = Math.max(1, Math.sqrt(dx * dx + dy * dy))
-      const force = (distance - linkDistance) * 0.018 * cooling
-      const fx = (dx / distance) * force
-      const fy = (dy / distance) * force
-      if (source !== centerIndex) {
-        vx[source] += fx
-        vy[source] += fy
-      }
-      if (target !== centerIndex) {
-        vx[target] -= fx
-        vy[target] -= fy
-      }
-    }
-
-    for (let index = 0; index < count; index += 1) {
-      vx[index] = (vx[index] - x[index] * 0.006 * cooling) * 0.78
-      vy[index] = (vy[index] - y[index] * 0.006 * cooling) * 0.78
-      if (index === centerIndex) {
-        x[index] = 0
-        y[index] = 0
-        vx[index] = 0
-        vy[index] = 0
-      } else {
-        x[index] += Math.max(-18, Math.min(18, vx[index]))
-        y[index] += Math.max(-18, Math.min(18, vy[index]))
-      }
-    }
+  const adjacency = new Map<string, string[]>()
+  for (const edge of edges) {
+    if (!adjacency.has(edge.source)) adjacency.set(edge.source, [])
+    if (!adjacency.has(edge.target)) adjacency.set(edge.target, [])
+    adjacency.get(edge.source)!.push(edge.target)
+    adjacency.get(edge.target)!.push(edge.source)
   }
 
-  return ids.map((id, index) => ({
-    id,
-    title: id,
-    degree: degrees[id] ?? 0,
-    x: x[index],
-    y: y[index],
-    radius: 5 + Math.min(10, Math.sqrt(degrees[id] ?? 0) * 2.2),
-  }))
+  const innerRadius = 150 + Math.sqrt(count) * 10
+  const outerRadius = 285 + Math.sqrt(count) * 15
+  return ids.map((id, index) => {
+    let x = 0
+    let y = 0
+    if (id !== center) {
+      if (hubSet.has(id)) {
+        const angle = anchorAngle.get(id) ?? 0
+        x = Math.cos(angle) * innerRadius
+        y = Math.sin(angle) * innerRadius
+      } else {
+        const neighbors = adjacency.get(id) ?? []
+        let anchor = ''
+        let anchorDegree = -1
+        for (const neighbor of neighbors) {
+          const degree = degrees[neighbor] ?? 0
+          if (anchorAngle.has(neighbor) && degree > anchorDegree) {
+            anchor = neighbor
+            anchorDegree = degree
+          }
+        }
+        const sector = anchor ? anchorAngle.get(anchor) ?? 0 : Math.PI * 2 * ((index * 0.61803398875) % 1)
+        const jitter = (random() - 0.5) * (anchor ? 0.42 : 0.18)
+        const radialJitter = (random() - 0.5) * 72
+        const degreeLift = Math.min(46, Math.sqrt(Math.max(0, degrees[id] ?? 0)) * 9)
+        const radius = outerRadius + radialJitter - degreeLift
+        const angle = sector + jitter
+        x = Math.cos(angle) * radius
+        y = Math.sin(angle) * radius
+      }
+    }
+    return {
+      id,
+      title: id,
+      degree: degrees[id] ?? 0,
+      x,
+      y,
+      radius: 5 + Math.min(10, Math.sqrt(degrees[id] ?? 0) * 2.2),
+    }
+  })
 }
 
-function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode: 'local' | 'global', depth: 1 | 2, query: string): GraphModel {
+function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode: 'local' | 'global', depth: 1 | 2, query: string, globalDegrees?: Map<string, number>, scannedNodes = 0): GraphModel {
   const titles: Record<string, string> = {}
   const degrees: Record<string, number> = {}
   const unique = new Map<string, GraphEdge>()
@@ -202,6 +176,9 @@ function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode
   if (centerId && !titles[centerId]) {
     titles[centerId] = centerTitle || centerId
     degrees[centerId] = degrees[centerId] ?? 0
+  }
+  if (globalDegrees) {
+    for (const [id, degree] of globalDegrees) degrees[id] = degree
   }
 
   const allEdges = [...unique.values()]
@@ -273,7 +250,7 @@ function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode
     nodes,
     edges: visibleEdges,
     centerId,
-    totalNodes: totalCandidateCount,
+    totalNodes: Math.max(totalCandidateCount, scannedNodes),
     totalEdges: totalVisibleEdgeCount,
     truncated: totalCandidateCount > nodes.length || totalVisibleEdgeCount > visibleEdges.length,
     mode,
@@ -290,11 +267,13 @@ void logseq.ready(async () => {
   const depth = logseq.state<1 | 2>(1)
   const query = logseq.state('')
   const hovered = logseq.state<string | null>(null)
+  const selectedNode = logseq.state<string | null>(null)
   const zoomBucket = logseq.state(1)
   const viewVersion = logseq.state(0)
   const viewport = { offsetX: 180, offsetY: 80, scale: 1 }
   const hostViewport = { width: FIT_WIDTH, height: FIT_HEIGHT }
   let pointerDown: { x: number; y: number; id: string | null } | null = null
+  let lastClick: { id: string; at: number } | null = null
 
   async function syncHostViewport(): Promise<void> {
     try {
@@ -307,10 +286,23 @@ void logseq.ready(async () => {
     }
   }
 
-  function normalizeRows(rows: unknown): RawEdge[] {
-    return (Array.isArray(rows) ? rows : []).filter((row): row is RawEdge =>
-      Array.isArray(row) && row.length >= 4 && row.every((value) => typeof value === 'string')
-    ) as RawEdge[]
+  type EdgePair = [string, string]
+
+  /* Edge rows intentionally carry only endpoint UUIDs through the portable
+     bridge. Titles are materialized separately in bounded chunks. Sampling is
+     semantic rather than cosmetic: small graphs return every edge, while huge
+     graphs return a bounded representative shell instead of exceeding the
+     bridge budget or rendering an unreadable hairball. */
+  function edgePairQuery(sampleLimit: number, filters = ''): string {
+    return `[:find (sample ${sampleLimit} ?edge)
+      :with ?b
+      :where
+      [?b :block/page ?sp]
+      [?b :block/refs ?tp]
+      [?sp :block/uuid ?su]
+      [?tp :block/uuid ?tu]
+      ${filters}
+      [(tuple ?su ?tu) ?edge]]`
   }
 
   function scopedEdgeQuery(ids: string[], mode: 'either' | 'both'): string | null {
@@ -323,18 +315,119 @@ void logseq.ready(async () => {
       : `(or-join [?su ?tu ?ids]
         [(contains? ?ids ?su)]
         [(contains? ?ids ?tu)])`
-    return `${EDGE_QUERY_PREFIX}
-      [(ground #{${literals}}) ?ids]
-      ${predicate}${EDGE_QUERY_SUFFIX}`
+    return edgePairQuery(EDGE_SAMPLE_LIMIT, `[(ground #{${literals}}) ?ids]
+      ${predicate}`)
   }
 
-  async function queryEdges(queryText: string): Promise<RawEdge[]> {
-    return normalizeRows(await logseq.DB.q(queryText))
+  function collectEdgePairs(value: unknown, output: EdgePair[]): void {
+    if (!Array.isArray(value)) return
+    if (value.length === 2 && typeof value[0] === 'string' && typeof value[1] === 'string' &&
+      UUID_PATTERN.test(value[0]) && UUID_PATTERN.test(value[1])) {
+      output.push([value[0], value[1]])
+      return
+    }
+    for (const child of value) collectEdgePairs(child, output)
   }
 
-  async function queryScopedEdges(ids: string[], mode: 'either' | 'both'): Promise<RawEdge[]> {
+  function normalizePairs(rows: unknown): EdgePair[] {
+    const pairs: EdgePair[] = []
+    collectEdgePairs(rows, pairs)
+    const seen = new Set<string>()
+    const unique: EdgePair[] = []
+    for (const [source, target] of pairs) {
+      if (source === target) continue
+      const key = edgeKey(source, target)
+      if (seen.has(key)) continue
+      seen.add(key)
+      unique.push([source, target])
+    }
+    return unique
+  }
+
+  async function queryEdgePairs(queryText: string): Promise<EdgePair[]> {
+    return normalizePairs(await logseq.DB.q(queryText))
+  }
+
+  async function queryScopedEdgePairs(ids: string[], mode: 'either' | 'both'): Promise<EdgePair[]> {
     const queryText = scopedEdgeQuery(ids, mode)
-    return queryText ? queryEdges(queryText) : []
+    return queryText ? queryEdgePairs(queryText) : []
+  }
+
+  function resourceLimited(cause: unknown): boolean {
+    return String(cause instanceof Error ? cause.message : cause).includes('Resource_limit')
+  }
+
+  /* Sampling normally makes replies bounded. Keep adaptive splitting as a
+     fail-fast contract fallback for hosts or database shapes where a scoped
+     sample is still too large. */
+  async function queryScopedEdgePairsAdaptive(ids: string[], mode: 'either' | 'both', depth = 0): Promise<EdgePair[]> {
+    try {
+      return await queryScopedEdgePairs(ids, mode)
+    } catch (cause) {
+      if (!resourceLimited(cause) || ids.length <= 1 || depth >= 5) throw cause
+      const middle = Math.ceil(ids.length / 2)
+      const left = await queryScopedEdgePairsAdaptive(ids.slice(0, middle), mode, depth + 1)
+      const right = await queryScopedEdgePairsAdaptive(ids.slice(middle), mode, depth + 1)
+      return mergePairs(left, right)
+    }
+  }
+
+  function mergePairs(...pairLists: EdgePair[][]): EdgePair[] {
+    const seen = new Set<string>()
+    const merged: EdgePair[] = []
+    for (const pairs of pairLists) {
+      for (const pair of pairs) {
+        const key = edgeKey(pair[0], pair[1])
+        if (seen.has(key)) continue
+        seen.add(key)
+        merged.push(pair)
+      }
+    }
+    return merged
+  }
+
+  function titlesQuery(ids: string[]): string | null {
+    const valid = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
+    if (!valid.length) return null
+    const literals = valid.map((id) => `#uuid "${id}"`).join(' ')
+    return `[:find ?title ?uuid
+      :where
+      [?page :block/title ?title]
+      [?page :block/uuid ?uuid]
+      [(ground #{${literals}}) ?ids]
+      [(contains? ?ids ?uuid)]]`
+  }
+
+  function normalizeTitleRows(rows: unknown): TitleRow[] {
+    return (Array.isArray(rows) ? rows : []).filter((row): row is TitleRow =>
+      Array.isArray(row) && row.length >= 2 && typeof row[0] === 'string' && typeof row[1] === 'string'
+    ) as TitleRow[]
+  }
+
+  async function queryTitles(ids: string[]): Promise<Map<string, string>> {
+    const titles = new Map<string, string>()
+    const unique = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
+    for (let start = 0; start < unique.length; start += TITLE_CHUNK_SIZE) {
+      const queryText = titlesQuery(unique.slice(start, start + TITLE_CHUNK_SIZE))
+      if (!queryText) continue
+      for (const [title, id] of normalizeTitleRows(await logseq.DB.q(queryText))) titles.set(id, title || id)
+    }
+    return titles
+  }
+
+  async function materializeRows(pairs: EdgePair[], extraIds: string[] = []): Promise<RawEdge[]> {
+    const ids = new Set(extraIds)
+    for (const [source, target] of pairs) {
+      ids.add(source)
+      ids.add(target)
+    }
+    const titles = await queryTitles([...ids])
+    return pairs.map(([sourceId, targetId]) => [
+      titles.get(sourceId) || sourceId,
+      sourceId,
+      titles.get(targetId) || targetId,
+      targetId,
+    ])
   }
 
   function mergeRows(...rowLists: RawEdge[][]): RawEdge[] {
@@ -377,23 +470,58 @@ void logseq.ready(async () => {
   }
 
   async function localEdgeRows(centerId: string, localDepth: 1 | 2): Promise<RawEdge[]> {
-    const firstRows = await queryScopedEdges([centerId], 'either')
+    const firstPairs = await queryScopedEdgePairsAdaptive([centerId], 'either')
+    const firstRows = await materializeRows(firstPairs, [centerId])
     if (!firstRows.length) return firstRows
     const direct = directNeighbors(firstRows, centerId)
     const depthOneIds = [centerId, ...direct.slice(0, MAX_NODES - 1).map((neighbor) => neighbor.id)]
-    const depthOneRows = await queryScopedEdges(depthOneIds, 'both')
+    const depthOneRows = await materializeRows(await queryScopedEdgePairsAdaptive(depthOneIds, 'both'))
     if (localDepth === 1) return mergeRows(firstRows, depthOneRows)
 
     const expansionIds = [centerId, ...direct.slice(0, LOCAL_EXPANSION_LIMIT).map((neighbor) => neighbor.id)]
-    const touchingRows = await queryScopedEdges(expansionIds, 'either')
+    const touchingRows = await materializeRows(await queryScopedEdgePairsAdaptive(expansionIds, 'either'))
     const titles = new Map<string, string>()
     for (const row of touchingRows) {
       titles.set(row[1], row[0] || row[1])
       titles.set(row[3], row[2] || row[3])
     }
     const selectedIds = rankedCandidateIds(touchingRows, centerId, titles).slice(0, MAX_NODES)
-    const selectedRows = await queryScopedEdges(selectedIds, 'both')
+    const selectedRows = await materializeRows(await queryScopedEdgePairsAdaptive(selectedIds, 'both'))
     return mergeRows(firstRows, touchingRows, selectedRows)
+  }
+
+  type GlobalRows = {
+    rows: RawEdge[]
+    degrees: Map<string, number>
+    scannedNodes: number
+  }
+
+  /* Sample the edge relation directly. Hubs appear proportionally more often
+     because every incident reference is a sample opportunity, so the bounded
+     shell preserves the entities that carry the graph structure without
+     serializing one row per page in a 10k vault. */
+  async function globalEdgeRows(centerId: string): Promise<GlobalRows> {
+    let sampled: EdgePair[] = []
+    for (let round = 0; round < 2; round += 1) {
+      sampled = mergePairs(sampled, await queryEdgePairs(edgePairQuery(GLOBAL_EDGE_SAMPLE_LIMIT)))
+    }
+    const endpointFrequency = new Map<string, number>()
+    for (const [source, target] of sampled) {
+      endpointFrequency.set(source, (endpointFrequency.get(source) ?? 0) + 1)
+      endpointFrequency.set(target, (endpointFrequency.get(target) ?? 0) + 1)
+    }
+    const selected = [...endpointFrequency.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, MAX_NODES)
+      .map(([id]) => id)
+    if (centerId && UUID_PATTERN.test(centerId) && !selected.includes(centerId)) {
+      if (selected.length >= MAX_NODES) selected[selected.length - 1] = centerId
+      else selected.push(centerId)
+    }
+    const selectedSet = new Set(selected)
+    const shellPairs = sampled.filter(([source, target]) => selectedSet.has(source) && selectedSet.has(target)).slice(0, MAX_EDGES)
+    const rows = await materializeRows(shellPairs, selected)
+    return { rows, degrees: endpointFrequency, scannedNodes: endpointFrequency.size }
   }
 
   async function refresh(): Promise<void> {
@@ -408,11 +536,11 @@ void logseq.ready(async () => {
       }
       const centerId = text(current?.uuid) || text(current?.name) || text(current?.title)
       const centerTitle = text(current?.title) || text(current?.originalName) || text(current?.name) || 'Current page'
-      const edges = mode.value === 'global'
-        ? await queryEdges(`${EDGE_QUERY_PREFIX}${EDGE_QUERY_SUFFIX}`)
-        : await localEdgeRows(centerId, depth.value)
+      const global = mode.value === 'global' ? await globalEdgeRows(centerId) : null
+      const edges = global ? global.rows : await localEdgeRows(centerId, depth.value)
       const chosenCenter = centerId || edges[0]?.[1] || ''
-      model.value = buildModel(edges, chosenCenter, centerTitle, mode.value, depth.value, query.value)
+      model.value = buildModel(edges, chosenCenter, centerTitle, mode.value, depth.value, query.value, global?.degrees, global?.scannedNodes ?? 0)
+      selectedNode.value = chosenCenter || null
       await syncHostViewport()
       fit(false)
     } catch (cause) {
@@ -435,8 +563,8 @@ void logseq.ready(async () => {
       minY = Math.min(minY, node.y)
       maxY = Math.max(maxY, node.y)
     }
-    const width = Math.max(120, maxX - minX + 180)
-    const height = Math.max(120, maxY - minY + 140)
+    const width = Math.max(120, maxX - minX + 260)
+    const height = Math.max(120, maxY - minY + 200)
     const scale = Math.max(0.25, Math.min(1.8, Math.min(hostViewport.width / width, hostViewport.height / height)))
     viewport.scale = scale
     viewport.offsetX = 70 + (hostViewport.width - width * scale) / 2 - minX * scale
@@ -480,9 +608,16 @@ void logseq.ready(async () => {
       const pressed = pointerDown.id
       pointerDown = null
       if (moved < 7 && target && target === pressed) {
-        void logseq.UI.setPopupVisible('main', false).then(() =>
-          logseq.App.navigate({ kind: 'page', uuid: target })
-        )
+        selectedNode.value = target
+        const now = Date.now()
+        if (lastClick?.id === target && now - lastClick.at < 450) {
+          lastClick = null
+          void logseq.UI.setPopupVisible('main', false).then(() =>
+            logseq.App.navigate({ kind: 'page', uuid: target })
+          )
+        } else {
+          lastClick = { id: target, at: now }
+        }
       }
     }
   }
@@ -538,7 +673,10 @@ void logseq.ready(async () => {
       const flushActiveEdges = () => flushCommands(activeCommands, EDGE_ACTIVE, 2, 'active-edge')
       const active = hovered.value
       const activeNeighbors = active ? adjacency.get(active) ?? new Set<string>() : new Set<string>()
-      const showAllLabels = zoomBucket.value >= 2
+      const hubLabelIds = new Set([...data.nodes]
+        .sort((a, b) => b.degree - a.degree || a.title.localeCompare(b.title))
+        .slice(0, zoomBucket.value >= 2 ? 18 : 10)
+        .map((node) => node.id))
       for (const edge of data.edges) {
         const source = nodeById.get(edge.source)
         const target = nodeById.get(edge.target)
@@ -563,84 +701,175 @@ void logseq.ready(async () => {
       const showNeighborLabels = activeNeighbors.size <= MAX_ACTIVE_LABELS
       for (const node of data.nodes) {
         const isCenter = node.id === data.centerId
-        const isActive = node.id === active
+        const isActive = node.id === active || node.id === selectedNode.value
         const isNeighbor = active !== null && activeNeighbors.has(node.id)
         const dimmed = active !== null && !isActive && !isNeighbor
-        const showLabel = showAllLabels || isCenter || isActive || (isNeighbor && showNeighborLabels) || node.degree >= 5
-        const fill = isCenter ? NODE_CENTER : isActive ? EDGE_ACTIVE : isNeighbor ? NODE_NEIGHBOR : NODE_COLOR
-        const labelColor = dimmed ? '#475569' : TEXT_COLOR
-        const diameter = Math.max(2, Math.round(node.radius * 2))
+        const isHub = hubLabelIds.has(node.id)
+        const showLabel = isCenter || isActive || (isNeighbor && showNeighborLabels) || isHub
+        const fill = isCenter ? NODE_CENTER : isActive ? EDGE_ACTIVE : isNeighbor ? NODE_NEIGHBOR : isHub ? NODE_HUB : NODE_COLOR
+        const labelColor = dimmed ? '#64748b' : TEXT_COLOR
+        const diameter = Math.max(3, Math.round(node.radius * 2))
+        if (isCenter || isActive || isHub) {
+          const halo = diameter + (isActive ? 12 : 8)
+          children.push(ui.positioned({
+            key: `halo-${node.id}`,
+            x: node.x - halo / 2,
+            y: node.y - halo / 2,
+            child: ui.circle({ diameter: halo, fill: `${fill}22`, stroke: `${fill}44`, strokeWidth: 1 }),
+          }))
+        }
         children.push(ui.positioned({
           key: `node-${node.id}`,
           x: node.x - diameter / 2,
           y: node.y - diameter / 2,
           child: ui.circle({
             diameter,
-            fill,
-            stroke: isActive ? '#f8fafc' : '#0f172a',
+            fill: dimmed ? '#475569' : fill,
+            stroke: isActive ? '#f8fafc' : '#020617',
             strokeWidth: isActive ? 2 : 1,
           }),
         }))
         if (showLabel) {
-          const label = clipTitle(node.title)
-          const estimatedWidth = Math.max(24, Array.from(label).length * 7)
+          const label = clipTitle(node.title, 24)
+          const estimatedWidth = Math.max(34, Array.from(label).length * 7 + 14)
           const centerNode = data.nodes.find((candidate) => candidate.id === data.centerId)
-          const placeLeft = centerNode ? node.x < centerNode.x : false
+          const placeLeft = centerNode ? node.x > centerNode.x : false
           children.push(ui.positioned({
             key: `label-${node.id}`,
-            x: isCenter ? node.x - estimatedWidth / 2 : placeLeft ? node.x - node.radius - 8 - estimatedWidth : node.x + node.radius + 8,
-            y: isCenter ? node.y + node.radius + 8 : node.y - 9,
-            child: ui.text({ content: label, size: isCenter ? 14 : 12, weight: isCenter || isActive ? 700 : 500, color: labelColor, lineHeight: 16 }),
+            x: isCenter ? node.x - estimatedWidth / 2 : placeLeft ? node.x - node.radius - 10 - estimatedWidth : node.x + node.radius + 10,
+            y: isCenter ? node.y + node.radius + 10 : node.y - 11,
+            child: ui.row({
+              paddingHorizontal: 7,
+              paddingVertical: 3,
+              background: isActive ? '#0f172af2' : '#020617cc',
+              borderColor: isActive ? `${EDGE_ACTIVE}88` : '#33415555',
+              borderWidth: 1,
+              cornerRadius: 8,
+            }, [ui.text({ content: label, size: isCenter ? 13 : 11, weight: isCenter || isActive ? 700 : 500, color: labelColor, lineHeight: 15 })]),
           }))
         }
       }
     }
 
-    const header = ui.column({ gap: 8, padding: 12, background: '#020617' }, [
-      ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
-        ui.text({ content: 'Graph View', size: 18, weight: 700, color: TEXT_COLOR, lineHeight: 24 }),
+    const selected = data?.nodes.find((node) => node.id === selectedNode.value) ?? null
+    const selectedNeighbors = selected ? adjacency.get(selected.id)?.size ?? 0 : 0
+    const statusText = error.value || (data
+      ? `${data.nodes.length} shown · ${data.edges.length} links · ${data.totalNodes} connected pages scanned${data.truncated ? ' · ranked cap' : ''}`
+      : loading.value ? 'Scanning graph relationships…' : 'Open from a page to explore its local graph.')
+
+    const overviewCard = ui.column({
+      gap: 8,
+      padding: 12,
+      width: 318,
+      background: GLASS,
+      borderColor: GLASS_LINE,
+      borderWidth: 1,
+      cornerRadius: 14,
+      shadow: true,
+    }, [
+      ui.row({ gap: 8, cross: 'center' }, [
+        ui.column({ gap: 2, shrink: 1 }, [
+          ui.text({ content: 'Graph View', size: 17, weight: 700, color: TEXT_COLOR, lineHeight: 21 }),
+          ui.text({ content: mode.value === 'local' ? 'Entity neighborhood' : 'Ranked graph constellation', size: 11, color: MUTED_COLOR, lineHeight: 14 }),
+        ]),
         ui.button({
-          label: mode.value === 'local' ? 'Neighborhood' : 'Global ranked',
+          label: mode.value === 'local' ? 'Local' : 'Global',
           variant: 'outline',
           onPress: () => {
             mode.value = mode.value === 'local' ? 'global' : 'local'
             void refresh()
           },
         }),
-        ui.button({
-          label: `Depth ${depth.value}`,
-          variant: 'outline',
-          onPress: () => {
-            depth.value = depth.value === 1 ? 2 : 1
-            if (mode.value === 'local') void refresh()
-          },
-        }),
+      ]),
+      ui.row({ gap: 6, cross: 'center' }, [
         ui.input({
           value: query.value,
-          placeholder: 'Filter titles…',
+          placeholder: 'Filter visible titles…',
           onChange: (args: any) => {
             query.value = String(args?.value ?? '')
           },
           onSubmit: () => void refresh(),
         }),
-        ui.button({ label: loading.value ? 'Loading…' : 'Apply', variant: 'primary', onPress: () => void refresh() }),
-        ui.button({ label: 'Fit', variant: 'outline', onPress: () => void syncHostViewport().then(() => fit()) }),
-        ui.button({ label: 'Close', variant: 'outline', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
+        ui.button({ label: loading.value ? '…' : 'Apply', variant: 'primary', onPress: () => void refresh() }),
       ]),
-      ui.text({
-        content: error.value || (data
-          ? `${data.nodes.length}/${data.totalNodes} nodes · ${data.edges.length}/${data.totalEdges} links${data.truncated ? ' · ranked cap applied' : ''} · click a node to open it`
-          : loading.value ? 'Loading graph relationships…' : 'Open from a page to explore its local graph.'),
-        size: 12,
-        color: error.value ? '#fca5a5' : MUTED_COLOR,
-        lineHeight: 16,
-      }),
+      ui.text({ content: statusText, size: 11, color: error.value ? '#fca5a5' : MUTED_COLOR, lineHeight: 15 }),
+    ])
+
+    const actionCard = ui.row({
+      gap: 6,
+      padding: 8,
+      cross: 'center',
+      background: GLASS,
+      borderColor: GLASS_LINE,
+      borderWidth: 1,
+      cornerRadius: 12,
+      shadow: true,
+    }, [
+      ...(mode.value === 'local' ? [ui.button({
+        label: `Depth ${depth.value}`,
+        variant: 'outline',
+        onPress: () => {
+          depth.value = depth.value === 1 ? 2 : 1
+          void refresh()
+        },
+      })] : []),
+      ui.button({ label: 'Fit', variant: 'outline', onPress: () => void syncHostViewport().then(() => fit()) }),
+      ui.button({ label: 'Close', variant: 'ghost', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
+    ])
+
+    const legendRow = (dot: string, label: string) => ui.row({ gap: 7, cross: 'center' }, [
+      ui.circle({ diameter: 8, fill: dot }),
+      ui.text({ content: label, size: 11, color: MUTED_COLOR, lineHeight: 14 }),
+    ])
+
+    const detailCard = selected ? ui.column({
+      gap: 8,
+      padding: 12,
+      width: 292,
+      background: GLASS,
+      borderColor: `${EDGE_ACTIVE}66`,
+      borderWidth: 1,
+      cornerRadius: 14,
+      shadow: true,
+    }, [
+      ui.column({ gap: 3 }, [
+        ui.text({ content: clipTitle(selected.title, 38), size: 15, weight: 700, color: TEXT_COLOR, lineHeight: 19 }),
+        ui.text({ content: `${selected.degree} references · ${selectedNeighbors} visible neighbors`, size: 11, color: MUTED_COLOR, lineHeight: 14 }),
+      ]),
+      ui.row({ gap: 6, flexWrap: true }, [
+        ui.button({
+          label: 'Open page',
+          variant: 'primary',
+          onPress: () => void logseq.UI.setPopupVisible('main', false).then(() =>
+            logseq.App.navigate({ kind: 'page', uuid: selected.id })
+          ),
+        }),
+        ui.button({ label: 'Clear', variant: 'outline', onPress: () => { selectedNode.value = null } }),
+      ]),
+      ui.text({ content: 'Click another entity to inspect it. Double-click opens it directly.', size: 10, color: '#64748b', lineHeight: 13 }),
+    ]) : ui.column({
+      gap: 7,
+      padding: 11,
+      background: '#02061799',
+      borderColor: '#33415544',
+      borderWidth: 1,
+      cornerRadius: 12,
+    }, [
+      legendRow(NODE_CENTER, 'Current page'),
+      legendRow(NODE_HUB, 'Highly connected hub'),
+      legendRow(NODE_NEIGHBOR, 'Neighbor of focus'),
+      ui.text({ content: 'Drag to pan · wheel to zoom · click an entity', size: 10, color: '#64748b', lineHeight: 13 }),
     ])
 
     if (!data || data.nodes.length === 0) {
       return ui.overlay([
         ui.column({ background: BACKGROUND, heightViewport: 1 }, []),
-        ui.align({ alignment: 'top-leading', child: header }),
+        ui.align({ alignment: 'top-leading', child: ui.column({ padding: 16 }, [overviewCard]) }),
+        ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 16 }, [actionCard]) }),
+        ui.align({ alignment: 'center', child: ui.column({ gap: 8, padding: 18, width: 360, cross: 'center', background: GLASS, borderColor: GLASS_LINE, borderWidth: 1, cornerRadius: 16, shadow: true }, [
+          ui.text({ content: loading.value ? 'Scanning relationships…' : 'No connected entities in this scope', size: 15, weight: 700, color: TEXT_COLOR, align: 'center' }),
+          ui.text({ content: error.value || 'Try Global mode, depth 2, or clear the title filter.', size: 12, color: error.value ? '#fca5a5' : MUTED_COLOR, align: 'center', lineHeight: 16 }),
+        ]) }),
       ])
     }
 
@@ -662,7 +891,9 @@ void logseq.ready(async () => {
           viewport.scale = next.scale ?? viewport.scale
         },
       }),
-      ui.align({ alignment: 'top-leading', child: header }),
+      ui.align({ alignment: 'top-leading', child: ui.column({ padding: 16 }, [overviewCard]) }),
+      ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 16 }, [actionCard]) }),
+      ui.align({ alignment: 'bottom-leading', child: ui.column({ padding: 16 }, [detailCard]) }),
     ])
   })
 
