@@ -215,8 +215,7 @@ function faceLayoutAt(x: number, y: number): { face: Face; x: number; y: number 
 }
 
 function pointerScreen(x: number, y: number): { x: number; y: number } {
-  const zoom = canvasView.scale || 1
-  return { x: x * zoom + canvasView.offsetX, y: y * zoom + canvasView.offsetY }
+  return { x, y }
 }
 
 function pointerFace(args: unknown): Face | null {

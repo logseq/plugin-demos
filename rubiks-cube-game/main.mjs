@@ -1,4 +1,4 @@
-const Ke = [
+const Xe = [
   "editor_read",
   "editor_command",
   "graph_read",
@@ -158,7 +158,7 @@ function jt(e, t, r = !1) {
 }
 function Ct(e) {
   const t = e.grantedCapabilities;
-  return Array.isArray(t) || o("Unsupported"), (typeof e.id != "string" || e.runtime !== "quickjs" || t.length > Ke.length || t.some((r) => !Ke.includes(r)) || new Set(t).size !== t.length) && o("Invalid_request"), j({
+  return Array.isArray(t) || o("Unsupported"), (typeof e.id != "string" || e.runtime !== "quickjs" || t.length > Xe.length || t.some((r) => !Xe.includes(r)) || new Set(t).size !== t.length) && o("Invalid_request"), j({
     id: e.id,
     runtime: e.runtime,
     grantedCapabilities: Object.freeze([...t])
@@ -217,7 +217,7 @@ function zt(e, t) {
   }
   return n;
 }
-function K(e, t) {
+function X(e, t) {
   if (ue.length >= Bt) {
     Q++;
     return;
@@ -274,7 +274,7 @@ function dt(e) {
 }
 function yt(e) {
   e.length !== 0 && Promise.all(e).then((t) => c((r) => r.releaseCallbacks(t))).catch(
-    (t) => K("warn", [
+    (t) => X("warn", [
       "released callback slots not returned to the host",
       t instanceof Error ? t : String(t)
     ])
@@ -356,7 +356,7 @@ async function Ft() {
       try {
         await $e(e, t);
       } catch (r) {
-        K("error", [r instanceof Error ? r : String(r)]);
+        X("error", [r instanceof Error ? r : String(r)]);
       }
   }
   Ee = !1;
@@ -377,7 +377,7 @@ function Vt(e) {
 function _e(e) {
   return (typeof e != "string" || !/^[a-zA-Z0-9_.-]+$/.test(e)) && o("Invalid_request"), S(e) > 64 && o("Resource_limit"), e;
 }
-function b(e, t) {
+function p(e, t) {
   for (const r of Object.keys(e))
     t.includes(r) || o("Invalid_request");
 }
@@ -386,53 +386,53 @@ function y(e, t) {
 }
 const l = j({
   text(e) {
-    return typeof e == "string" ? y("text", { content: e }) : (b(e, ["content", "size", "weight", "lineHeight", "color", "mono", "align"]), y("text", e));
+    return typeof e == "string" ? y("text", { content: e }) : (p(e, ["content", "size", "weight", "lineHeight", "color", "mono", "align"]), y("text", e));
   },
   button(e) {
-    return b(e, ["label", "onPress", "variant", "icon", "children"]), typeof e.onPress != "function" && o("Invalid_request"), typeof e.variant == "string" && !["default", "primary", "outline", "ghost", "destructive"].includes(e.variant) && o("Invalid_request"), y("button", e);
+    return p(e, ["label", "onPress", "variant", "icon", "children"]), typeof e.onPress != "function" && o("Invalid_request"), typeof e.variant == "string" && !["default", "primary", "outline", "ghost", "destructive"].includes(e.variant) && o("Invalid_request"), y("button", e);
   },
   input(e) {
-    return b(e, ["value", "placeholder", "onChange", "onSubmit"]), typeof e.onChange != "function" && o("Invalid_request"), y("text-input", e);
+    return p(e, ["value", "placeholder", "onChange", "onSubmit"]), typeof e.onChange != "function" && o("Invalid_request"), y("text-input", e);
   },
   checkbox(e) {
-    return b(e, ["checked", "label", "onToggle"]), typeof e.onToggle != "function" && o("Invalid_request"), y("checkbox", e);
+    return p(e, ["checked", "label", "onToggle"]), typeof e.onToggle != "function" && o("Invalid_request"), y("checkbox", e);
   },
   link(e) {
-    return b(e, ["label", "url"]), y("link", e);
+    return p(e, ["label", "url"]), y("link", e);
   },
   column(e, t) {
-    return Array.isArray(e) ? y("column", { children: e }) : (b(e, ["gap", "padding", "paddingHorizontal", "paddingVertical", "main", "cross", "background", "borderColor", "borderWidth", "cornerRadius", "shadow", "width", "maxWidth", "height", "widthViewport", "heightViewport", "shrink", "children"]), y("column", { ...e, children: t ?? e.children }));
+    return Array.isArray(e) ? y("column", { children: e }) : (p(e, ["gap", "padding", "paddingHorizontal", "paddingVertical", "main", "cross", "background", "borderColor", "borderWidth", "cornerRadius", "shadow", "width", "maxWidth", "height", "widthViewport", "heightViewport", "shrink", "children"]), y("column", { ...e, children: t ?? e.children }));
   },
   row(e, t) {
-    return Array.isArray(e) ? y("row", { children: e }) : (b(e, ["gap", "padding", "paddingHorizontal", "paddingVertical", "main", "cross", "background", "borderColor", "borderWidth", "cornerRadius", "shadow", "width", "maxWidth", "height", "widthViewport", "heightViewport", "shrink", "flexWrap", "children"]), e && typeof e == "object" && "flexWrap" in e && typeof e.flexWrap != "boolean" && !fe.has(e.flexWrap) && o("Invalid_request"), y("row", { ...e, children: t ?? e.children }));
+    return Array.isArray(e) ? y("row", { children: e }) : (p(e, ["gap", "padding", "paddingHorizontal", "paddingVertical", "main", "cross", "background", "borderColor", "borderWidth", "cornerRadius", "shadow", "width", "maxWidth", "height", "widthViewport", "heightViewport", "shrink", "flexWrap", "children"]), e && typeof e == "object" && "flexWrap" in e && typeof e.flexWrap != "boolean" && !fe.has(e.flexWrap) && o("Invalid_request"), y("row", { ...e, children: t ?? e.children }));
   },
   grid(e, t) {
     if (Array.isArray(e)) return y("grid", { columns: 1, children: e });
-    b(e, ["columns", "gap", "padding", "children"]);
+    p(e, ["columns", "gap", "padding", "children"]);
     const r = e.columns;
     return typeof r != "number" && !(r !== null && typeof r == "object" && fe.has(r)) && o("Invalid_request"), y("grid", { ...e, children: t ?? e.children });
   },
   /* host-painted vector circle primitive for compact swatches and
      affordances. Geometry is logical pixels before canvas scaling. */
   circle(e) {
-    return b(e, ["diameter", "fill", "stroke", "strokeWidth"]), y("circle", e);
+    return p(e, ["diameter", "fill", "stroke", "strokeWidth"]), y("circle", e);
   },
   /* normalized 0..1 scalar input; callers map it into their own units. */
   slider(e) {
-    return b(e, ["value", "label", "onChange"]), typeof e.onChange != "function" && o("Invalid_request"), y("slider", e);
+    return p(e, ["value", "label", "onChange"]), typeof e.onChange != "function" && o("Invalid_request"), y("slider", e);
   },
   /* first child is the layout base; later children float over it. Wrap
      floating children in ui.align to choose an edge or corner. */
   overlay(e, t) {
-    return Array.isArray(e) ? y("overlay", { children: e }) : (b(e, ["alignment", "children"]), y("overlay", { ...e, children: t ?? e.children }));
+    return Array.isArray(e) ? y("overlay", { children: e }) : (p(e, ["alignment", "children"]), y("overlay", { ...e, children: t ?? e.children }));
   },
   align(e) {
-    return b(e, ["alignment", "child"]), y("align", e);
+    return p(e, ["alignment", "child"]), y("align", e);
   },
   /* pointer-enter/leave wrapper for hover-reveal chrome. The callback
      receives {hovered:boolean}; opacity is ordinary reactive tree data. */
   hoverable(e) {
-    return b(e, ["child", "opacity", "onHover"]), typeof e.onHover != "function" && o("Invalid_request"), y("hoverable", e);
+    return p(e, ["child", "opacity", "onHover"]), typeof e.onHover != "function" && o("Invalid_request"), y("hoverable", e);
   },
   scroll(e, t) {
     return t !== void 0 && t !== "vertical" && t !== "horizontal" && !(t !== null && typeof t == "object" && fe.has(t)) && o("Invalid_request"), y("scroll", t === void 0 ? { child: e } : { child: e, orientation: t });
@@ -450,7 +450,7 @@ const l = j({
      paths. Children come from ui.positioned/ui.path so paths cannot escape
      the canvas coordinate space. */
   canvas(e, t) {
-    return Array.isArray(e) ? y("canvas", { children: e }) : (b(e, ["children", "background", "offsetX", "offsetY", "scale", "panEnabled", "cursor", "onPointer", "onWheel", "onViewport", "onMeasure"]), (e.onViewport !== void 0 && typeof e.onViewport != "function" || e.onPointer !== void 0 && typeof e.onPointer != "function" || e.onWheel !== void 0 && typeof e.onWheel != "function" || e.onMeasure !== void 0 && typeof e.onMeasure != "function" || e.panEnabled !== void 0 && typeof e.panEnabled != "boolean" || /* state refs unwrap at serialization time, so only validate plain
+    return Array.isArray(e) ? y("canvas", { children: e }) : (p(e, ["children", "background", "offsetX", "offsetY", "scale", "panEnabled", "cursor", "onPointer", "onWheel", "onViewport", "onMeasure"]), (e.onViewport !== void 0 && typeof e.onViewport != "function" || e.onPointer !== void 0 && typeof e.onPointer != "function" || e.onWheel !== void 0 && typeof e.onWheel != "function" || e.onMeasure !== void 0 && typeof e.onMeasure != "function" || e.panEnabled !== void 0 && typeof e.panEnabled != "boolean" || /* state refs unwrap at serialization time, so only validate plain
     strings here; resolved values are still validated host-side */
     typeof e.cursor == "string" && e.cursor !== "pencil") && o("Invalid_request"), y("canvas", {
       ...e,
@@ -458,10 +458,10 @@ const l = j({
     }));
   },
   positioned(e) {
-    return b(e, ["key", "x", "y", "measure", "child"]), e.measure !== void 0 && typeof e.measure != "boolean" && o("Invalid_request"), Object.freeze({ type: "node", ...e });
+    return p(e, ["key", "x", "y", "measure", "child"]), e.measure !== void 0 && typeof e.measure != "boolean" && o("Invalid_request"), Object.freeze({ type: "node", ...e });
   },
   path(e) {
-    return b(
+    return p(
       e,
       ["key", "x", "y", "commands", "stroke", "strokeWidth"]
     ), Object.freeze({ type: "path", ...e });
@@ -471,24 +471,24 @@ const l = j({
      props are logical pixels before canvas scaling; min/max constraints
      mirror CSS image sizing while preserving the host's aspect handling. */
   image(e) {
-    return b(e, ["url", "alt", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight"]), y("image", e);
+    return p(e, ["url", "alt", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight"]), y("image", e);
   },
   /* embedded remote audio/video playback. The host owns the platform
      player, controls and codec fallback; plugins supply only the media
      kind, URL and logical dimensions. */
   media(e) {
-    return b(e, ["kind", "url", "width", "height"]), e.kind !== "audio" && e.kind !== "video" && o("Invalid_request"), y("media", e);
+    return p(e, ["kind", "url", "width", "height"]), e.kind !== "audio" && e.kind !== "video" && o("Invalid_request"), y("media", e);
   },
   /* host-typeset KaTeX math. display=true uses displayMode; the host
      owns platform rendering and may fall back to source text. */
   math(e) {
-    return b(e, ["tex", "display", "color", "fontSize"]), y("math", e);
+    return p(e, ["tex", "display", "color", "fontSize"]), y("math", e);
   },
   /* Inline rich-text flow: mixed emphasis, internal/external links and
      inline images wrap as one paragraph-like flow. This is generic content
      vocabulary, unlike adjacent text/link nodes which are discrete blocks. */
   richText(e) {
-    return Array.isArray(e) ? y("rich-text", { runs: e }) : (b(e, ["runs"]), y("rich-text", e));
+    return Array.isArray(e) ? y("rich-text", { runs: e }) : (p(e, ["runs"]), y("rich-text", e));
   },
   /* Generic drag vocabulary. dropTarget only registers geometry/identity;
      dragSource owns pointer capture and emits lifecycle edges carrying the
@@ -496,10 +496,10 @@ const l = j({
      Plugins compose these primitives for kanban reorder, palettes, resize
      handles, or any other drag interaction — the host has no domain model. */
   dropTarget(e) {
-    return b(e, ["key", "group", "child"]), y("drop-target", e);
+    return p(e, ["key", "group", "child"]), y("drop-target", e);
   },
   dragSource(e) {
-    b(
+    p(
       e,
       ["key", "group", "activationDelayMs", "activationTolerancePx", "child", "onDragStart", "onDragOver", "onDrop", "onDragCancel"]
     );
@@ -511,7 +511,7 @@ const l = j({
      block with the sidebar machinery — plugins never reimplement block
      rendering */
   block(e) {
-    return b(e, ["uuid", "editable"]), y("block", e);
+    return p(e, ["uuid", "editable"]), y("block", e);
   }
 });
 function he(e, t, r) {
@@ -594,7 +594,7 @@ function D(e, t) {
     }
   );
 }
-const Lt = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], Xt = /* @__PURE__ */ new Set([
+const Lt = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], Kt = /* @__PURE__ */ new Set([
   "host",
   "content-length",
   "transfer-encoding",
@@ -620,14 +620,14 @@ function et(e) {
     for (const [k, _] of f) {
       (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(k) || S(k) > 64 || typeof _ != "string" || /[\u0000-\u001f\u007f]/.test(_)) && o("Invalid_request"), S(_) > 2048 && o("Resource_limit");
       const U = k.toLowerCase();
-      (Xt.has(U) || m.has(U)) && o("Invalid_request"), m.add(U), i[k] = _;
+      (Kt.has(U) || m.has(U)) && o("Invalid_request"), m.add(U), i[k] = _;
     }
   }
   r.body !== void 0 && (typeof r.body != "string" && o("Invalid_request"), S(r.body) > 24 * 1024 && o("Resource_limit"));
   const a = { url: r.url, method: s, headers: i };
   return typeof r.body == "string" && (a.body = r.body), d(a);
 }
-function Kt(e) {
+function Xt(e) {
   const t = d(e);
   (!t || typeof t != "object" || Array.isArray(t)) && o("Invalid_request");
   const r = t;
@@ -992,7 +992,7 @@ const x = j({
        small-response; use fetchStream for LLM-length or incremental output. */
     async fetch(e) {
       const t = et(e);
-      return Kt(await c((r) => r.networkFetch(t)));
+      return Xt(await c((r) => r.networkFetch(t)));
     },
     /* Start a host-owned streaming request. The returned promise resolves
        when the host accepts and registers the stream, not when the response
@@ -1177,11 +1177,11 @@ const x = j({
 Object.defineProperty(globalThis, "logseq", { value: x });
 Object.defineProperty(globalThis, "console", {
   value: j({
-    log: (...e) => K("info", e),
-    info: (...e) => K("info", e),
-    warn: (...e) => K("warn", e),
-    error: (...e) => K("error", e),
-    debug: (...e) => K("debug", e)
+    log: (...e) => X("info", e),
+    info: (...e) => X("info", e),
+    warn: (...e) => X("warn", e),
+    error: (...e) => X("error", e),
+    debug: (...e) => X("debug", e)
   })
 });
 async function ht() {
@@ -1248,7 +1248,7 @@ async function ur(e) {
     ee = !1;
   }
 }
-const P = ["U", "R", "F", "D", "L", "B"], rt = ["", "'", "2"], V = 34, ce = 4, Y = V * 3 + ce * 2, Fe = 12, O = Y + Fe, q = 20, ze = q * 2 + Y * 4 + Fe * 3, Me = q * 2 + Y * 3 + Fe * 2, nt = "#151a21f2", ot = "#2a323d", L = "#e5edf7", X = "#91a4bd", qe = "#38bdf8", Jt = "#18202b", er = "#0f172a", H = x.state(0), we = x.state(0), R = x.state([]), ke = x.state([]), A = x.state("U"), G = x.state("Solved cube. Scramble it or click a face/button to turn."), p = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272, compact: !1 };
+const P = ["U", "R", "F", "D", "L", "B"], rt = ["", "'", "2"], V = 34, ce = 4, Y = V * 3 + ce * 2, Fe = 12, O = Y + Fe, q = 20, ze = q * 2 + Y * 4 + Fe * 3, Me = q * 2 + Y * 3 + Fe * 2, nt = "#151a21f2", ot = "#2a323d", L = "#e5edf7", K = "#91a4bd", qe = "#38bdf8", Jt = "#18202b", er = "#0f172a", H = x.state(0), we = x.state(0), R = x.state([]), ke = x.state([]), A = x.state("U"), G = x.state("Solved cube. Scramble it or click a face/button to turn."), b = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272, compact: !1 };
 let $ = null, it = 0, st = 0, xe = 2654435769;
 const Pe = {
   U: "#f8fafc",
@@ -1371,27 +1371,26 @@ function ar(e, t) {
   return null;
 }
 function je(e, t) {
-  const r = p.scale || 1;
-  return { x: e * r + p.offsetX, y: t * r + p.offsetY };
+  return { x: e, y: t };
 }
 function cr(e) {
   const t = e;
   if (!t || typeof t.x != "number" || typeof t.y != "number") return null;
-  const r = p.scale || 1;
+  const r = b.scale || 1;
   return ar(t.x / r, t.y / r)?.face ?? null;
 }
 function It(e, t) {
   const r = e < 560 || t < 560, n = r ? 150 : e < 760 ? 200 : 292;
-  p.panelWidth = n, p.compact = r;
+  b.panelWidth = n, b.compact = r;
   const s = Math.max(80, r ? e - 24 : e - n - 54), i = Math.max(140, r ? t - 186 : t - 16), a = Math.max(0.18, Math.min(1.08, Math.min(s / ze, i / Me)));
-  p.scale = a, p.offsetX = 12 + Math.max(0, (s - ze * a) / 2), p.offsetY = 8 + Math.max(0, (i - Me * a) / 2), we.value += 1;
+  b.scale = a, b.offsetX = 12 + Math.max(0, (s - ze * a) / 2), b.offsetY = 8 + Math.max(0, (i - Me * a) / 2), we.value += 1;
 }
 async function lr() {
   try {
     const t = (await x.App.getHostInfo())?.viewport, r = typeof t?.width == "number" && t.width > 0 ? t.width : 1150, n = typeof t?.height == "number" && t.height > 0 ? t.height : 760;
     It(r, n);
   } catch {
-    p.scale = 0.9, p.offsetX = 20, p.offsetY = 8, we.value += 1;
+    b.scale = 0.9, b.offsetX = 20, b.offsetY = 8, we.value += 1;
   }
 }
 function I(e, t, r = "outline") {
@@ -1399,7 +1398,7 @@ function I(e, t, r = "outline") {
 }
 function Ce(e, t) {
   return l.row({ main: "space-between", cross: "center" }, [
-    l.text({ content: e, size: 12, color: X }),
+    l.text({ content: e, size: 12, color: K }),
     l.text({ content: t, size: 12, weight: 650, color: L })
   ]);
 }
@@ -1415,7 +1414,7 @@ x.ready(async () => {
     e
   ), await x.UI.popup({ key: "main", title: "Rubik's Cube", width: 1, height: 1, chrome: "frameless" }, () => {
     H.value, we.value;
-    const t = p.scale, r = (g) => g * t, n = (g) => Math.max(1, Math.round(r(g))), s = sr(), i = R.value, a = i.length ? i[i.length - 1] : null, f = a ? a[0] : null, m = [
+    const t = b.scale, r = (g) => g * t, n = (g) => Math.max(1, Math.round(r(g))), s = sr(), i = R.value, a = i.length ? i[i.length - 1] : null, f = a ? a[0] : null, m = [
       l.positioned({
         key: "viewport-probe",
         x: 0,
@@ -1445,10 +1444,10 @@ x.ready(async () => {
           cornerRadius: n(8)
         }, [])
       })), s[g.face].forEach((w, C) => {
-        const ge = Math.floor(C / 3), Xe = C % 3, T = w, Z = C === 4;
+        const ge = Math.floor(C / 3), Ke = C % 3, T = w, Z = C === 4;
         m.push(l.positioned({
           key: `sticker-${g.face}-${C}`,
-          x: r(g.x + Xe * (V + ce)),
+          x: r(g.x + Ke * (V + ce)),
           y: r(g.y + ge * (V + ce)),
           child: l.column({
             width: n(V),
@@ -1502,10 +1501,10 @@ x.ready(async () => {
         I("Half", () => F(B(A.value, "2")), "outline")
       ]),
       l.row({ gap: 10, flexWrap: !0 }, [
-        l.text({ content: `Turns ${i.length}`, size: 11, color: X }),
-        l.text({ content: `Last ${a ?? "—"}`, size: 11, color: X })
+        l.text({ content: `Turns ${i.length}`, size: 11, color: K }),
+        l.text({ content: `Last ${a ?? "—"}`, size: 11, color: K })
       ])
-    ]), _t = l.column({ gap: 12, padding: 18, width: p.panelWidth, background: nt, borderColor: ot, borderWidth: 1, cornerRadius: 18, shadow: !0 }, [
+    ]), _t = l.column({ gap: 12, padding: 18, width: b.panelWidth, background: nt, borderColor: ot, borderWidth: 1, cornerRadius: 18, shadow: !0 }, [
       l.row({ main: "space-between", cross: "center" }, [
         l.text({ content: "Rubik's Cube", size: 20, weight: 750, color: L }),
         l.text({ content: W() ? "solved" : "mixed", size: 11, weight: 700, color: W() ? "#34d399" : qe }),
@@ -1523,32 +1522,32 @@ x.ready(async () => {
         I("Reset", lt, "outline")
       ]),
       l.column({ gap: 7 }, [
-        l.text({ content: "FACE TURNS", size: 10, weight: 750, color: X }),
+        l.text({ content: "FACE TURNS", size: 10, weight: 750, color: K }),
         ...N
       ]),
-      ...p.compact ? [] : [
+      ...b.compact ? [] : [
         l.column({ gap: 6 }, [
-          l.text({ content: "SCRAMBLE", size: 10, weight: 750, color: X }),
+          l.text({ content: "SCRAMBLE", size: 10, weight: 750, color: K }),
           l.text({ content: U, size: 11, color: L, mono: !0, lineHeight: 16 })
         ]),
         l.column({ gap: 6 }, [
-          l.text({ content: "LATEST TURNS", size: 10, weight: 750, color: X }),
+          l.text({ content: "LATEST TURNS", size: 10, weight: 750, color: K }),
           l.text({ content: _, size: 11, color: L, mono: !0, lineHeight: 16 })
         ]),
-        l.text({ content: "Click a sticker for a clockwise turn, or use standard notation controls.", size: 11, color: X, lineHeight: 16 })
+        l.text({ content: "Click a sticker for a clockwise turn, or use standard notation controls.", size: 11, color: K, lineHeight: 16 })
       ]
-    ]), At = p.compact ? oe : _t;
+    ]), At = b.compact ? oe : _t;
     return l.overlay([
       l.canvas({
         children: m,
         background: "#121416",
-        offsetX: p.offsetX,
-        offsetY: p.offsetY,
+        offsetX: b.offsetX,
+        offsetY: b.offsetY,
         scale: 1,
         panEnabled: !1,
         onViewport: (g) => {
           const h = g;
-          !h || typeof h.offsetX != "number" || (p.offsetX = h.offsetX, p.offsetY = h.offsetY ?? p.offsetY);
+          !h || typeof h.offsetX != "number" || (b.offsetX = h.offsetX, b.offsetY = h.offsetY ?? b.offsetY);
         },
         onMeasure: (g) => {
           const w = g?.measurements?.["viewport-probe"];
@@ -1573,7 +1572,7 @@ x.ready(async () => {
             const T = $;
             if (!T || T.mode !== "pan" || typeof h.x != "number" || typeof h.y != "number") return;
             const Z = je(h.x, h.y);
-            p.offsetX += Z.x - T.screenX, p.offsetY += Z.y - T.screenY, $ = { ...T, screenX: Z.x, screenY: Z.y }, we.value += 1;
+            b.offsetX += Z.x - T.screenX, b.offsetY += Z.y - T.screenY, $ = { ...T, screenX: Z.x, screenY: Z.y }, we.value += 1;
             return;
           }
           if (h?.type !== "up") return;
@@ -1583,7 +1582,7 @@ x.ready(async () => {
           Math.hypot(ge.x - C.screenX, ge.y - C.screenY) <= 8 && F(B(C.face, ""));
         }
       }),
-      l.align({ alignment: p.compact ? "bottom" : "top-trailing", child: l.column({ padding: p.compact ? 6 : 18 }, [l.scroll(At)]) })
+      l.align({ alignment: b.compact ? "bottom" : "top-trailing", child: l.column({ padding: b.compact ? 6 : 18 }, [l.scroll(At)]) })
     ]);
   });
 });
