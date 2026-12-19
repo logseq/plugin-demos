@@ -485,6 +485,7 @@ void logseq.ready(async () => {
     direction: 'outgoing' | 'incoming',
     after?: EdgePair,
     pageSize = EDGE_PAGE_SIZE,
+    excludedEntity?: number,
   ): string {
     const binding = direction === 'outgoing' ? '?sp' : '?tp'
     const clauses = direction === 'outgoing'
@@ -496,6 +497,10 @@ void logseq.ready(async () => {
       ? `[(tuple ${after[0]} ${after[1]}) ?floor]
         [(> ?edge ?floor)]`
       : ''
+    const exclusion = excludedEntity !== undefined && Number.isFinite(excludedEntity)
+      ? `[(not= ?sp ${Math.trunc(excludedEntity)})]
+        [(not= ?tp ${Math.trunc(excludedEntity)})]`
+      : ''
     return `[:find (min ${pageSize} ?edge)
       :with ?b
       :in $ [${binding} ...]
@@ -503,6 +508,7 @@ void logseq.ready(async () => {
       ${clauses}
       [?tp :block/name ?tn]
       [(tuple ?sp ?tp) ?edge]
+      ${exclusion}
       ${pagination}]`
   }
 
@@ -555,10 +561,11 @@ void logseq.ready(async () => {
     direction: 'outgoing' | 'incoming',
     after?: EdgePair,
     pageSize = EDGE_PAGE_SIZE,
+    excludedEntity?: number,
   ): Promise<{ pairs: EdgePair[]; rawCount: number; after?: EdgePair }> {
     const validIds = [...new Set(ids.filter((id) => Number.isFinite(id)))]
     if (!validIds.length) return { pairs: [], rawCount: 0 }
-    const queryText = scopedDirectionalEdgeQuery(direction, after, pageSize)
+    const queryText = scopedDirectionalEdgeQuery(direction, after, pageSize, excludedEntity)
     const raw: EdgePair[] = []
     collectEdgePairs(await logseq.DB.datascriptQuery(queryText, validIds), raw)
     if (!raw.length) return { pairs: [], rawCount: 0 }
@@ -574,7 +581,7 @@ void logseq.ready(async () => {
     }
   }
 
-  async function queryScopedEdgePairs(ids: number[], mode: EdgeScopeMode, boundaryIds: number[] = [], limit = MAX_EDGES, pageSize = EDGE_PAGE_SIZE): Promise<EdgePair[]> {
+  async function queryScopedEdgePairs(ids: number[], mode: EdgeScopeMode, boundaryIds: number[] = [], limit = MAX_EDGES, pageSize = EDGE_PAGE_SIZE, excludedEntity?: number): Promise<EdgePair[]> {
     /* Numeric entity ids are query inputs, so even a several-hundred-page
        neighborhood stays far below the portable bridge string limit. The
        scan first collects incident edges, then applies the scope in JS; this
@@ -603,13 +610,13 @@ void logseq.ready(async () => {
     let scopedCount = 0
     while ((!outgoingDone || !incomingDone) && scanned.length < scanLimit && scopedCount < limit) {
       if (!outgoingDone) {
-        const page = await queryDirectionalEdgePage(validIds, 'outgoing', outgoingAfter, pageSize)
+        const page = await queryDirectionalEdgePage(validIds, 'outgoing', outgoingAfter, pageSize, excludedEntity)
         outgoing = mergePairs(outgoing, page.pairs)
         outgoingAfter = page.after
         outgoingDone = page.rawCount < pageSize
       }
       if (!incomingDone) {
-        const page = await queryDirectionalEdgePage(validIds, 'incoming', incomingAfter, pageSize)
+        const page = await queryDirectionalEdgePage(validIds, 'incoming', incomingAfter, pageSize, excludedEntity)
         incoming = mergePairs(incoming, page.pairs)
         incomingAfter = page.after
         incomingDone = page.rawCount < pageSize
@@ -817,7 +824,7 @@ void logseq.ready(async () => {
        same scan keeps the activation within the QuickJS CPU budget on large
        hubs. The center is excluded because its edges are already in firstRows;
        otherwise low-id center edges can consume the entire progressive scan. */
-    const incidentPairs = await queryScopedEdgePairs(neighborEntityIds, 'either', [], LOCAL_DEPTH_TWO_INCIDENT_LIMIT)
+    const incidentPairs = await queryScopedEdgePairs(neighborEntityIds, 'either', [], LOCAL_DEPTH_TWO_INCIDENT_LIMIT, EDGE_PAGE_SIZE, centerEntity)
     const depthOnePairs = incidentPairs.filter(([source, target]) => firstHopEntitySet.has(source) && firstHopEntitySet.has(target)).slice(0, MAX_EDGES)
     const secondHopPairs = incidentPairs.filter(([source, target]) => firstHopEntitySet.has(source) !== firstHopEntitySet.has(target)).slice(0, MAX_EDGES)
     const depthOneMaterial = await materializeEdges(depthOnePairs, [], titleCache)
