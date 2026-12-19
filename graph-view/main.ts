@@ -594,7 +594,11 @@ void logseq.ready(async () => {
       if (selected.length >= MAX_NODES) selected[selected.length - 1] = centerId
       else selected.push(centerId)
     }
-    const shellPairs = rankedShellPairs(sampled, selected)
+    const sampledShell = rankedShellPairs(sampled, selected)
+    const neighborhoodShell = filter.trim()
+      ? await queryScopedEdgePairs(selected, 'both')
+      : []
+    const shellPairs = mergePairs(neighborhoodShell, sampledShell).slice(0, MAX_EDGES)
     const rows = await materializeRows(shellPairs, selected)
     return { rows, degrees: endpointFrequency, scannedNodes: endpointFrequency.size }
   }
