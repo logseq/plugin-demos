@@ -142,6 +142,7 @@ async function loadAssets(reset = true, scanAll = false): Promise<void> {
   }
   try {
     const parsedAll: AssetItem[] = []
+    const scanAllPages = scanAll || query.value.trim().length > 0
     let firstScan = reset
     while (!scanDone) {
       const scan = scanPage(await logseq.DB.datascriptQuery(assetScanQuery(scanAfter)))
@@ -195,7 +196,7 @@ async function loadAssets(reset = true, scanAll = false): Promise<void> {
       }
       parsed.sort((a, b) => a.entity - b.entity)
       parsedAll.push(...parsed)
-      if (!scanAll || !query.value.trim()) break
+      if (!scanAllPages) break
     }
     items.value = reset ? parsedAll : [...items.value, ...parsedAll]
   } catch (err) {
@@ -214,10 +215,11 @@ async function loadAssets(reset = true, scanAll = false): Promise<void> {
 }
 
 function applyFilter(): void {
-  if (draftQuery === query.value) return
-  query.value = draftQuery
-  if (detailIndex.value !== null) detailIndex.value = null
-  if (visibleCount.value !== INITIAL_BATCH) visibleCount.value = INITIAL_BATCH
+  if (draftQuery !== query.value) {
+    query.value = draftQuery
+    if (detailIndex.value !== null) detailIndex.value = null
+    if (visibleCount.value !== INITIAL_BATCH) visibleCount.value = INITIAL_BATCH
+  }
   if (draftQuery.trim() && !scanDone) {
     if (loadInProgress) scanForFilterPending = true
     else void loadAssets(false, true)
