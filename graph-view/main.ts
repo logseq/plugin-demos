@@ -527,7 +527,15 @@ void logseq.ready(async () => {
     let outgoingDone = false
     let incomingDone = mode === 'both' /* internal edges are already covered by the outgoing direction */
     let scanned: EdgePair[] = []
-    while ((!outgoingDone || !incomingDone) && scanned.length < scanLimit) {
+    const inScope = ([source, target]: EdgePair): boolean => {
+      const sourceInBoundary = boundary.has(source)
+      const targetInBoundary = boundary.has(target)
+      if (mode === 'both') return scope.has(source) && scope.has(target)
+      if (mode === 'outside') return sourceInBoundary !== targetInBoundary
+      return true
+    }
+    let scopedCount = 0
+    while ((!outgoingDone || !incomingDone) && scanned.length < scanLimit && scopedCount < limit) {
       if (!outgoingDone) {
         const page = await queryDirectionalEdgePage(validIds, 'outgoing', outgoingAfter, pageSize)
         outgoing = mergePairs(outgoing, page.pairs)
@@ -541,14 +549,9 @@ void logseq.ready(async () => {
         incomingDone = page.rawCount < pageSize
       }
       scanned = mergeAlternatingPairs(outgoing, incoming)
+      scopedCount = scanned.reduce((count, pair) => count + (inScope(pair) ? 1 : 0), 0)
     }
-    return scanned.filter(([source, target]) => {
-      const sourceInBoundary = boundary.has(source)
-      const targetInBoundary = boundary.has(target)
-      if (mode === 'both') return scope.has(source) && scope.has(target)
-      if (mode === 'outside') return sourceInBoundary !== targetInBoundary
-      return true
-    }).slice(0, limit)
+    return scanned.filter(inScope).slice(0, limit)
   }
 
   function mergePairs(...pairLists: EdgePair[][]): EdgePair[] {
@@ -712,17 +715,20 @@ void logseq.ready(async () => {
     const firstHopEntityIds = firstHop.entityIds
     const firstHopEntitySet = new Set(firstHopEntityIds)
 
+    const neighborEntityIds = firstHopEntityIds.filter((id) => id !== centerEntity)
     if (localDepth === 1) {
-      const depthOnePairs = await queryScopedEdgePairs(firstHopEntityIds.slice(0, MAX_NODES), 'both')
+      const depthOnePairs = await queryScopedEdgePairs(neighborEntityIds.slice(0, MAX_NODES), 'both')
       const depthOneRows = await materializeRows(depthOnePairs, [], titleCache)
       return mergeRows(firstRows, depthOneRows)
     }
 
-    /* Depth 2 is one bounded incident-edge scan across the first hop. Splitting
-       that scan into internal and outside queries duplicated most database and
-       bridge work; deriving the two relation classes from the same scan keeps
-       the activation within the QuickJS CPU budget on large hubs. */
-    const incidentPairs = await queryScopedEdgePairs(firstHopEntityIds, 'either', [], LOCAL_DEPTH_TWO_INCIDENT_LIMIT)
+    /* Depth 2 is one bounded incident-edge scan across the direct neighbors.
+       Splitting that scan into internal and outside queries duplicated most
+       database and bridge work; deriving the two relation classes from the
+       same scan keeps the activation within the QuickJS CPU budget on large
+       hubs. The center is excluded because its edges are already in firstRows;
+       otherwise low-id center edges can consume the entire progressive scan. */
+    const incidentPairs = await queryScopedEdgePairs(neighborEntityIds, 'either', [], LOCAL_DEPTH_TWO_INCIDENT_LIMIT)
     const depthOnePairs = incidentPairs.filter(([source, target]) => firstHopEntitySet.has(source) && firstHopEntitySet.has(target)).slice(0, MAX_EDGES)
     const secondHopPairs = incidentPairs.filter(([source, target]) => firstHopEntitySet.has(source) !== firstHopEntitySet.has(target)).slice(0, MAX_EDGES)
     const depthOneMaterial = await materializeEdges(depthOnePairs, [], titleCache)
