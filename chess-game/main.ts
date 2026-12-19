@@ -261,7 +261,12 @@ function undoMove(): void {
 }
 
 function search(depth: number, alpha: number, beta: number, ply: number): number {
-  if (depth <= 0) return evaluateBlack()
+  if (depth <= 0) {
+    if (isCheck() && rawMoves().length === 0) {
+      return game.turn() === 'b' ? -1000000 + ply : 1000000 - ply
+    }
+    return evaluateBlack()
+  }
   const maximizing = game.turn() === 'b'
   const moves = orderedMoves()
   if (!moves.length) {
