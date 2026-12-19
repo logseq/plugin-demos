@@ -261,11 +261,24 @@ function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode
   let visibleEdges = allEdges.filter((edge) => selectedSet.has(edge.source) && selectedSet.has(edge.target))
   const totalVisibleEdgeCount = visibleEdges.length
   if (visibleEdges.length > MAX_EDGES) {
+    const requiredEdges = new Set<string>()
+    if (mode === 'local' && depth === 2) {
+      for (const id of selected) {
+        if (distances.get(id) !== 2) continue
+        const connector = visibleEdges.find((edge) =>
+          (edge.source === id && distances.get(edge.target) === 1) ||
+          (edge.target === id && distances.get(edge.source) === 1))
+        if (connector) requiredEdges.add(connector.id)
+      }
+    }
     const strength = new Map<string, number>()
     visibleEdges.forEach((edge, index) => {
       strength.set(edge.id, (degrees[edge.source] ?? 0) + (degrees[edge.target] ?? 0) - index * 0.0001)
     })
-    visibleEdges.sort((a, b) => (strength.get(b.id) ?? 0) - (strength.get(a.id) ?? 0))
+    visibleEdges.sort((a, b) => {
+      const requiredOrder = Number(requiredEdges.has(b.id)) - Number(requiredEdges.has(a.id))
+      return requiredOrder || (strength.get(b.id) ?? 0) - (strength.get(a.id) ?? 0)
+    })
     visibleEdges = visibleEdges.slice(0, MAX_EDGES)
   }
 
