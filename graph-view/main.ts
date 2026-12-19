@@ -670,8 +670,7 @@ void logseq.ready(async () => {
     if (!snapshot) {
       const firstPairs = await queryScopedEdgePairs([centerId], 'either', [], LOCAL_FIRST_HOP_EDGE_LIMIT)
       const firstRows = await materializeRows(firstPairs, [centerId], titleCache)
-      if (!firstRows.length) return firstRows
-      const direct = directNeighbors(firstRows, centerId)
+      const direct = firstRows.length ? directNeighbors(firstRows, centerId) : []
       snapshot = {
         centerId,
         firstRows,
@@ -679,6 +678,7 @@ void logseq.ready(async () => {
         firstHopIds: [centerId, ...direct.map((neighbor) => neighbor.id)],
       }
       firstHopSnapshot = snapshot
+      if (!firstRows.length) return firstRows
     }
     const firstRows = snapshot.firstRows
     const direct = snapshot.direct
@@ -1152,7 +1152,11 @@ void logseq.ready(async () => {
     { key: 'graph-view-palette', label: 'Graph View: open graph explorer' },
     openGraph
   )
+  logseq.DB.onChanged(() => {
+    firstHopSnapshot = null
+  })
   logseq.App.onGraphChanged(() => {
+    firstHopSnapshot = null
     if (model.value) void refresh()
   })
 })
