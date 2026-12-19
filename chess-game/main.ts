@@ -240,6 +240,26 @@ function evaluateBlack(): number {
   return score
 }
 
+function materialBalance(): number {
+  let white = 0
+  let black = 0
+  for (const row of game.board()) {
+    for (const piece of row) {
+      if (!piece) continue
+      if (piece.color === 'w') white += pieceValues[piece.type] ?? 0
+      else black += pieceValues[piece.type] ?? 0
+    }
+  }
+  return white - black
+}
+
+function materialLabel(): string {
+  const balance = materialBalance()
+  if (Math.abs(balance) < 50) return 'Even'
+  const pawns = Math.abs(balance) / 100
+  return `${balance > 0 ? 'White' : 'Black'} +${Number.isInteger(pawns) ? pawns : pawns.toFixed(1)}`
+}
+
 function moveOrderScore(move: InternalMove): number {
   let score = 0
   if (move.captured) score += pieceValues[move.captured] * 10 - pieceValues[move.piece]
@@ -409,6 +429,16 @@ function pressSquare(square: Square): void {
     return
   }
   if (current) status.value = 'That destination is not legal for the selected piece.'
+}
+
+function hint(): void {
+  if (isGameOver() || pendingPromotion.value) return
+  if (mode.value === 'ai' && game.turn() !== 'w') return
+  const move = chooseHeuristicMove()
+  if (!move) return
+  selected.value = move.from
+  status.value = `Hint: ${colorName(game.turn())} can play ${move.san} (${move.from} → ${move.to}).`
+  positionVersion.value += 1
 }
 
 function reset(nextMode = mode.value): void {
@@ -630,12 +660,14 @@ void logseq.ready(async () => {
         stat('Turn', isGameOver() ? 'Finished' : colorName(game.turn())),
         stat('Half moves', String(history.length)),
         stat('Check', isCheck() ? colorName(game.turn()) : '—'),
+        stat('Material', materialLabel()),
         stat('Computer', mode.value === 'ai' ? difficulty.value[0].toUpperCase() + difficulty.value.slice(1) : 'Off'),
       ]),
       ...promotionControls,
       ui.row({ gap: 8, flexWrap: true }, [
         labeledButton('New game', () => reset(), 'primary'),
         labeledButton('Undo', undo, 'outline'),
+        labeledButton('Hint', hint, 'outline'),
         labeledButton('Flip', () => {
           orientation.value = orientation.value === 'white' ? 'black' : 'white'
           positionVersion.value += 1
