@@ -1520,10 +1520,9 @@ S.ready(async () => {
     const a = [...new Set(l.filter((c) => le.test(c)))];
     return a.length ? `[:find ?title ?uuid
       :where
-      [?page :block/title ?title]
+      [(ground [${a.map((c) => `#uuid "${c}"`).join(" ")}]) [?uuid ...]]
       [?page :block/uuid ?uuid]
-      [(ground #{${a.map((c) => `#uuid "${c}"`).join(" ")}}) ?ids]
-      [(contains? ?ids ?uuid)]]` : null;
+      [?page :block/title ?title]]` : null;
   }
   function me(l) {
     return (Array.isArray(l) ? l : []).filter(

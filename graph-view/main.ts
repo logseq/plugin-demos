@@ -509,10 +509,9 @@ void logseq.ready(async () => {
     const literals = valid.map((id) => `#uuid "${id}"`).join(' ')
     return `[:find ?title ?uuid
       :where
-      [?page :block/title ?title]
+      [(ground [${literals}]) [?uuid ...]]
       [?page :block/uuid ?uuid]
-      [(ground #{${literals}}) ?ids]
-      [(contains? ?ids ?uuid)]]`
+      [?page :block/title ?title]]`
   }
 
   function normalizeTitleRows(rows: unknown): TitleRow[] {
