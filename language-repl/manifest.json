@@ -1,0 +1,34 @@
+{
+  "id": "language-repl",
+  "name": "Language REPL",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": [
+    "editor-command",
+    "editor-read",
+    "graph-read",
+    "graph-write",
+    "network"
+  ],
+  "network": {
+    "domains": ["127.0.0.1", "localhost"],
+    "privateNetwork": true
+  },
+  "description": "Run Python, Clojure, and OCaml snippets from blocks through an explicitly configured local executor.",
+  "settings": [
+    {
+      "key": "executorUrl",
+      "type": "string",
+      "title": "Local executor URL",
+      "default": "http://127.0.0.1:8789",
+      "description": "Loopback executor service URL. Start executor_server.py before running code."
+    },
+    {
+      "key": "executorToken",
+      "type": "string",
+      "title": "Executor shared token",
+      "default": "",
+      "description": "Shared token required by executor_server.py. Start the executor with LANGUAGE_REPL_TOKEN and copy the same value here."
+    }
+  ]
+}
