@@ -243,7 +243,7 @@ void logseq.ready(async () => {
     searching.value = true
     try {
       const payload = await spotify(`/search?q=${encodeURIComponent(needle)}&type=track&limit=4`)
-      results.value = ((payload?.tracks?.items ?? []) as SpotifyTrack[]).slice(0, 4).map(searchTrack).filter((track) => track.uri)
+      results.value = ((payload?.tracks?.items ?? []) as SpotifyTrack[]).slice(0, 3).map(searchTrack).filter((track) => track.uri)
       status.value = results.value.length ? `Found ${results.value.length} tracks.` : 'No matching tracks.'
     } catch (error) {
       status.value = error instanceof Error ? error.message : String(error)
@@ -280,11 +280,11 @@ void logseq.ready(async () => {
   function nowPlayingCard(): unknown {
     const state = player.value
     const progress = state.durationMs > 0 ? Math.max(0, Math.min(1, state.progressMs / state.durationMs)) : 0
-    return ui.column({ gap: 12, padding: 16, background: SURFACE, borderColor: BORDER, borderWidth: 1, cornerRadius: 18, shadow: true }, [
-      ui.row({ gap: 14, cross: 'center' }, [
+    return ui.column({ gap: 10, padding: 14, background: SURFACE, borderColor: BORDER, borderWidth: 1, cornerRadius: 18, shadow: true }, [
+      ui.row({ gap: 12, cross: 'center' }, [
         state.imageUrl
-          ? ui.image({ url: state.imageUrl, alt: state.album || 'Album artwork', width: 92, height: 92 })
-          : ui.column({ width: 92, height: 92, background: '#1e293b', cornerRadius: 12, main: 'center', cross: 'center' }, [
+          ? ui.image({ url: state.imageUrl, alt: state.album || 'Album artwork', width: 80, height: 80 })
+          : ui.column({ width: 80, height: 80, background: '#1e293b', cornerRadius: 12, main: 'center', cross: 'center' }, [
               ui.text({ content: '♪', size: 34, color: MUTED }),
             ]),
         ui.column({ gap: 5, shrink: 1 }, [
@@ -301,16 +301,13 @@ void logseq.ready(async () => {
         ]),
         ui.text({ content: formatMs(state.durationMs), size: 11, color: MUTED }),
       ]),
-      ui.row({ gap: 10, main: 'center', cross: 'center' }, [
+      ui.row({ gap: 8, main: 'center', cross: 'center', flexWrap: true }, [
         transportButton('Prev', previous, false, 'Previous track'),
         transportButton(state.isPlaying ? 'Pause' : 'Play', playPause, true, 'Play or pause'),
         transportButton('Next', next, false, 'Next track'),
-      ]),
-      ui.row({ gap: 8, main: 'center', cross: 'center', flexWrap: true }, [
         transportButton('−', () => void volumeBy(-10), false, 'Decrease volume'),
-        ui.text({ content: `Volume ${state.volume}%`, size: 11, color: MUTED }),
+        ui.text({ content: `${state.volume}%`, size: 11, color: MUTED }),
         transportButton('+', () => void volumeBy(10), false, 'Increase volume'),
-        labeledButton(loading.value ? 'Refreshing…' : 'Refresh', () => void refresh(), 'outline', 'Refresh'),
       ]),
       ...(state.previewUrl
         ? [ui.media({ kind: 'audio', url: state.previewUrl, width: 300, height: 44 })]
@@ -345,12 +342,15 @@ void logseq.ready(async () => {
     if (mode) themeMode.value = mode
   })
 
-  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.42, height: 0.62, chrome: 'framed' }, () => {
+  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.42, height: 0.66, chrome: 'framed' }, () => {
     return ui.column({ gap: 12, padding: 4 }, [
       nowPlayingCard(),
       ui.text({ content: status.value, size: 12, color: tokenMissing.value ? failureColor() : soft(), lineHeight: 17 }),
       ui.column({ gap: 10, padding: 12, borderColor: line(), borderWidth: 1, cornerRadius: 14 }, [
-        ui.text({ content: 'PLAY A TRACK', size: 10, weight: 750, color: soft() }),
+        ui.row({ main: 'space-between', cross: 'center' }, [
+          ui.text({ content: 'PLAY A TRACK', size: 10, weight: 750, color: soft() }),
+          labeledButton(loading.value ? 'Refreshing…' : 'Refresh', () => void refresh(), 'outline', 'Refresh'),
+        ]),
         ui.row({ gap: 8, cross: 'end' }, [
           ui.column({ widthViewport: 0.24 }, [
             ui.input({

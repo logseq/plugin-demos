@@ -1396,7 +1396,7 @@ m.ready(async () => {
       s.value = !0;
       try {
         const p = await P(`/search?q=${encodeURIComponent(l)}&type=track&limit=4`);
-        a.value = (p?.tracks?.items ?? []).slice(0, 4).map(At).filter((v) => v.uri), t.value = a.value.length ? `Found ${a.value.length} tracks.` : "No matching tracks.";
+        a.value = (p?.tracks?.items ?? []).slice(0, 3).map(At).filter((v) => v.uri), t.value = a.value.length ? `Found ${a.value.length} tracks.` : "No matching tracks.";
       } catch (p) {
         t.value = p instanceof Error ? p.message : String(p);
       } finally {
@@ -1427,9 +1427,9 @@ m.ready(async () => {
   }
   function Ge() {
     const l = e.value, p = l.durationMs > 0 ? Math.max(0, Math.min(1, l.progressMs / l.durationMs)) : 0;
-    return d.column({ gap: 12, padding: 16, background: qt, borderColor: Ue, borderWidth: 1, cornerRadius: 18, shadow: !0 }, [
-      d.row({ gap: 14, cross: "center" }, [
-        l.imageUrl ? d.image({ url: l.imageUrl, alt: l.album || "Album artwork", width: 92, height: 92 }) : d.column({ width: 92, height: 92, background: "#1e293b", cornerRadius: 12, main: "center", cross: "center" }, [
+    return d.column({ gap: 10, padding: 14, background: qt, borderColor: Ue, borderWidth: 1, cornerRadius: 18, shadow: !0 }, [
+      d.row({ gap: 12, cross: "center" }, [
+        l.imageUrl ? d.image({ url: l.imageUrl, alt: l.album || "Album artwork", width: 80, height: 80 }) : d.column({ width: 80, height: 80, background: "#1e293b", cornerRadius: 12, main: "center", cross: "center" }, [
           d.text({ content: "♪", size: 34, color: R })
         ]),
         d.column({ gap: 5, shrink: 1 }, [
@@ -1446,16 +1446,13 @@ m.ready(async () => {
         ]),
         d.text({ content: ze(l.durationMs), size: 11, color: R })
       ]),
-      d.row({ gap: 10, main: "center", cross: "center" }, [
+      d.row({ gap: 8, main: "center", cross: "center", flexWrap: !0 }, [
         V("Prev", Ke, !1, "Previous track"),
         V(l.isPlaying ? "Pause" : "Play", Le, !0, "Play or pause"),
-        V("Next", Fe, !1, "Next track")
-      ]),
-      d.row({ gap: 8, main: "center", cross: "center", flexWrap: !0 }, [
+        V("Next", Fe, !1, "Next track"),
         V("−", () => void _e(-10), !1, "Decrease volume"),
-        d.text({ content: `Volume ${l.volume}%`, size: 11, color: R }),
-        V("+", () => void _e(10), !1, "Increase volume"),
-        X(r.value ? "Refreshing…" : "Refresh", () => void we(), "outline", "Refresh")
+        d.text({ content: `${l.volume}%`, size: 11, color: R }),
+        V("+", () => void _e(10), !1, "Increase volume")
       ]),
       ...l.previewUrl ? [d.media({ kind: "audio", url: l.previewUrl, width: 300, height: 44 })] : []
     ]);
@@ -1480,11 +1477,14 @@ m.ready(async () => {
   m.App.onThemeModeChanged((l) => {
     const p = Ee(l);
     p && (u.value = p);
-  }), await m.UI.popup({ key: "main", title: "Spotify Player", width: 0.42, height: 0.62, chrome: "framed" }, () => d.column({ gap: 12, padding: 4 }, [
+  }), await m.UI.popup({ key: "main", title: "Spotify Player", width: 0.42, height: 0.66, chrome: "framed" }, () => d.column({ gap: 12, padding: 4 }, [
     Ge(),
     d.text({ content: t.value, size: 12, color: w.value ? B() : k(), lineHeight: 17 }),
     d.column({ gap: 10, padding: 12, borderColor: S(), borderWidth: 1, cornerRadius: 14 }, [
-      d.text({ content: "PLAY A TRACK", size: 10, weight: 750, color: k() }),
+      d.row({ main: "space-between", cross: "center" }, [
+        d.text({ content: "PLAY A TRACK", size: 10, weight: 750, color: k() }),
+        X(r.value ? "Refreshing…" : "Refresh", () => void we(), "outline", "Refresh")
+      ]),
       d.row({ gap: 8, cross: "end" }, [
         d.column({ widthViewport: 0.24 }, [
           d.input({
