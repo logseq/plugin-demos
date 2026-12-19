@@ -133,6 +133,18 @@ void logseq.ready(async () => {
     return themeMode.value === 'dark' ? '#fca5a5' : '#dc2626'
   }
 
+  function cardSurface(): string {
+    return themeMode.value === 'dark' ? SURFACE : '#f8fafc'
+  }
+
+  function codeSurface(): string {
+    return themeMode.value === 'dark' ? '#020617' : '#eef2f7'
+  }
+
+  function codeInk(): string {
+    return themeMode.value === 'dark' ? TEXT : '#1e293b'
+  }
+
   function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline', accessibilityLabel = label): unknown {
     return ui.button({
       label: accessibilityLabel,
@@ -282,13 +294,13 @@ void logseq.ready(async () => {
   }
 
   function sourceCard(): unknown {
-    return ui.column({ gap: 8, padding: 12, background: SURFACE, borderColor: BORDER, borderWidth: 1, cornerRadius: 14 }, [
+    return ui.column({ gap: 10, padding: 14, background: cardSurface(), borderColor: line(), borderWidth: 1, cornerRadius: 16 }, [
       ui.row({ main: 'space-between', cross: 'center' }, [
-        ui.text({ content: 'Source', size: 13, weight: 700, color: TEXT }),
+        ui.text({ content: 'SOURCE CELL', size: 10, weight: 750, color: soft() }),
         ui.text({ content: sourceLabel.value, size: 11, color: MUTED }),
       ]),
-      ui.column({ height: 112, padding: 10, background: '#020617', borderColor: BORDER, borderWidth: 1, cornerRadius: 10 }, [
-        ui.text({ content: source.value ? clip(source.value, 700) : 'No code loaded.', size: 12, color: source.value ? TEXT : MUTED, mono: true, lineHeight: 17 }),
+      ui.column({ height: 126, padding: 12, background: codeSurface(), borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
+        ui.text({ content: source.value ? clip(source.value, 700) : 'No code loaded.', size: 12, color: source.value ? codeInk() : soft(), mono: true, lineHeight: 17 }),
       ]),
       ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
         labeledButton('Load block', () => void loadCurrentBlock(), 'outline', 'Load current block'),
@@ -302,13 +314,13 @@ void logseq.ready(async () => {
   }
 
   function outputCard(): unknown {
-    return ui.column({ gap: 8, padding: 12, background: SURFACE, borderColor: BORDER, borderWidth: 1, cornerRadius: 14 }, [
+    return ui.column({ gap: 10, padding: 14, background: cardSurface(), borderColor: line(), borderWidth: 1, cornerRadius: 16 }, [
       ui.row({ main: 'space-between', cross: 'center' }, [
         ui.text({ content: 'Output', size: 13, weight: 700, color: TEXT }),
         ui.text({ content: running.value ? 'running' : hasOutput.value ? outputOk.value ? 'success' : 'error' : 'idle', size: 11, color: running.value ? '#93c5fd' : outputOk.value ? '#86efac' : hasOutput.value ? '#fca5a5' : MUTED }),
       ]),
-      ui.column({ height: 158, padding: 10, background: '#020617', borderColor: BORDER, borderWidth: 1, cornerRadius: 10 }, [
-        ui.text({ content: output.value || 'Run a snippet to see stdout, errors, exit status, and elapsed time here.', size: 12, color: output.value ? TEXT : MUTED, mono: true, lineHeight: 17 }),
+      ui.column({ height: 148, padding: 12, background: codeSurface(), borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
+        ui.text({ content: output.value || 'Run a snippet to see stdout, errors, exit status, and elapsed time here.', size: 12, color: output.value ? codeInk() : soft(), mono: true, lineHeight: 17 }),
       ]),
       ui.row({ gap: 8, cross: 'center' }, [
         labeledButton('Append result block', () => void appendOutput(), 'outline', 'Append result block'),
@@ -328,19 +340,21 @@ void logseq.ready(async () => {
     if (mode) themeMode.value = mode
   })
 
-  await logseq.UI.popup({ key: 'main', title: 'Language REPL', width: 0.5, height: 0.82, chrome: 'framed' }, () => {
-    return ui.column({ gap: 10, padding: 2 }, [
+  await logseq.UI.popup({ key: 'main', title: 'Language REPL', width: 0.44, height: 0.68, chrome: 'framed' }, () => {
+    return ui.column({ gap: 12, padding: 4 }, [
       ui.text({ content: status.value, size: 12, color: status.value.includes('unavailable') || status.value.includes('failed') ? danger() : soft(), lineHeight: 17 }),
       sourceCard(),
-      ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
-        languageButton('python', 'Python'),
-        languageButton('clojure', 'Clojure'),
-        languageButton('ocaml', 'OCaml'),
-        labeledButton(running.value ? 'Running…' : 'Run', () => void run(), 'primary', 'Run source'),
+      ui.row({ main: 'space-between', cross: 'center', flexWrap: true }, [
+        ui.row({ gap: 8, cross: 'center' }, [
+          languageButton('python', 'Python'),
+          languageButton('clojure', 'Clojure'),
+          languageButton('ocaml', 'OCaml'),
+        ]),
+        labeledButton(running.value ? 'Running…' : 'Run cell', () => void run(), 'primary', 'Run source'),
       ]),
       outputCard(),
       ui.text({
-        content: 'Execution uses the configured local service and can run arbitrary code. Start only an executor you trust; the portable plugin itself never spawns processes.',
+        content: 'Runs through the configured local executor; start only one you trust.',
         size: 11,
         color: soft(),
         lineHeight: 16,
