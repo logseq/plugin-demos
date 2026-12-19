@@ -18,6 +18,8 @@ type Finding = {
   report?: string
 }
 
+type RawJournal = [uuid: string, day: number]
+
 type PageMeta = {
   id: number
   uuid: string
@@ -33,6 +35,11 @@ type BlockNode = {
   marker?: unknown
   children?: BlockNode[]
 }
+
+const JOURNAL_QUERY = `[:find ?uuid ?day
+  :where
+  [?page :block/uuid ?uuid]
+  [?page :block/journal-day ?day]]`
 
 const EDGE_QUERY = `[:find ?st ?su ?tt ?tu
   :where
@@ -96,22 +103,24 @@ function normalizeRows(rows: unknown): RawEdge[] {
   )
 }
 
+function normalizeJournalRows(rows: unknown): RawJournal[] {
+  return (Array.isArray(rows) ? rows : []).filter((row): row is RawJournal =>
+    Array.isArray(row) && row.length >= 2 && typeof row[0] === 'string' && typeof row[1] === 'number' && Number.isFinite(row[1])
+  ) as RawJournal[]
+}
+
 function normalizeConcept(title: string): string {
-  let normalized = title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+  let normalized = title.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '')
   if (normalized.length > 4 && normalized.endsWith('s')) normalized = normalized.slice(0, -1)
   return normalized
 }
 
-function looksJournal(page: PageMeta): boolean {
+function looksJournal(page: PageMeta, journalUuids: Set<string>): boolean {
+  if (journalUuids.has(page.uuid)) return true
   const explicitType = (page as any).type
   if (typeof explicitType === 'string' && explicitType) return explicitType === 'journal'
   const legacyJournal = (page as any)['journal?']
-  if (typeof legacyJournal === 'boolean') return legacyJournal
-  const value = `${page.title} ${page.name}`.toLowerCase()
-  return /\d{1,2}(st|nd|rd|th), \d{4}/.test(value)
-    || /(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(st|nd|rd|th)?,?\s+\d{4}/.test(value)
-    || /\d{1,2}\s+(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s+\d{4}/.test(value)
-    || /^\d{4}[-_]\d{2}[-_]\d{2}/.test(value)
+  return legacyJournal === true
 }
 
 function flattenBlocks(blocks: BlockNode[], output: string[] = [], depth = 0): string[] {
@@ -206,6 +215,7 @@ void logseq.ready(async () => {
         .filter((page) => page?.uuid && page.title)
       const pages = allPages.filter((page) => page.title !== STEWARD_PAGE)
       const rows = normalizeRows(await logseq.DB.q(EDGE_QUERY))
+      const journalUuids = new Set(normalizeJournalRows(await logseq.DB.q(JOURNAL_QUERY)).map(([uuid]) => uuid))
       const byUuid = new Map(allPages.map((page) => [page.uuid, page]))
       const inbound = new Map<string, Set<string>>()
       const outbound = new Map<string, Set<string>>()
@@ -228,7 +238,7 @@ void logseq.ready(async () => {
       const next: Finding[] = []
 
       const orphans = pages
-        .filter((page) => !looksJournal(page) && degree(page.uuid) === 0)
+        .filter((page) => !looksJournal(page, journalUuids) && degree(page.uuid) === 0)
         .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
         .slice(0, 4)
       for (const page of orphans) {
@@ -265,7 +275,7 @@ void logseq.ready(async () => {
 
       const conceptGroups = new Map<string, PageMeta[]>()
       for (const page of pages) {
-        if (looksJournal(page)) continue
+        if (looksJournal(page, journalUuids)) continue
         const key = normalizeConcept(page.title)
         if (!key) continue
         if (!conceptGroups.has(key)) conceptGroups.set(key, [])
@@ -289,7 +299,7 @@ void logseq.ready(async () => {
       }
 
       const entityCandidates = pages
-        .filter((page) => !looksJournal(page) && degree(page.uuid) >= 2)
+        .filter((page) => !looksJournal(page, journalUuids) && degree(page.uuid) >= 2)
         .sort((a, b) => degree(b.uuid) - degree(a.uuid))
         .slice(0, 8)
       let entityCount = 0
