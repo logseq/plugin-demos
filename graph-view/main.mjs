@@ -1524,7 +1524,7 @@ S.ready(async () => {
       f.set(O, (f.get(O) ?? 0) + 1), f.set(E, (f.get(E) ?? 0) + 1);
     const u = [...f.entries()].sort((O, E) => E[1] - O[1] || O[0].localeCompare(E[0])).slice(0, fe).map(([O]) => O);
     a && ce.test(a) && !u.includes(a) && (u.length >= fe ? u[u.length - 1] = a : u.push(a));
-    const d = new Set(u), h = l.filter(([O, E]) => d.has(O) && d.has(E)).slice(0, Qe);
+    const d = new Set(u), h = l.filter(([O, E]) => d.has(O) || d.has(E)).slice(0, Qe);
     return { rows: await J(h, u), degrees: f, scannedNodes: f.size };
   }
   async function ie() {

@@ -520,7 +520,7 @@ void logseq.ready(async () => {
       else selected.push(centerId)
     }
     const selectedSet = new Set(selected)
-    const shellPairs = sampled.filter(([source, target]) => selectedSet.has(source) && selectedSet.has(target)).slice(0, MAX_EDGES)
+    const shellPairs = sampled.filter(([source, target]) => selectedSet.has(source) || selectedSet.has(target)).slice(0, MAX_EDGES)
     const rows = await materializeRows(shellPairs, selected)
     return { rows, degrees: endpointFrequency, scannedNodes: endpointFrequency.size }
   }
