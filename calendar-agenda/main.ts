@@ -323,11 +323,15 @@ void logseq.ready(async () => {
     month.value = date.getMonth() + 1
     const selected = parseDayInt(selectedDay.value)
     selectedDay.value = dayInt(year.value, month.value, Math.min(selected.day, daysInMonth(year.value, month.value)))
+    journalUuid.value = ''
+    entries.value = []
     void loadCalendar()
   }
 
   function selectDay(day: number): void {
     selectedDay.value = day
+    journalUuid.value = ''
+    entries.value = []
     const parsed = parseDayInt(day)
     if (parsed.year !== year.value || parsed.month !== month.value) {
       year.value = parsed.year
