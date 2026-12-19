@@ -163,7 +163,7 @@ function layoutGraph(ids: string[], degrees: Record<string, number>, edges: Grap
   })
 }
 
-function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode: 'local' | 'global', depth: 1 | 2, query: string, globalDegrees?: Map<string, number>, scannedNodes = 0): GraphModel {
+function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode: 'local' | 'global', depth: 1 | 2, query: string, globalDegrees?: Map<string, number>, scannedNodes = 0, pinnedSelection?: Set<string>): GraphModel {
   const titles: Record<string, string> = {}
   const degrees: Record<string, number> = {}
   const unique = new Map<string, GraphEdge>()
@@ -230,8 +230,10 @@ function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode
   }
 
   const totalCandidateCount = candidateIds.size
-  let selected = [...candidateIds]
-  if (selected.length > MAX_NODES) {
+  let selected = pinnedSelection
+    ? [...candidateIds].filter((id) => pinnedSelection.has(id))
+    : [...candidateIds]
+  if (!pinnedSelection && selected.length > MAX_NODES) {
     const rank = (a: string, b: string) => {
       if (a === centerId) return -1
       if (b === centerId) return 1
@@ -856,7 +858,7 @@ void logseq.ready(async () => {
       const local = !global && centerEntity !== null ? await localEdgeRows(centerId, depth.value, centerEntity) : null
       let edges = global ? global.rows : local?.rows ?? []
       const chosenCenter = centerId || edges[0]?.[1] || ''
-      const build = (rows: RawEdge[]) => buildModel(rows, chosenCenter, centerTitle, mode.value, depth.value, query.value, global?.degrees, global?.scannedNodes ?? 0)
+      const build = (rows: RawEdge[], pinnedSelection?: Set<string>) => buildModel(rows, chosenCenter, centerTitle, mode.value, depth.value, query.value, global?.degrees, global?.scannedNodes ?? 0, pinnedSelection)
       let nextModel = build(edges)
 
       /* Shell links among second-hop pages depend on the filtered visual
@@ -875,7 +877,7 @@ void logseq.ready(async () => {
           const merged = mergeRows(edges, shellRows)
           if (merged.length !== edges.length) {
             edges = merged
-            nextModel = build(edges)
+            nextModel = build(edges, new Set(nextModel.nodes.map((node) => node.id)))
           }
         }
       }
