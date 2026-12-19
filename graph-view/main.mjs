@@ -1497,9 +1497,9 @@ j.ready(async () => {
     if (!d.length) return { pairs: [], rawCount: 0 };
     const g = Ee(c, u, f), h = [];
     if (le(await j.DB.datascriptQuery(g, d), h), !h.length) return { pairs: [], rawCount: 0 };
-    const w = ue(h);
-    return w.sort(F), {
-      pairs: w,
+    const w = [...h].sort(F);
+    return {
+      pairs: ue(h),
       rawCount: h.length,
       after: w[w.length - 1]
     };

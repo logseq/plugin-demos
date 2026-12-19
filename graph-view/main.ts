@@ -487,12 +487,15 @@ void logseq.ready(async () => {
     const raw: EdgePair[] = []
     collectEdgePairs(await logseq.DB.datascriptQuery(queryText, validIds), raw)
     if (!raw.length) return { pairs: [], rawCount: 0 }
-    const pairs = normalizePairs(raw)
-    pairs.sort(compareEntityPairs)
+    /* Keep the cursor from the unfiltered raw page. Self-links are rendered
+       away later, but they still occupy positions in the database ordering;
+       using only normalized pairs here can drop every row and restart the
+       same full page forever. */
+    const sortedRaw = [...raw].sort(compareEntityPairs)
     return {
-      pairs,
+      pairs: normalizePairs(raw),
       rawCount: raw.length,
-      after: pairs[pairs.length - 1],
+      after: sortedRaw[sortedRaw.length - 1],
     }
   }
 
