@@ -232,7 +232,7 @@ function evaluateBlack(): number {
       const piece = rows[row][column]
       if (!piece) continue
       const index = row * 8 + column
-      const tableIndex = piece.color === 'w' ? mirrorIndex(index) : index
+      const tableIndex = piece.color === 'b' ? mirrorIndex(index) : index
       const value = pieceValues[piece.type] + (squareTables[piece.type]?.[tableIndex] ?? 0)
       score += piece.color === 'b' ? value : -value
     }

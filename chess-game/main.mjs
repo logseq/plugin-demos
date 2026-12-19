@@ -3738,7 +3738,7 @@ function ms() {
     for (let n = 0; n < e[t].length; n += 1) {
       const i = e[t][n];
       if (!i) continue;
-      const s = t * 8 + n, o = i.color === "w" ? _s(s) : s, a = Ae[i.type] + (ys[i.type]?.[o] ?? 0);
+      const s = t * 8 + n, o = i.color === "b" ? _s(s) : s, a = Ae[i.type] + (ys[i.type]?.[o] ?? 0);
       r += i.color === "b" ? a : -a;
     }
   return r;
