@@ -224,7 +224,6 @@ void logseq.ready(async () => {
   )
   const next = () => action('Next track', () => spotify('/me/player/next', 'POST'))
   const previous = () => action('Previous track', () => spotify('/me/player/previous', 'POST'))
-  let lastVolumeBucket = -1
   let pendingVolume: number | null = null
   let writingVolume = false
   function queueVolumeWrite(nextVolume: number): void {
@@ -251,8 +250,6 @@ void logseq.ready(async () => {
     if (typeof event.value !== 'number') return
     const bucket = Math.max(0, Math.min(100, Math.round(event.value * 20) * 5))
     player.value = { ...player.value, volume: bucket }
-    if (bucket === lastVolumeBucket) return
-    lastVolumeBucket = bucket
     queueVolumeWrite(bucket)
   }
 
