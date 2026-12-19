@@ -331,19 +331,9 @@ void logseq.ready(async () => {
         [(clojure.string/includes? ?tlow ${literal})])`
   }
 
-  function distinctEdgeQuery(filters = ''): string {
-    return `[:find (distinct ?edge)
-      :where
-      [?b :block/page ?sp]
-      [?b :block/refs ?tp]
-      [?sp :block/uuid ?su]
-      [?tp :block/uuid ?tu]
-      [?tp :block/name ?tn]
-      ${filters}
-      [(tuple ?su ?tu) ?edge]]`
-  }
+  const EDGE_PAGE_SIZE = 160
 
-  function scopedEdgeQuery(ids: string[], mode: 'either' | 'both'): string | null {
+  function scopedEdgeQuery(ids: string[], mode: 'either' | 'both', after?: EdgePair): string | null {
     const valid = [...new Set(ids.filter((id) => UUID_PATTERN.test(id)))]
     if (!valid.length) return null
     const literals = valid.map((id) => `#uuid "${id}"`).join(' ')
@@ -353,8 +343,21 @@ void logseq.ready(async () => {
       : `(or-join [?su ?tu ?ids]
         [(contains? ?ids ?su)]
         [(contains? ?ids ?tu)])`
-    return distinctEdgeQuery(`[(ground #{${literals}}) ?ids]
-      ${predicate}`)
+    const pagination = after
+      ? `[(tuple #uuid "${after[0]}" #uuid "${after[1]}") ?floor]
+        [(> ?edge ?floor)]`
+      : ''
+    return `[:find (min ${EDGE_PAGE_SIZE} ?edge)
+      :where
+      [?b :block/page ?sp]
+      [?b :block/refs ?tp]
+      [?sp :block/uuid ?su]
+      [?tp :block/uuid ?tu]
+      [?tp :block/name ?tn]
+      [(ground #{${literals}}) ?ids]
+      ${predicate}
+      ${pagination}
+      [(tuple ?su ?tu) ?edge]]`
   }
 
   function collectEdgePairs(value: unknown, output: EdgePair[]): void {
@@ -387,26 +390,21 @@ void logseq.ready(async () => {
   }
 
   async function queryScopedEdgePairs(ids: string[], mode: 'either' | 'both'): Promise<EdgePair[]> {
-    const queryText = scopedEdgeQuery(ids, mode)
-    return queryText ? queryEdgePairs(queryText) : []
-  }
-
-  function resourceLimited(cause: unknown): boolean {
-    return String(cause instanceof Error ? cause.message : cause).includes('Resource_limit')
-  }
-
-  /* Sampling normally makes replies bounded. Keep adaptive splitting as a
-     fail-fast contract fallback for hosts or database shapes where a scoped
-     sample is still too large. */
-  async function queryScopedEdgePairsAdaptive(ids: string[], mode: 'either' | 'both', depth = 0): Promise<EdgePair[]> {
-    try {
-      return await queryScopedEdgePairs(ids, mode)
-    } catch (cause) {
-      if (!resourceLimited(cause) || ids.length <= 1 || depth >= 5) throw cause
-      const middle = Math.ceil(ids.length / 2)
-      const left = await queryScopedEdgePairsAdaptive(ids.slice(0, middle), mode, depth + 1)
-      const right = await queryScopedEdgePairsAdaptive(ids.slice(middle), mode, depth + 1)
-      return mergePairs(left, right)
+    /* Deterministic min-pagination keeps every reply bounded while still
+       covering small neighborhoods completely. Repeating one reference many
+       times cannot consume the whole result: once a duplicate edge reaches the
+       page boundary it is excluded by the tuple floor on the next request. */
+    let pairs: EdgePair[] = []
+    let after: EdgePair | undefined
+    for (;;) {
+      const queryText = scopedEdgeQuery(ids, mode, after)
+      if (!queryText) return pairs
+      const raw: EdgePair[] = []
+      collectEdgePairs(await logseq.DB.q(queryText), raw)
+      if (!raw.length) return pairs
+      after = raw[raw.length - 1]
+      pairs = mergePairs(pairs, raw)
+      if (raw.length < EDGE_PAGE_SIZE || pairs.length >= MAX_EDGES) return pairs.slice(0, MAX_EDGES)
     }
   }
 
@@ -508,23 +506,23 @@ void logseq.ready(async () => {
   }
 
   async function localEdgeRows(centerId: string, localDepth: 1 | 2): Promise<RawEdge[]> {
-    const firstPairs = await queryScopedEdgePairsAdaptive([centerId], 'either')
+    const firstPairs = await queryScopedEdgePairs([centerId], 'either')
     const firstRows = await materializeRows(firstPairs, [centerId])
     if (!firstRows.length) return firstRows
     const direct = directNeighbors(firstRows, centerId)
     const depthOneIds = [centerId, ...direct.slice(0, MAX_NODES - 1).map((neighbor) => neighbor.id)]
-    const depthOneRows = await materializeRows(await queryScopedEdgePairsAdaptive(depthOneIds, 'both'))
+    const depthOneRows = await materializeRows(await queryScopedEdgePairs(depthOneIds, 'both'))
     if (localDepth === 1) return mergeRows(firstRows, depthOneRows)
 
     const expansionIds = [centerId, ...direct.slice(0, LOCAL_EXPANSION_LIMIT).map((neighbor) => neighbor.id)]
-    const touchingRows = await materializeRows(await queryScopedEdgePairsAdaptive(expansionIds, 'either'))
+    const touchingRows = await materializeRows(await queryScopedEdgePairs(expansionIds, 'either'))
     const titles = new Map<string, string>()
     for (const row of touchingRows) {
       titles.set(row[1], row[0] || row[1])
       titles.set(row[3], row[2] || row[3])
     }
     const selectedIds = rankedCandidateIds(touchingRows, centerId, titles).slice(0, MAX_NODES)
-    const selectedRows = await materializeRows(await queryScopedEdgePairsAdaptive(selectedIds, 'both'))
+    const selectedRows = await materializeRows(await queryScopedEdgePairs(selectedIds, 'both'))
     return mergeRows(firstRows, touchingRows, selectedRows)
   }
 
