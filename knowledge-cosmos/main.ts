@@ -245,6 +245,7 @@ void logseq.ready(async () => {
   const narration = logseq.state('Select a landmark and its guide will speak from the page content.')
   const narrationMode = logseq.state('offline echo')
   const narrationBusy = logseq.state(false)
+  const viewVersion = logseq.state(0)
   const hostViewport = { width: 1280, height: 820 }
   let pickTargets: ProjectedNode[] = []
   let pointerStart: {
@@ -768,6 +769,7 @@ void logseq.ready(async () => {
   await logseq.UI.popup(
     { key: 'main', title: 'Knowledge Cosmos', width: 1, height: 1, chrome: 'frameless' },
     () => {
+      void viewVersion.value
       const data = model.value
       const m = metrics()
       const projected = projectedNodes()
