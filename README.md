@@ -75,6 +75,7 @@ serving both files.
   backdrop-material tokens.
 - `iawriter` — data-only typography-centered port with bundled iA Writer
   font assets and license files.
+- [`intelligent-ui`](intelligent-ui/) — group simple query results locally by page or optionally by topic with ChatGPT.
 - `ai-assistant` — OpenAI-compatible streaming chat over explicitly captured
   selected blocks or the current page, using the host-mediated network
   capability.
