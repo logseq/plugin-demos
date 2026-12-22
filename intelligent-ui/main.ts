@@ -33,14 +33,25 @@ function topics(response: string, count: number): Group[] {
   return groups
 }
 
-async function render(slot: string, query: string) {
+async function sourceQuery(query: string, blockUuid: string): Promise<string> {
+  const currentPage = /<%\s*current page\s*%>/gi
+  if (!query.match(currentPage)) return query
+  const block = await logseq.Editor.getBlock(blockUuid)
+  if (!block?.page?.id) throw new Error('Missing source page')
+  const page = await logseq.Editor.getPage(block.page.id)
+  const title = page?.title || page?.name
+  if (!title) throw new Error('Missing source page title')
+  return query.replace(currentPage, () => `[[${title}]]`)
+}
+
+async function render(slot: string, query: string, blockUuid: string) {
   const show = (children: UiTree[]) => logseq.UI.setTree(slot, column({ gap: 10, padding: 12 }, children))
-  const refresh = button({ label: 'Refresh', variant: 'ghost', onPress: () => render(slot, query) })
+  const refresh = button({ label: 'Refresh', variant: 'ghost', onPress: () => render(slot, query, blockUuid) })
   if (!query) return show([text('Add a query after the comma, e.g. {{renderer :intelligent-ui, (task TODO)}}')])
 
   let results: Block[]
   try {
-    const rows = await logseq.DB.querySimple<Block[]>({ text: query })
+    const rows = await logseq.DB.querySimple<Block[]>({ text: await sourceQuery(query, blockUuid) })
     if (!Array.isArray(rows)) throw new Error()
     results = rows
   } catch (error) {
@@ -103,8 +114,8 @@ async function render(slot: string, query: string) {
   return display(pages)
 }
 
-void logseq.ready(() => logseq.Editor.onMacroRenderer(({ slot, arguments: args }) => {
-  if (typeof slot === 'string' && Array.isArray(args) && args[0] === ':intelligent-ui') {
-    return render(slot, args.slice(1).join(',').trim())
+void logseq.ready(() => logseq.Editor.onMacroRenderer(({ slot, blockUuid, arguments: args }) => {
+  if (typeof slot === 'string' && typeof blockUuid === 'string' && Array.isArray(args) && args[0] === ':intelligent-ui') {
+    return render(slot, args.slice(1).join(',').trim(), blockUuid)
   }
 }))
