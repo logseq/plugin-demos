@@ -1,4 +1,4 @@
-import { logseq, type UiTree } from '@logseq/libs'
+import { logseq, PluginError, type UiTree } from '@logseq/libs'
 
 type Block = { title?: string; content?: string; page?: { title?: string; name?: string } }
 type Group = { title: string; ids: number[] }
@@ -43,8 +43,11 @@ async function render(slot: string, query: string) {
     const rows = await logseq.DB.querySimple<Block[]>({ text: query })
     if (!Array.isArray(rows)) throw new Error()
     results = rows
-  } catch {
-    return show([text('Could not run this query.'), refresh])
+  } catch (error) {
+    const message = error instanceof PluginError && error.code === 'Resource_limit'
+      ? 'Too many results for the plugin. Narrow the query and try again.'
+      : 'Could not run this query.'
+    return show([text(message), refresh])
   }
   if (!results.length) return show([text('No matching blocks'), refresh])
 

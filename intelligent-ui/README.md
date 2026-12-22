@@ -9,7 +9,7 @@ In a block, enter `{{renderer :intelligent-ui, (task TODO)}}` or substitute
 the body of a simple query. Broad text searches can match the query block
 itself. Refresh reruns the query.
 
-The first 20 matches appear locally by page with up to 240 code points per
+The full result must fit the host query limit. The first 20 matches appear locally by page with up to 240 code points per
 title. For topic grouping, install the optional desktop helper described in
 the SDK guide and enable plan usage in Settings → AI. Group with ChatGPT
 opens an editable prompt containing indexed titles. Review before sending.
