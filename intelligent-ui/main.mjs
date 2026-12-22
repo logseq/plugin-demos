@@ -111,7 +111,7 @@ function D(e, t = !1) {
   const n = Object.entries(r);
   n.length > 32 && i("Resource_limit");
   for (const [o, s] of n)
-    U(o), s === null ? t || i("Invalid_request") : typeof s != "string" && typeof s != "number" && typeof s != "boolean" && i("Unsupported");
+    R(o), s === null ? t || i("Invalid_request") : typeof s != "string" && typeof s != "number" && typeof s != "boolean" && i("Unsupported");
   return Object.fromEntries(n);
 }
 function Te(e) {
@@ -144,7 +144,7 @@ function ye(e) {
   const t = f(e);
   return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((r) => r !== "properties")) && i("Invalid_request"), D("properties" in t ? t.properties : {});
 }
-function U(e) {
+function R(e) {
   return (typeof e != "string" || !e.length || !/^[a-zA-Z0-9_-]+$/.test(e)) && i("Invalid_request"), k(e) > 64 && i("Resource_limit"), e;
 }
 function P(e) {
@@ -175,7 +175,7 @@ function se(e) {
     () => x.delete(e)
   ), e;
 }
-class Re extends Promise {
+class Ue extends Promise {
   then(t, r) {
     return se(super.then(t, r));
   }
@@ -187,8 +187,8 @@ function c(e) {
   });
   return se(t);
 }
-function Ue(e) {
-  return e !== void 0 && typeof e != "function" ? Promise.reject(new I("Unsupported")) : ee ? e === void 0 ? Promise.resolve() : Promise.reject(new I("Unsupported")) : new Re(
+function Re(e) {
+  return e !== void 0 && typeof e != "function" ? Promise.reject(new I("Unsupported")) : ee ? e === void 0 ? Promise.resolve() : Promise.reject(new I("Unsupported")) : new Ue(
     (t, r) => te.push({ callback: e, resolve: t, reject: r })
   );
 }
@@ -639,7 +639,7 @@ function Ye(e) {
   });
 }
 const W = /* @__PURE__ */ new Map();
-let R = null;
+let U = null;
 function et(e) {
   if (e === void 0) return {};
   (!e || typeof e != "object" || Array.isArray(e)) && i("Invalid_request");
@@ -682,16 +682,16 @@ async function me(e, t) {
   });
 }
 function rt() {
-  if (!R) {
+  if (!U) {
     const e = j(
       "network",
       (t) => tt(t)
     );
-    R = e, e.catch(() => {
-      R === e && (R = null);
+    U = e, e.catch(() => {
+      U === e && (U = null);
     });
   }
-  return R;
+  return U;
 }
 function nt(e, t) {
   const r = f(t), n = ["key", "title", "width", "height", "chrome"];
@@ -720,7 +720,7 @@ function ve(e) {
   };
 }
 const q = v({
-  ready: Ue,
+  ready: Re,
   get baseInfo() {
     return E || i("Invalid_request"), E;
   },
@@ -738,7 +738,7 @@ const q = v({
       const o = f(r);
       Array.isArray(o) || i("Invalid_request"), o.length > 32 && i("Resource_limit");
       for (const s of o)
-        (!s || typeof s != "object" || Array.isArray(s)) && i("Invalid_request"), U(s.name);
+        (!s || typeof s != "object" || Array.isArray(s)) && i("Invalid_request"), R(s.name);
       return b("createTagWithProperties", e, n, o);
     },
     upsertProperty(e, t = {}, r = {}) {
@@ -922,7 +922,7 @@ const q = v({
       const a = "properties" in s ? s.properties : {};
       (!a || typeof a != "object" || Array.isArray(a)) && i("Invalid_request"), Object.keys(a).length > 32 && i("Resource_limit");
       for (const [u, y] of Object.entries(a))
-        U(u), y !== null && !["string", "number", "boolean"].includes(typeof y) && i("Unsupported");
+        R(u), y !== null && !["string", "number", "boolean"].includes(typeof y) && i("Unsupported");
       return c(
         (u) => u.updateBlock(
           n,
@@ -932,7 +932,7 @@ const q = v({
       );
     },
     upsertBlockProperty(e, t, r, n) {
-      const o = l(e), s = U(t), a = f(r);
+      const o = l(e), s = R(t), a = f(r);
       if (a === null && i("Invalid_request"), Array.isArray(a) || n?.reset || n?.entityId) {
         const u = f(n ?? {});
         for (const [y, m] of Object.entries(u))
@@ -949,7 +949,7 @@ const q = v({
       return typeof a != "string" && typeof a != "number" && typeof a != "boolean" && i("Unsupported"), xe(n, ["reset", "entityId"], !0), c((u) => u.upsertBlockProperty(o, s, a));
     },
     removeBlockProperty(e, t) {
-      const r = l(e), n = U(t);
+      const r = l(e), n = R(t);
       return c((o) => o.removeBlockProperty(r, n));
     },
     getPageLinkedReferences(e) {
@@ -1290,8 +1290,8 @@ async function at(e, t) {
   if (!e.match(r)) return e;
   const n = await q.Editor.getBlock(t);
   if (!n?.page?.id) throw new Error("Missing source page");
-  const o = await q.Editor.getPage(n.page.id), s = o?.title || o?.name;
-  if (!s) throw new Error("Missing source page title");
+  const s = (await q.Editor.getPage(n.page.id))?.uuid;
+  if (!s) throw new Error("Missing source page UUID");
   return e.replace(r, () => `[[${s}]]`);
 }
 async function Pe(e, t, r) {

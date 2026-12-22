@@ -51,9 +51,9 @@ async function sourceQuery(query: string, blockUuid: string): Promise<string> {
   const block = await logseq.Editor.getBlock(blockUuid)
   if (!block?.page?.id) throw new Error('Missing source page')
   const page = await logseq.Editor.getPage(block.page.id)
-  const title = page?.title || page?.name
-  if (!title) throw new Error('Missing source page title')
-  return query.replace(currentPage, () => `[[${title}]]`)
+  const uuid = page?.uuid
+  if (!uuid) throw new Error("Missing source page UUID")
+  return query.replace(currentPage, () => `[[${uuid}]]`)
 }
 
 async function render(slot: string, query: string, blockUuid: string) {
