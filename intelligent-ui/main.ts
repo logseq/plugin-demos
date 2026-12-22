@@ -51,9 +51,15 @@ async function sourceQuery(query: string, blockUuid: string): Promise<string> {
   const block = await logseq.Editor.getBlock(blockUuid)
   if (!block?.page?.id) throw new Error('Missing source page')
   const page = await logseq.Editor.getPage(block.page.id)
-  const uuid = page?.uuid
-  if (!uuid) throw new Error("Missing source page UUID")
-  return query.replace(currentPage, () => `[[${uuid}]]`)
+  if (!page?.uuid) throw new Error('Missing source page UUID')
+  // Only the page operator resolves UUIDs. Other DSL operands use the
+  // title, including journal dates in between and page-valued properties.
+  return query.replace(currentPage, (_, offset: number) => {
+    const pageFilter = /\(\s*page\s+$/i.test(query.slice(0, offset))
+    const value = pageFilter ? page.uuid : page.title || page.name
+    if (!value) throw new Error('Missing source page title')
+    return `[[${value}]]`
+  })
 }
 
 async function render(slot: string, query: string, blockUuid: string) {

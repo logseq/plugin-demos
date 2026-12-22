@@ -246,7 +246,7 @@ function He(e) {
   for (const r of Object.keys(t)) r !== "text" && i("Unsupported");
   return c((r) => r.querySimple(t));
 }
-const ae = /* @__PURE__ */ new Map(), F = /* @__PURE__ */ new Map(), G = /* @__PURE__ */ new Map();
+const ae = /* @__PURE__ */ new Map(), L = /* @__PURE__ */ new Map(), G = /* @__PURE__ */ new Map();
 function Me(e) {
   let t = "";
   for (const r of e) t += `${r.length}:${r}`;
@@ -262,16 +262,16 @@ function Ve(e) {
 function Ge(e, t, r) {
   const n = Me(e);
   r.set(n, t);
-  let o = F.get(n);
+  let o = L.get(n);
   return o || (o = Ve((s) => {
     const a = ae.get(n);
     if (a) return a(s);
-  }), F.set(n, o)), o;
+  }), L.set(n, o)), o;
 }
 function _e(e) {
   ae.delete(e);
-  const t = F.get(e);
-  return t ? (F.delete(e), t) : null;
+  const t = L.get(e);
+  return t ? (L.delete(e), t) : null;
 }
 function Ie(e) {
   e.length !== 0 && Promise.all(e).then((t) => c((r) => r.releaseCallbacks(t))).catch(
@@ -281,7 +281,7 @@ function Ie(e) {
     ])
   );
 }
-function Le(e, t) {
+function Fe(e, t) {
   const r = G.get(e), n = [];
   for (const o of t.keys())
     if (!r || !r.has(o)) {
@@ -290,7 +290,7 @@ function Le(e, t) {
     }
   Ie(n);
 }
-function Fe(e, t) {
+function Le(e, t) {
   const r = [];
   for (const n of [...G.get(e) ?? []])
     if (!t.has(n)) {
@@ -300,9 +300,9 @@ function Fe(e, t) {
   for (const [n, o] of t) ae.set(n, o);
   t.size === 0 ? G.delete(e) : G.set(e, new Set(t.keys())), Ie(r);
 }
-async function L(e, t, r, n) {
+async function F(e, t, r, n) {
   if (t > 64 && i("Resource_limit"), e !== null && typeof e == "object" && $.has(e))
-    return await L(e.value, t, r, n);
+    return await F(e.value, t, r, n);
   if (typeof e == "function")
     return { slot: await Ge(r, e, n) };
   if (e === null || typeof e == "boolean") return e;
@@ -314,7 +314,7 @@ async function L(e, t, r, n) {
     e.length > 512 && i("Resource_limit");
     const o = [];
     for (let s = 0; s < e.length; s++)
-      o.push(await L(e[s], t + 1, [...r, String(s)], n));
+      o.push(await F(e[s], t + 1, [...r, String(s)], n));
     return o;
   }
   if (typeof e == "object") {
@@ -324,7 +324,7 @@ async function L(e, t, r, n) {
     for (const a of Object.keys(e)) {
       k(a) > 128 && i("Resource_limit");
       const u = e[a];
-      u !== void 0 && (s[a] = await L(u, t + 1, [...r, a], n));
+      u !== void 0 && (s[a] = await F(u, t + 1, [...r, a], n));
     }
     return s;
   }
@@ -344,10 +344,10 @@ function qe() {
 async function ue(e, t) {
   const r = /* @__PURE__ */ new Map();
   try {
-    const n = await L(await t(), 0, [e], r);
-    await c((o) => o.setUiTree(e, n)), Fe(e, r);
+    const n = await F(await t(), 0, [e], r);
+    await c((o) => o.setUiTree(e, n)), Le(e, r);
   } catch (n) {
-    throw Le(e, r), n;
+    throw Fe(e, r), n;
   }
 }
 async function Ze() {
@@ -1290,9 +1290,13 @@ async function at(e, t) {
   if (!e.match(r)) return e;
   const n = await q.Editor.getBlock(t);
   if (!n?.page?.id) throw new Error("Missing source page");
-  const s = (await q.Editor.getPage(n.page.id))?.uuid;
-  if (!s) throw new Error("Missing source page UUID");
-  return e.replace(r, () => `[[${s}]]`);
+  const o = await q.Editor.getPage(n.page.id);
+  if (!o?.uuid) throw new Error("Missing source page UUID");
+  return e.replace(r, (s, a) => {
+    const y = /\(\s*page\s+$/i.test(e.slice(0, a)) ? o.uuid : o.title || o.name;
+    if (!y) throw new Error("Missing source page title");
+    return `[[${y}]]`;
+  });
 }
 async function Pe(e, t, r) {
   const n = (h) => q.UI.setTree(e, ke({ gap: 10, padding: 12 }, h)), o = X({ label: "Refresh", variant: "ghost", onPress: () => Pe(e, t, r) });
