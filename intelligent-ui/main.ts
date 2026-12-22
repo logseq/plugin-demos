@@ -1,18 +1,30 @@
 import { logseq, PluginError, type UiTree } from '@logseq/libs'
 
-type Block = { title?: string; content?: string; page?: { title?: string; name?: string } }
+type Block = { title?: string; content?: string; page?: { id?: number; title?: string; name?: string } }
 type Group = { title: string; ids: number[] }
 const { column, row, text, button } = logseq.ui
 const limit = 20
 
 function byPage(blocks: Block[]): Group[] {
-  const pages = new Map<string, number[]>()
+  const pages = new Map<number | string, Group>()
   blocks.forEach(({ page }, index) => {
     const title = page?.title || page?.name || 'Other'
-    if (!pages.has(title)) pages.set(title, [])
-    pages.get(title)!.push(index)
+    const key = page?.id ?? title
+    let group = pages.get(key)
+    if (!group) {
+      group = { title, ids: [] }
+      pages.set(key, group)
+    }
+    group.ids.push(index)
   })
-  return Array.from(pages, ([title, ids]) => ({ title, ids }))
+  const groups = Array.from(pages.values())
+  const labels = groups.map(group => group.title)
+  for (const [key, group] of pages) {
+    if (labels.indexOf(group.title) !== labels.lastIndexOf(group.title)) {
+      group.title += ' · ' + key
+    }
+  }
+  return groups
 }
 
 // Only accept a partition of the displayed blocks. The model supplies
