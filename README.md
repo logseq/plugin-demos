@@ -65,6 +65,7 @@ serving both files.
 
 ## Plugins
 
+- [Herdr](herdr-logseq/) — chat with Herdr Core sessions in a native split pane. Input is opt-in and conversations stay out of the graph.
 - [`herdr-agents`](herdr-agents/) — live `#Agent` blocks with nested children and Lead conversations through native comments.
 - `hello-panel` — exercises the full vertical slice: panel surface,
   declarative tree with live updates, editor command, settings schema

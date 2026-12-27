@@ -1,0 +1,9 @@
+{
+  "id": "herdr-logseq",
+  "name": "Herdr",
+  "version": "1.0.0",
+  "main": "main.mjs",
+  "description": "Browse Herdr Core terminals, follow output and send input to selected sessions.",
+  "capabilities": ["editor-command", "network"],
+  "network": { "domains": ["127.0.0.1"], "privateNetwork": true }
+}
