@@ -1,8 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { run } from './main.mjs'
+const id = process.env.SESSION_BUNDLE || 'rex-logseq'
+const { run } = await import(id === 'rex-logseq' ? './main.mjs' : '../logseq-agents/main.mjs')
 
-test('Rex targets the selected terminal, serializes captures and releases hidden channels', async () => {
+test(id + ' targets the selected terminal and releases hidden channels', async () => {
   const key = ':1'
   let dispatch, event, tree
   const commands = [],
@@ -11,7 +12,7 @@ test('Rex targets the selected terminal, serializes captures and releases hidden
   const host = {
     getHostInfo: async () => ({ preferences: { themeMode: 'light' } }),
     getPluginInfo: async () => ({
-      id: 'rex-logseq',
+      id,
       runtime: 'quickjs',
       grantedCapabilities: ['editor_command', 'local_services'],
       workspace: { version: 1, granted: true, operations: ['UI.paneFactory.v2', 'UI.paneFactory.v3'] },
@@ -33,10 +34,14 @@ test('Rex targets the selected terminal, serializes captures and releases hidden
       commands.push(args)
       const result =
         args[0] === 'ls'
-          ? { sessions: [{ session_id: 'session:one', label: 'Test' }] }
+          ? { sessions: [{ session_id: 'session:one', label: 'Workspace · Logseq · Integration' }] }
           : {
               blocks: [
-                { block_id: 'block:hidden', creator_name: 'com.superlogical.terminal', placement: 'hidden' },
+                {
+                  block_id: 'block:hidden',
+                  creator_name: 'com.superlogical.terminal',
+                  placement: 'hidden',
+                },
                 { block_id: 'block:two', creator_name: 'com.superlogical.terminal', placement: 'placed' },
               ],
             }
@@ -84,6 +89,25 @@ test('Rex targets the selected terminal, serializes captures and releases hidden
     ['send', '-b', 'block:two', '--', '-print 你好'],
     ['send-key', '-b', 'block:two', 'enter'],
   ])
+  assert.ok(find('Integration #two'))
+  await dispatch({ action: find('text-input').onChange.slot, args: { value: 'one\ntwo' } })
+  await press('Send')
+  assert.ok(find('Run lines'))
+  assert.equal(commands.length, 4)
+  await press('Cancel')
+  await press('Stop')
+  assert.match(JSON.stringify(tree), /Ctrl\+C to Integration #two/)
+  assert.equal(find('text-input').value, 'one\ntwo')
+  await press('Cancel')
+  await press('Send')
+  await press('Run lines')
+  await settle()
+  assert.deepEqual(commands.slice(4), [
+    ['send', '-b', 'block:two', '--', 'one'],
+    ['send-key', '-b', 'block:two', 'enter'],
+    ['send', '-b', 'block:two', '--', 'two'],
+    ['send-key', '-b', 'block:two', 'enter'],
+  ])
   await press('Stop')
   await press('Interrupt now')
   await settle()
@@ -94,6 +118,23 @@ test('Rex targets the selected terminal, serializes captures and releases hidden
   await event(3, 'stdout', 'late')
   await event(3, 'exit', '', 0)
   assert.doesNotMatch(JSON.stringify(tree), /late/)
+  if (id === 'logseq-agents') {
+    await dispatch({ opened: true, visible: true })
+    await settle()
+    await dispatch({ action: find('text-input').onChange.slot, args: { value: 'draft for terminal' } })
+    await press('Pi Roam')
+    assert.equal(find('text-input').value, '')
+    assert.ok(find('Connect'))
+    await press('Rex')
+    await settle()
+    assert.equal(find('text-input').value, 'draft for terminal')
+    assert.equal(commands.filter((c) => c[0] === 'ls').length, 1)
+    await press('Hide sessions')
+    assert.ok(find('Sessions'))
+    assert.equal(find('text-input').value, 'draft for terminal')
+    await dispatch({ opened: false })
+    return
+  }
   await dispatch({ opened: true, visible: true })
   await settle()
   for (let tick = 0; tick < 9; tick++) await event(-1, 'tick')

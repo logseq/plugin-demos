@@ -97,7 +97,13 @@ export class ChordRoamClient implements RoamClient {
             const main = mainOf(row.presence.summary)
             const subtitle = path.length === 0 ? undefined : path.join(' / ')
             this.sessions.set(row.workspace, { title, ...(subtitle === undefined ? {} : { subtitle }), main })
-            found.push({ id: row.workspace, title, ...(subtitle === undefined ? {} : { subtitle }) })
+            found.push({
+              id: row.workspace,
+              title,
+              ...(subtitle === undefined ? {} : { subtitle }),
+              updatedAt: row.presence.touchedAt,
+              status: row.presence.attention === 'none' ? 'Idle' : row.presence.attention,
+            })
           } else if (!row.leaf) {
             await walk(row.workspace, [...path, title])
           }

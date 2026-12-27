@@ -1,4 +1,4 @@
-export type Session = { id: string; title: string; subtitle?: string }
+export type Session = { id: string; title: string; subtitle?: string; updatedAt?: number; status?: string }
 export type Entry = {
   id: string
   role: 'user' | 'assistant' | 'terminal' | 'tool' | 'system'

@@ -43,8 +43,7 @@ export async function connect(): Promise<Provider> {
           const name = label || session.slice(-8)
           items.push({
             id: block,
-            title:
-              terminals.length === 1 ? name : name + ' · ' + (pane || 'Terminal') + ' ' + block.slice(-5),
+            title: terminals.length === 1 ? name : name + ' · ' + (pane || 'Terminal'),
             subtitle: block,
           })
         }
@@ -122,10 +121,16 @@ export async function connect(): Promise<Provider> {
     },
     async send(id, text) {
       const { block } = target(id)
-      if (!text.trim() || /[\x00-\x1f\x7f-\x9f]/.test(text)) throw new Error('Enter one line of text')
-      await command(['send', '-b', block, '--', text])
-      target(id)
-      await command(['send-key', '-b', block, 'enter'])
+      const lines = text.split('\n')
+      if (!text.trim() || lines.length > 16 || lines.some((line) => /[\x00-\x1f\x7f-\x9f]/.test(line)))
+        throw new Error('Invalid terminal input')
+      // Use the existing single-line grant. Never retry a partial sequence.
+      for (const line of lines) {
+        target(id)
+        if (line) await command(['send', '-b', block, '--', line])
+        target(id)
+        await command(['send-key', '-b', block, 'enter'])
+      }
       refresh?.()
     },
     async interrupt(id) {

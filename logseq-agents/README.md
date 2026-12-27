@@ -1,6 +1,6 @@
 # Agents for Logseq Native
 
-Open the **Agents** pane, choose Rex or Pi Roam, then connect. A wide pane keeps the session list beside the transcript. In a narrow pane, **Sessions** opens the list and **Options** contains **Disconnect**. Disconnect to switch providers. Each session keeps its own draft until the connection ends or the pane closes. Refreshing the list keeps the selected session if it still exists. The client never retries input automatically.
+Open the **Agents** pane, choose Rex or Pi Roam, then connect. A wide pane keeps the session list beside the transcript. In a narrow pane, **Sessions** opens the list and **Options** contains **Disconnect**. Switch providers in the list or in **Options** when the list is hidden. Only the visible provider follows live updates. Switching keeps both connections open until you disconnect each one or close the pane. Each session keeps its own draft until the connection ends or the pane closes. Refreshing the list keeps the selected session if it still exists. The client never retries input automatically.
 
 ## Install one bundle
 
@@ -41,9 +41,9 @@ The installer copies the manifest and module into `~/.logseq/plugins/<id>/` and 
 
 ## Use the clients
 
-- **Rex** shows placed terminal blocks in existing sessions. Verify the selected target before sending. Enter submits one line and sends the Enter key. **Stop** asks before sending Ctrl+C. Output is a text snapshot of the last 24,000 bytes. Rex still reads its scrollback on each capture. The client refreshes after events and every 1.5 seconds while visible.
-- **Pi Roam** uses the one-time owner link printed by `pi-roam start`. Use the same `--dir` as your server when applicable. Paste the loopback link into the pane, then connect. Get a fresh link for each reconnection. The client keeps authentication in memory and passes the link over standard input. It shows recent conversation entries and live updates. **Stop** requests cancellation of the current turn.
-- Use **Earlier** and **Newer** to page through the retained output. Filter a long session list to see matches beyond the first 64. If delivery is uncertain, check the target before sending again.
+- **Rex** shows placed terminal blocks in existing sessions. Verify the selected target before sending. Enter submits input. Shift+Enter adds a line. Sending multiple lines asks for confirmation before executing each line in order (up to 16). If interrupted, earlier lines may already have run. **Stop** asks before sending Ctrl+C. Output is a text snapshot of the last 24,000 bytes. Rex still reads its scrollback on each capture. The client refreshes after events and every 1.5 seconds while visible.
+- **Pi Roam** uses the one-time owner link printed by `pi-roam start`. Use the same `--dir` as your server when applicable. Paste the loopback link into the pane, then connect. Get a fresh link for each reconnection. The client keeps authentication in memory and passes the link over standard input. It shows recent conversation entries and live updates. Enter sends the message and Shift+Enter adds a line. **Stop** asks before cancelling the current turn.
+- Use **Earlier** and **Newer** to page through the retained output. The down arrow jumps back to live output. Search or page through sessions in groups of 12. A terminal preview and its observation time appear after the first capture. The conversation list uses server activity times from the last refresh. If delivery is uncertain, check the target before sending again.
 
 ## Development
 

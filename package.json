@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:sessions": "for id in rex-logseq pi-roam-logseq logseq-agents; do (cd $id && ../node_modules/.bin/vite build) || exit 1; done && node --test shared/client.test.mjs rex-logseq/pane.test.mjs"
+    "build:sessions": "for id in rex-logseq pi-roam-logseq logseq-agents; do (cd $id && ../node_modules/.bin/vite build) || exit 1; done && node --test shared/client.test.mjs rex-logseq/pane.test.mjs && SESSION_BUNDLE=logseq-agents node --test rex-logseq/pane.test.mjs"
   },
   "devDependencies": {
     "vite": "^6.0.7"
