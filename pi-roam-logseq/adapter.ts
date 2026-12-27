@@ -174,24 +174,38 @@ export class ChordRoamClient implements RoamClient {
       }
       if (!ref.view) throw new Error('Missing transcript view')
       const watch = await ref.view.watch(context)
+      let pending: NodeJS.Timeout | undefined
+      let open = true
+      const flush = () => {
+        pending = undefined
+        if (!open) return
+        if (process.stdout.writableNeedDrain) {
+          pending = setTimeout(flush, 100)
+          return
+        }
+        publish()
+      }
       const take = (view: unknown) => {
         for (const entry of entriesOfView(view)) {
           if (object(entry) && typeof entry.id === 'number') entries.set(entry.id, entry)
         }
         live = liveOf(view)
-        publish()
       }
       take(watch.value)
+      publish()
       watch.start(async (call) => {
-        if (call.kind === 'value') take(call.value)
+        if (!open || call.kind !== 'value') return
+        take(call.value)
+        // Keep all committed entries but send only the newest live snapshot per interval.
+        pending ??= setTimeout(flush, 100)
       })
       void watch.closed.then((end) => {
         if (end.kind !== 'stopped' && end.kind !== 'aborted') fail(new Error('transcript ended'))
       })
-      let open = true
       return () => {
         if (!open) return
         open = false
+        clearTimeout(pending)
         void watch.stop().catch(() => {})
         ref.release()
       }

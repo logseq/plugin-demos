@@ -67,6 +67,7 @@ function pane(instance: PaneInstance, providers: Registration[], dark: StateRef<
     stopFollowing()
     provider?.close()
     provider = undefined
+    drafts.clear()
     menu.value = null
     sessions.value = []
     target.value = null
@@ -96,7 +97,9 @@ function pane(instance: PaneInstance, providers: Registration[], dark: StateRef<
       const release = current.subscribe(
         session.id,
         (rows) => {
-          if (selection === token && !closed) entries.value = rows
+          if (selection !== token || closed) return
+          if (page.value && !history(rows, page.value).rows.length) page.value = 0
+          entries.value = rows
         },
         (error) => {
           if (selection === token && !closed) offline(error)
@@ -207,7 +210,6 @@ function pane(instance: PaneInstance, providers: Registration[], dark: StateRef<
   instance.onClose(() => {
     closed = true
     disconnect()
-    drafts.clear()
   })
 
   return () => {
@@ -227,7 +229,6 @@ function pane(instance: PaneInstance, providers: Registration[], dark: StateRef<
           () => {
             if (p.id !== source.value.id) {
               disconnect()
-              drafts.clear()
               source.value = p
             }
           },
@@ -285,13 +286,11 @@ function pane(instance: PaneInstance, providers: Registration[], dark: StateRef<
           ui.scroll(
             ui.column([
               ui.tabList({
-                items: matching
-                  .slice(0, 64)
-                  .map((s) => ({
-                    id: s.id,
-                    label: short(s.title, 22),
-                    icon: terminal ? 'terminal' : 'message-circle',
-                  })),
+                items: matching.slice(0, 64).map((s) => ({
+                  id: s.id,
+                  label: short(s.title, 22),
+                  icon: terminal ? 'terminal' : 'message-circle',
+                })),
                 ...(current && matching.slice(0, 64).includes(current) ? { selected: current.id } : {}),
                 emptyLabel: 'No sessions found',
                 onSelect: (id) => {

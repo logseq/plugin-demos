@@ -80,6 +80,41 @@ describe('transcript entries', () => {
     )
   })
 
+  it('merges running tool output until a result replaces it', () => {
+    const call = {
+      id: 1,
+      kind: 'pi.assistant',
+      model: [{ role: 'assistant', content: [{ type: 'toolCall', id: 'c1', name: 'build' }] }],
+    }
+    const live = { tools: [{ callId: 'c1', name: 'build', output: 'step 2/4' }] }
+    assert.deepEqual(
+      transcriptEntries([call], live).map((row) => row.text),
+      ['build\nstep 2/4'],
+    )
+    const result = {
+      id: 2,
+      kind: 'pi.tool-result',
+      model: [{ role: 'toolResult', toolCallId: 'c1', toolName: 'build', content: 'done' }],
+    }
+    assert.deepEqual(
+      transcriptEntries([call, result], live).map((row) => row.text),
+      ['build', 'build\ndone'],
+    )
+  })
+
+  it('reports a failed run even if there was no assistant message', () => {
+    const live = { runFailure: { reason: 'no_model' } }
+    assert.deepEqual(transcriptEntries([], live), [
+      { id: 'live:failure', role: 'system', text: 'No model configured in Pi Roam.' },
+    ])
+    const failure = {
+      id: 2,
+      kind: 'pi.assistant',
+      model: [{ role: 'assistant', content: [], stopReason: 'error' }],
+    }
+    assert.equal(transcriptEntries([failure], live).length, 1)
+  })
+
   it('adds the in-flight assistant message as a live snapshot entry', () => {
     const entries = transcriptEntries([], {
       generation: { message: { role: 'assistant', content: [{ type: 'text', text: 'partial' }] } },

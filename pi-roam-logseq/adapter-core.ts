@@ -1,15 +1,5 @@
-export type Entry = {
-  id: string
-  role: 'user' | 'assistant' | 'terminal' | 'tool' | 'system'
-  text: string
-}
-
-export type Session = {
-  id: string
-  title: string
-  subtitle?: string
-  main?: string
-}
+import type { Entry } from '../shared/agents.ts'
+export type { Entry, Session } from '../shared/agents.ts'
 
 export type SignInTarget = {
   origin: string
@@ -122,7 +112,15 @@ function callText(call: Record<string, unknown>): string {
 /** Map committed Durable entries and the current live generation/tools to provider entries. */
 export function transcriptEntries(records: readonly unknown[], live?: unknown): Entry[] {
   const entries: Entry[] = []
-  const emittedCalls = new Set<string>()
+  const calls = new Map<string, Entry>()
+  const completed = new Set<string>()
+  function addCall(prefix: string, call: Record<string, unknown>) {
+    const id = typeof call.id === 'string' ? call.id : undefined
+    if (id && (calls.has(id) || completed.has(id))) return
+    const row: Entry = { id: `${prefix}:call:${id ?? entries.length}`, role: 'tool', text: callText(call) }
+    entries.push(row)
+    if (id) calls.set(id, row)
+  }
   for (const item of records) {
     if (!object(item) || typeof item.id !== 'number' || typeof item.kind !== 'string') continue
     const id = `e:${item.id}`
@@ -135,14 +133,7 @@ export function transcriptEntries(records: readonly unknown[], live?: unknown): 
     if (item.kind === 'pi.assistant' && message !== undefined) {
       const answer = assistantText(message)
       if (answer.text.trim() !== '') entries.push({ id, role: 'assistant', text: answer.text })
-      for (const call of answer.calls) {
-        if (typeof call.id === 'string') emittedCalls.add(call.id)
-        entries.push({
-          id: `${id}:call:${typeof call.id === 'string' ? call.id : entries.length}`,
-          role: 'tool',
-          text: callText(call),
-        })
-      }
+      for (const call of answer.calls) addCall(id, call)
       if (message.stopReason === 'aborted')
         entries.push({ id: `${id}:stopped`, role: 'system', text: 'Run stopped' })
       else if (message.stopReason === 'error')
@@ -152,7 +143,7 @@ export function transcriptEntries(records: readonly unknown[], live?: unknown): 
     if (item.kind === 'pi.tool-result' && message !== undefined) {
       const callId = typeof message.toolCallId === 'string' ? message.toolCallId : ''
       entries.push({ id, role: 'tool', text: toolResultText(message) })
-      if (callId !== '') emittedCalls.add(callId)
+      if (callId !== '') completed.add(callId)
       continue
     }
     if (item.kind === 'pi.compaction') entries.push({ id, role: 'system', text: 'Context compacted' })
@@ -167,22 +158,22 @@ export function transcriptEntries(records: readonly unknown[], live?: unknown): 
     if (object(generation) && object(generation.message)) {
       const answer = assistantText(generation.message)
       if (answer.text.trim() !== '') entries.push({ id: 'live:answer', role: 'assistant', text: answer.text })
-      for (const call of answer.calls) {
-        if (typeof call.id === 'string' && emittedCalls.has(call.id)) continue
-        entries.push({
-          id: `live:call:${typeof call.id === 'string' ? call.id : entries.length}`,
-          role: 'tool',
-          text: callText(call),
-        })
-      }
+      for (const call of answer.calls) addCall('live', call)
     }
     if (Array.isArray(live.tools)) {
       for (const slot of live.tools) {
-        if (!object(slot) || typeof slot.callId !== 'string' || emittedCalls.has(slot.callId)) continue
+        if (!object(slot) || typeof slot.callId !== 'string' || completed.has(slot.callId)) continue
         const name = typeof slot.name === 'string' ? slot.name : 'tool'
         const output = typeof slot.output === 'string' && slot.output !== '' ? `\n${slot.output}` : ''
-        entries.push({ id: `live:tool:${slot.callId}`, role: 'tool', text: `${name}${output}` })
+        const row = calls.get(slot.callId)
+        if (row) row.text += output
+        else entries.push({ id: `live:tool:${slot.callId}`, role: 'tool', text: `${name}${output}` })
       }
+    }
+    const last = entries.at(-1)
+    if (object(live.runFailure) && !last?.id.endsWith(':error') && !last?.id.endsWith(':stopped')) {
+      const text = live.runFailure.reason === 'no_model' ? 'No model configured in Pi Roam.' : 'Run failed'
+      entries.push({ id: 'live:failure', role: 'system', text })
     }
   }
   return entries

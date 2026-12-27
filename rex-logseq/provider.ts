@@ -58,6 +58,7 @@ export async function connect(): Promise<Provider> {
       let active = true
       let previous: string | undefined
       let pending = false
+      let waitingTicks = 0
       let capture: Awaited<ReturnType<typeof logseq.Process.spawn>> | undefined
       let events: typeof capture
       let cancel: (() => Promise<void>) | undefined
@@ -77,6 +78,7 @@ export async function connect(): Promise<Provider> {
       function read() {
         if (!active || pending) return
         pending = true
+        waitingTicks = 0
         let output = ''
         void logseq.Process.spawn('rex-capture', ['capture', '-b', block, '--trim', '--unwrap'], {
           onStdout(chunk) {
@@ -100,7 +102,11 @@ export async function connect(): Promise<Provider> {
       refresh = read
       stop = release
       read()
-      void logseq.App.onInterval(1500, read).then((dispose) => {
+      void logseq.App.onInterval(1500, () => {
+        // Allow the CLI its ten-second request timeout, then release a stuck process.
+        if (pending && ++waitingTicks >= 8) offline()
+        else read()
+      }).then((dispose) => {
         if (active) cancel = dispose
         else void dispose().catch(() => {})
       }, offline)

@@ -1,6 +1,6 @@
 # Agents for Logseq Native
 
-Open the **Agents** pane, choose Rex or Pi Roam, then connect. A wide pane keeps the session list beside the transcript. In a narrow pane, **Sessions** opens the list and **Options** contains **Disconnect**. Disconnect to switch providers. Each session keeps its own draft until the pane closes or the provider changes. Refreshing the list keeps the selected session if it still exists. The client never retries input automatically.
+Open the **Agents** pane, choose Rex or Pi Roam, then connect. A wide pane keeps the session list beside the transcript. In a narrow pane, **Sessions** opens the list and **Options** contains **Disconnect**. Disconnect to switch providers. Each session keeps its own draft until the connection ends or the pane closes. Refreshing the list keeps the selected session if it still exists. The client never retries input automatically.
 
 ## Install one bundle
 
