@@ -1,0 +1,17 @@
+{
+  "id": "rex-logseq",
+  "name": "Rex",
+  "version": "1.0.0",
+  "main": "main.mjs",
+  "description": "Browse and control local Rex terminals.",
+  "capabilities": [
+    "editor-command",
+    "local-services"
+  ],
+  "localServices": {
+    "commands": [
+      "rex-capture",
+      "rex"
+    ]
+  }
+}

@@ -7,6 +7,12 @@ native desktop app today, and the same artifact is designed to run in
 the web app (WASM runtime) and mobile without repackaging. Theme packages
 are data-only token documents and never create a QuickJS runtime.
 
+## Native session clients
+
+[Agents](logseq-agents/README.md) combines [Rex terminals](rex-logseq/README.md)
+and [Pi Roam conversations](pi-roam-logseq/README.md). These three bundles
+use Native-only process access and require explicit local approval.
+
 ## Layout
 
 One directory per plugin, each self-contained:
