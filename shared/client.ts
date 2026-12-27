@@ -331,7 +331,7 @@ function client(
       ])
     }
     const matching = sessions.value.filter((s) =>
-      (s.title + ' ' + (s.subtitle ?? '')).toLowerCase().includes(filter.value.toLowerCase()),
+      [s.title, s.subtitle, s.id].join(' ').toLowerCase().includes(filter.value.toLowerCase()),
     )
 
     const list = (size: number) => {
@@ -379,7 +379,7 @@ function client(
                         short(
                           preview?.text ||
                             (terminal
-                              ? s.title.split(' · ').slice(0, -1).join(' · ') || 'Open terminal'
+                              ? s.title.split(' · ').slice(0, -1).join(' · ') || s.subtitle || 'Open terminal'
                               : s.subtitle || 'Open conversation'),
                           limit + 1,
                         ),

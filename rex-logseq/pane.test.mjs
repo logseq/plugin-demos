@@ -42,7 +42,12 @@ test(id + ' targets the selected terminal and releases hidden channels', async (
                   creator_name: 'com.superlogical.terminal',
                   placement: 'hidden',
                 },
-                { block_id: 'block:two', creator_name: 'com.superlogical.terminal', placement: 'placed' },
+                ...['two', 'three'].map((name) => ({
+                  block_id: 'block:' + name,
+                  creator_name: 'com.superlogical.terminal',
+                  placement: 'placed',
+                  label: 'shell',
+                })),
               ],
             }
       return { code: 0, stdout: JSON.stringify(result), stderr: '' }
@@ -90,6 +95,8 @@ test(id + ' targets the selected terminal and releases hidden channels', async (
     ['send-key', '-b', 'block:two', 'enter'],
   ])
   assert.ok(find('Integration #two'))
+  assert.ok(find('Integration #three'))
+  assert.equal(find('shell #three'), undefined)
   await dispatch({ action: find('text-input').onChange.slot, args: { value: 'one\ntwo' } })
   await press('Send')
   assert.ok(find('Run lines'))

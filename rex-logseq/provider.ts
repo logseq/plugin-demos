@@ -43,8 +43,8 @@ export async function connect(): Promise<Provider> {
           const name = label || session.slice(-8)
           items.push({
             id: block,
-            title: terminals.length === 1 ? name : name + ' · ' + (pane || 'Terminal'),
-            subtitle: block,
+            title: name,
+            subtitle: pane || 'Terminal',
           })
         }
       }
