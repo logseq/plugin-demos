@@ -35,4 +35,45 @@ test('recover from page read errors, fit to the host and export long Unicode tit
   await app.command('mark-map-open')
   assert.ok(app.nodes().some(node => node.content === 'Nested block'))
   assert.ok(!app.nodes().some(node => node.content?.includes('Could not export PNG')))
+  // Native measurements are in world coordinates, even at non-unit zoom.
+  focused = null
+  app.host.getHostInfo = async () => ({ viewport: { width: 1200, height: 800 } })
+  app.host.getCurrentPage = async () => ({ title: 'Weekend plans' })
+  app.host.getCurrentPageBlocksTree = async () => [{ title: 'City walk' }, { title: 'Hill trail' }]
+  await app.command('mark-map-open')
+  const labels = () => canvas().children.filter(node => node.key?.startsWith('node-'))
+  assert.equal(canvas().scale, 2)
+  assert.equal(labels().length, 3)
+  const measurements = Object.fromEntries(labels().map(({ key }) => [key, { width: 128, height: 24 }]))
+  await app.fire(canvas().onMeasure, { measurements })
+  const [root, first, second] = labels()
+  assert.equal(first.x - root.x, 128 + 16 + 80)
+  assert.ok(Math.abs(first.y - second.y) >= 24)
+  await app.fire(canvas().onViewport, { offsetX: 48, offsetY: 90, scale: 0.75 })
+  await app.fire(canvas().onMeasure, { measurements: { [first.key]: { width: 160, height: 28 } } })
+  assert.equal(canvas().scale, 0.75)
+  assert.equal(canvas().offsetX, 48)
+  const items = canvas().children
+  assert.ok(items.findIndex(item => item.child?.label === 'Toggle collapse') >
+    items.findLastIndex(item => item.type === 'path'))
+  await app.press('Toggle collapse')
+  assert.equal(labels().length, 1)
+  await app.press('Toggle collapse')
+  assert.equal(labels().length, 3)
+
+  // A block keeps its UUID when its title changes between opens.
+  app.host.getHostInfo = async () => ({ viewport: { width: 600, height: 400 } })
+  focused = { uuid: '00000000-0000-0000-0000-000000000102' }
+  let title = 'Dock'
+  app.host.getBlockTree = async uuid => ({ uuid, title, children: [] })
+  const reopen = async width => {
+    await app.command('mark-map-open')
+    const key = labels()[0].key
+    await app.fire(canvas().onMeasure, { measurements: { [key]: { width, height: 20 } } })
+    return key
+  }
+  const key = await reopen(32)
+  title = 'A longer label for the same harbour'
+  assert.equal(await reopen(320), key)
+  assert.ok(canvas().offsetX + (labels()[0].x + 320) * canvas().scale <= 600)
 })

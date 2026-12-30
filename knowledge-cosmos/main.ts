@@ -968,7 +968,7 @@ void logseq.ready(async () => {
             },
           }),
           ...(m.compact ? [ui.button({ label: 'Hide guide', variant: 'outline', onPress: () => { detailsOpen.value = false } })] : []),
-          ui.button({ label: 'Close', variant: 'ghost', onPress: () => logseq.UI.setPopupVisible('main', false) }),
+          ui.button({ label: 'Close', variant: 'outline', onPress: () => logseq.UI.setPopupVisible('main', false) }),
         ]),
         ui.row({ gap: 6, flexWrap: true }, [
           ui.button({ label: 'PNG', variant: 'outline', onPress: () => void exportPng() }),
