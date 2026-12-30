@@ -1,0 +1,18 @@
+{
+  "id": "logseq-agents",
+  "name": "Agents",
+  "version": "1.0.0",
+  "main": "main.mjs",
+  "description": "Switch between local Rex terminals and Pi Roam conversations.",
+  "capabilities": [
+    "editor-command",
+    "local-services"
+  ],
+  "localServices": {
+    "commands": [
+      "rex-capture",
+      "rex",
+      "pi-roam-client"
+    ]
+  }
+}

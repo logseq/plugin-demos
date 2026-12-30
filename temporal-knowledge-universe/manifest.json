@@ -1,0 +1,14 @@
+{
+  "id": "temporal-knowledge-universe",
+  "name": "Temporal Knowledge Universe",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": [
+    "editor-command",
+    "editor-read",
+    "graph-read",
+    "db-query"
+  ],
+  "description": "A temporal 3D constellation explorer for page relationships, semantic clusters, and graph growth over time.",
+  "settings": []
+}

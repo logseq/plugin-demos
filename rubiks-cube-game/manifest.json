@@ -1,0 +1,11 @@
+{
+  "id": "rubiks-cube-game",
+  "name": "Rubik's Cube",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": [
+    "editor-command"
+  ],
+  "description": "A portable Rubik's Cube practice game with legal face turns, scramble, undo, and solved detection.",
+  "settings": []
+}

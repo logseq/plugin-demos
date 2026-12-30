@@ -1,0 +1,11 @@
+{
+  "id": "gomoku-game",
+  "name": "Gomoku",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": [
+    "editor-command"
+  ],
+  "description": "A portable five-in-a-row board game with local two-player and computer opponent modes.",
+  "settings": []
+}
