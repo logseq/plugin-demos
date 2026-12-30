@@ -365,7 +365,7 @@ function segmentedDensity() {
 
 void logseq.ready(async () => {
   await logseq.UI.popup(
-    { key: 'main', title: 'Image Waterfall', width: 0.92, height: 0.88, chrome: 'framed' },
+    { key: 'main', title: 'Image Waterfall', width: 0.92, height: 0.88, chrome: 'frameless' },
     () => {
       if (!opened.value) return ui.column({}, [])
       const all = filteredItems()
@@ -437,6 +437,7 @@ void logseq.ready(async () => {
             ui.button({ label: 'Apply', variant: 'primary', onPress: applyFilter }),
             segmentedDensity(),
             ui.button({ label: loading.value ? 'Refreshing…' : 'Refresh', variant: 'outline', onPress: () => { void loadAssets() } }),
+            ui.button({ label: 'Close', variant: 'outline', onPress: () => logseq.UI.setPopupVisible('main', false) }),
           ]),
         ]),
         error.value

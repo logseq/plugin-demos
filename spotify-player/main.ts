@@ -364,7 +364,7 @@ void logseq.ready(async () => {
   }
 
   await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.68, height: 0.80, chrome: 'frameless' }, () => {
-    return ui.scroll(ui.column({ gap: 12, padding: 12, background: '#020617', cornerRadius: 16 }, [
+    const content = ui.column({ gap: 12, padding: 12 }, [
       ui.row({ gap: 10, main: 'space-between', cross: 'center', flexWrap: true }, [
         ui.column({ shrink: 1 }, [
           ui.text({ content: status.value, size: 12, color: tokenMissing.value ? failureColor() : soft(), lineHeight: 17 }),
@@ -400,7 +400,7 @@ void logseq.ready(async () => {
               labeledButton(searching.value ? 'Searching…' : 'Search', search, 'primary', 'Search'),
             ]),
             ...(results.value.length
-              ? [ui.column({ gap: 8 }, results.value.map(resultRow))]
+              ? results.value.map(resultRow)
               : [
                   ui.column({ height: 72, main: 'center', cross: 'center', gap: 5 }, [
                     ui.text({ content: searching.value ? 'Searching Spotify…' : searchFeedback.value, size: 13, weight: 600, color: ink() }),
@@ -409,7 +409,8 @@ void logseq.ready(async () => {
                 ]),
           ])]
         : []),
-    ]))
+    ])
+    return ui.column({ heightViewport: 0.80, background: '#020617', cornerRadius: 16 }, [ui.scroll(content)])
   })
 
   async function openPlayer(): Promise<void> {

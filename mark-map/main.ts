@@ -337,8 +337,6 @@ function sizeTree(node: MapNode, depth: number, branch: number, sizes: Measureme
 const PADDING_X = 8
 const VERTICAL_SPACING = 5
 const HORIZONTAL_SPACING = 80
-const NATIVE_BUTTON_PADDING_X = 16
-const NATIVE_BUTTON_PADDING_Y = 8
 
 const lineWidth = (depth: number): number => 1 + 3 / Math.pow(2, depth + 1)
 
@@ -470,7 +468,7 @@ void logseq.ready(async () => {
      layout reads them through measure(); each arrival bumps
      measureVersion so the tree re-lays out once with real sizes and
      converges — the host only fires when values change */
-  const measurements: Record<string, { width: number; height: number }> = {}
+  let measurements: Measurements = {}
   const measureVersion = logseq.state(0)
   const viewport = { offsetX: 0, offsetY: 0, scale: 1 }
   const viewVersion = logseq.state(0)
@@ -557,6 +555,7 @@ void logseq.ready(async () => {
   }
 
   const setTree = (next: MapNode | null): void => {
+    measurements = {}
     tree.value = next
     resetTreeViewState()
   }
@@ -747,7 +746,16 @@ void logseq.ready(async () => {
     collapsed.value = next
   }
 
+  let autoFit = false
+  const panBy = (dx: number, dy: number): void => {
+    autoFit = false
+    viewport.offsetX += dx
+    viewport.offsetY += dy
+    viewVersion.value += 1
+  }
+
   const zoomBy = (factor: number): void => {
+    autoFit = false
     viewport.scale = Math.min(4, Math.max(0.2, viewport.scale * factor))
     viewVersion.value += 1
   }
@@ -762,11 +770,15 @@ void logseq.ready(async () => {
     )
 
   const fit = (): void => {
+    autoFit = true
+    viewVersion.value += 1
+  }
+
+  const centerTree = (): void => {
     const scale = fitScale()
     viewport.scale = scale
     viewport.offsetX = Math.max(8, (fitWidth - treeBounds.width * scale) / 2)
     viewport.offsetY = Math.max(8, (fitHeight - treeBounds.height * scale) / 2)
-    viewVersion.value += 1
   }
 
   /* shift+space aligns the fitted map to the left/top edge; shift+g to
@@ -774,6 +786,7 @@ void logseq.ready(async () => {
      alignment by the map aspect ratio. */
   const fitAligned = (edge: 'start' | 'end'): void => {
     const scale = fitScale()
+    autoFit = false
     const wide = treeBounds.width >= treeBounds.height
     viewport.scale = scale
     if (wide) {
@@ -1238,13 +1251,13 @@ void logseq.ready(async () => {
     } else if (key === ',') {
       focusReset()
     } else if (key === 'ArrowLeft' || (key === 'H' && event.shift)) {
-      viewport.offsetX += 100; viewVersion.value += 1
+      panBy(100, 0)
     } else if (key === 'ArrowRight' || (key === 'L' && event.shift)) {
-      viewport.offsetX -= 100; viewVersion.value += 1
+      panBy(-100, 0)
     } else if (key === 'ArrowUp' || (key === 'K' && event.shift)) {
-      viewport.offsetY += 100; viewVersion.value += 1
+      panBy(0, 100)
     } else if (key === 'ArrowDown' || (key === 'J' && event.shift)) {
-      viewport.offsetY -= 100; viewVersion.value += 1
+      panBy(0, -100)
     }
   })
 
@@ -1313,7 +1326,13 @@ void logseq.ready(async () => {
     void measureVersion.value /* reactive dependency: real sizes arrive async */
     const sized = sizeTree(prune(root), 0, 0, measurements)
     const { nodes, width: layoutWidth, height } = layout(sized)
-    treeBounds = { width: Math.max(80, layoutWidth), height: Math.max(60, height) }
+    // Include the eight-unit inset on both sides of the canvas.
+    treeBounds = { width: Math.max(80, layoutWidth + 16), height: Math.max(60, height + 16) }
+    if (autoFit) {
+      centerTree()
+      // Freeze the zoom once real sizes arrive so font rounding cannot trigger a fit loop.
+      if (nodes.every(({ node }) => measurements[node.key])) autoFit = false
+    }
     const parentOf = new Map<SizedNode, PlacedNode>()
     for (const placed of nodes) {
       for (const child of placed.node.children) parentOf.set(child, placed)
@@ -1325,9 +1344,9 @@ void logseq.ready(async () => {
     for (const placed of nodes) minCenter = Math.min(minCenter, placed.cy - placed.node.height / 2)
     const yOffset = -minCenter + 8
     const xOffset = 8
-    void height
 
     const children = []
+    const toggles = []
     for (const placed of nodes) {
       const color = BRANCH_COLORS[placed.node.branch % BRANCH_COLORS.length]
       const rectX = placed.cx + xOffset
@@ -1380,16 +1399,11 @@ void logseq.ready(async () => {
         })
       )
 
-      /* The original foreignObject content starts paddingX inside the
-         padded rect. The portable node is a host ghost button whose own
-         content padding is 16px horizontal and 8px vertical, so position
-         its outer frame compensation-wise to land the content at the same
-         markmap content point. */
       children.push(
         ui.positioned({
           key: `node-${placed.node.key}`,
-          x: rectX + PADDING_X - NATIVE_BUTTON_PADDING_X / viewport.scale,
-          y: rectY - NATIVE_BUTTON_PADDING_Y / viewport.scale,
+          x: rectX + PADDING_X,
+          y: rectY,
           measure: true,
           child: ui.button({
             label: placed.node.title,
@@ -1428,47 +1442,34 @@ void logseq.ready(async () => {
         })
       )
 
-      /* markmap-view collapse dot: r=6, stroke-width 1.5, center exactly
-         at (rect.width, rect.height + lineWidth/2). Paint the vector circle
-         directly so button chrome cannot inflate or offset the visible dot;
-         keep a transparent host button underneath for the toggle gesture. */
+      // Keep the dot inside the button so it cannot intercept clicks on the hit target.
       const childCount = childCounts.get(placed.node.key) || 0
       if (childCount > 0) {
         const nodeKey = placed.node.key
         const isCollapsed = collapsedNow[nodeKey] === true
         const centerX = rectX + rectWidth
         const centerY = underlineY
-        children.push(
+        toggles.push(
           ui.positioned({
             key: `toggle-hit-${nodeKey}`,
-            x: centerX - 18,
-            y: centerY - 18,
+            x: centerX - 12,
+            y: centerY - 12,
             child: ui.button({
               label: 'Toggle collapse',
               variant: 'ghost',
-              children: [ui.spacer(12)],
+              children: [ui.column({ padding: 6 }, [
+                ui.circle({ diameter: 12, fill: isCollapsed ? color : '#ffffff', stroke: color, strokeWidth: 1.5 }),
+              ])],
               onPress: () => {
                 collapsed.value = { ...collapsed.value, [nodeKey]: !isCollapsed }
               },
             }),
           })
         )
-        children.push(
-          ui.positioned({
-            key: `toggle-${nodeKey}`,
-            x: centerX - 6,
-            y: centerY - 6,
-            child: ui.circle({
-              diameter: 12,
-              fill: isCollapsed ? color : '#ffffff',
-              stroke: color,
-              strokeWidth: 1.5,
-            }),
-          })
-        )
       }
-      void color
     }
+    // Connector paint bounds overlap branch endpoints. Keep every toggle above the paths.
+    children.push(...toggles)
 
     /* pen strokes paint above the map, in world space — plus the
        in-progress stroke so drawing feels live */
@@ -1499,7 +1500,9 @@ void logseq.ready(async () => {
     ) => ui.button({
       label,
       variant: 'ghost',
-      children: [ui.text({ content, color, size })],
+      children: [ui.column({ width: 32, height: 32, main: 'center', cross: 'center' }, [
+        ui.text({ content, color, size }),
+      ])],
       onPress,
     })
 
@@ -1733,6 +1736,7 @@ void logseq.ready(async () => {
       onWheel: (args: unknown) => {
         const wheel = args as { x?: number; y?: number; deltaY?: number } | null
         if (!wheel || typeof wheel.deltaY !== 'number') return
+        autoFit = false
         const oldScale = viewport.scale
         const nextScale = Math.min(4, Math.max(0.2, oldScale * Math.exp(wheel.deltaY * 0.0015)))
         if (Math.abs(nextScale - oldScale) < 0.0001) return
@@ -1749,22 +1753,16 @@ void logseq.ready(async () => {
       onMeasure: (args: unknown) => {
         const batch = args as { measurements?: Record<string, { width: number; height: number }> } | null
         if (!batch || typeof batch !== 'object' || !batch.measurements) return
+        // Pixel snapping can change a measured edge by one screen pixel on relayout.
+        const tolerance = 1.01 / viewport.scale
         let changed = false
         for (const key of Object.keys(batch.measurements)) {
-          /* measurement keys are the positioned child keys — node-*
-             entries feed the layout; toggle/pen elements are ignored
-             by the key prefix filter in measureNode lookups */
-          const value = batch.measurements[key]
-          if (!value || typeof value.width !== 'number') continue
-          const layoutKey = key.startsWith('node-') ? key.slice(5) : key
+          if (!key.startsWith('node-')) continue
+          // The host reports unscaled canvas coordinates. Composite buttons have no padding.
+          const { width, height } = batch.measurements[key]
+          const layoutKey = key.slice(5)
           const existing = measurements[layoutKey]
-          /* measured frames are in screen pixels at the current canvas
-             zoom, while the layout is authored in unzoomed markmap world
-             units. Native button padding itself is private chrome and does
-             not zoom, so subtract it before dividing by the scale. */
-          const width = Math.max(1, (value.width - NATIVE_BUTTON_PADDING_X * 2) / viewport.scale)
-          const height = Math.max(1, (value.height - NATIVE_BUTTON_PADDING_Y * 2) / viewport.scale)
-          if (!existing || Math.abs(existing.width - width) > 0.5 || Math.abs(existing.height - height) > 0.5) {
+          if (!existing || Math.abs(existing.width - width) > tolerance || Math.abs(existing.height - height) > tolerance) {
             measurements[layoutKey] = { width, height }
             changed = true
           }
@@ -1774,6 +1772,7 @@ void logseq.ready(async () => {
       onViewport: (args: unknown) => {
             const next = args as { offsetX?: number; offsetY?: number; scale?: number } | null
             if (next && typeof next.offsetX === 'number') {
+              autoFit = false
               viewport.offsetX = next.offsetX
               viewport.offsetY = next.offsetY ?? viewport.offsetY
               viewport.scale = next.scale ?? viewport.scale

@@ -629,7 +629,7 @@ void logseq.ready(async () => {
           ui.text({ content: 'Chess', size: 22, weight: 750, color: INK }),
           ui.text({ content: mode.value === 'ai' ? 'VS COMPUTER' : 'TWO PLAYERS', size: 10, weight: 750, color: ACCENT }),
         ]),
-        labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'ghost', 'Close Chess'),
+        labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'outline', 'Close Chess'),
       ]),
       ui.text({ content: status.value, size: 13, color: isGameOver() ? '#fda4af' : INK, lineHeight: 19 }),
       ...promotionControls,

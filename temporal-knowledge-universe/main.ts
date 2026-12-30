@@ -621,7 +621,7 @@ void logseq.ready(async () => {
           }),
           ui.button({ label: 'Now', variant: 'outline', onPress: () => { timeRatio.value = 1 } }),
           ...(m.compact ? [ui.button({ label: 'Hide details', variant: 'outline', onPress: () => { detailsOpen.value = false } })] : []),
-          ui.button({ label: 'Close', variant: 'ghost', onPress: () => logseq.UI.setPopupVisible('main', false) }),
+          ui.button({ label: 'Close', variant: 'outline', onPress: () => logseq.UI.setPopupVisible('main', false) }),
         ]),
         ui.text({
           content: data ? `${visible.nodes.length}/${data.totalPages} pages · ${visible.edges.length}/${data.totalEdges} links` : 'No universe yet',
