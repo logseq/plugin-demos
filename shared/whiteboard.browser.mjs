@@ -79,10 +79,27 @@ for (const [id, ext] of [
     await input.fill("missing");
     await frame.getByText("No matching pages").waitFor();
     await input.fill("alpha");
-    await input.press("Enter");
-    await frame.locator('.wb-status:text-is("Unsaved")').waitFor();
-    await frame.evaluate(() => window.dispatchEvent(new Event("pagehide")));
-    await saved();
+    // An occluded desktop WebView can suspend animation frames while the
+    // editor still accepts input. Persistence must not wait for a paint.
+    if (id === "tldraw") {
+      await frame.evaluate(() => {
+        const raf = window.requestAnimationFrame.bind(window);
+        const pending = [];
+        window.requestAnimationFrame = cb => pending.push(cb);
+        window.resumeFrames = () => {
+          window.requestAnimationFrame = raf;
+          pending.forEach(cb => raf(cb));
+        };
+      });
+      await input.press("Enter");
+      await frame.waitForFunction(() => document.querySelector(".wb-status")?.textContent.trim() === "Saved", null, { polling: 50 });
+      await frame.evaluate(() => window.resumeFrames());
+    } else {
+      await input.press("Enter");
+      await frame.locator('.wb-status:text-is("Unsaved")').waitFor();
+      await frame.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+      await saved();
+    }
     assert.ok(store.get("whiteboards/untitled" + ext).data.includes("Project alpha"));
     await button("New board").click();
     const field = frame.getByRole("textbox", { name: "Board name" });
@@ -123,6 +140,15 @@ for (const [id, ext] of [
     await bound.locator(".wb-canvas canvas, .wb-canvas .tl-container").first().waitFor();
     await bound.getByRole("button", { name: "Insert page" }).click();
     await bound.getByRole("button", { name: "Current page" }).click();
+    await bound.locator('.wb-status:text-is("Unsaved")').waitFor();
+    const flushed = await app.evaluate(() => new Promise(resolve => {
+      const board = document.querySelector("iframe").contentWindow;
+      window.addEventListener("message", ({ source, data }) => {
+        if (source === board && data.ns === "logseq-plugin" && data.type === "flushed") resolve(data.ok);
+      });
+      board.postMessage({ ns: "logseq-plugin", type: "flush" }, "*");
+    }));
+    assert.equal(flushed, true);
     await bound.locator('.wb-status:text-is("Saved")').waitFor();
     assert.ok(store.get("asset" + ext).data.includes("Project alpha"));
     assert.equal(store.get("asset.png").encoding, "base64");
