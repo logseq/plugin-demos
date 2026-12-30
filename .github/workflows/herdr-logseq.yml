@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: logseq/logseq
-          ref: 41e4b0ff495b96f081680b5240942bb0a5d5f403
+          ref: 1853e7f6242d8f4202fff2a972cb84ce3e8ea02e
           path: logseq
           sparse-checkout: libs
           persist-credentials: false
