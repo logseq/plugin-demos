@@ -6,10 +6,5 @@
   "entry": "index.html",
   "capabilities": ["editor-read", "graph-read", "db-query", "assets"],
   "description": "Excalidraw whiteboard canvas",
-  "assetTypes": [
-    {
-      "ext": "excalidraw",
-      "create": { "slash": "Excalidraw whiteboard", "description": "Create an Excalidraw whiteboard asset block" }
-    }
-  ]
+  "assetTypes": [{"ext": "excalidraw"}]
 }
