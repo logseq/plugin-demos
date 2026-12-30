@@ -1,0 +1,109 @@
+.wb-shell {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.wb-canvas { position: relative; isolation: isolate; }
+.wb-toolbar {
+  --ink: #263447;
+  --subtle: #526273;
+  --paper: #fff;
+  --soft: #f1f4f7;
+  --line: #dce2e8;
+  --accent: #006b61;
+  --tint: #e1f3ef;
+  --danger: #ad352c;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  padding: 7px 12px;
+  color: var(--ink);
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  font: 13px/1.45 system-ui, sans-serif;
+}
+.wb-toolbar * { box-sizing: border-box; }
+.wb-toolbar button, .wb-picker [role=option] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  padding: 6px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  min-height: 32px;
+}
+.wb-toolbar svg { flex: none; }
+.wb-toolbar button:disabled { cursor: default; color: var(--subtle); }
+.wb-toolbar button:not(:disabled):hover,
+.wb-toolbar button[aria-expanded=true],
+.wb-picker [role=option]:hover { background: var(--soft); }
+.wb-toolbar :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.wb-toolbar .wb-name { font-weight: 650; max-width: min(36vw, 350px); }
+.wb-name span, .wb-picker [role=option] span { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.wb-name svg:first-child { color: var(--accent); }
+.wb-toolbar .wb-insert, .wb-picker [aria-selected=true] { background: var(--tint); color: var(--accent); }
+.wb-status { margin-left: auto; display: flex; align-items: center; gap: 5px; color: var(--subtle); font-size: 12px; }
+.wb-status svg { color: var(--accent); }
+.wb-status button { color: var(--danger); background: var(--soft); }
+.wb-picker {
+  position: absolute;
+  inset: calc(100% + 5px) auto auto 10px;
+  width: min(330px, calc(100% - 20px));
+  max-height: min(420px, 70vh);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px #14263a22, 0 2px 5px #14263a10;
+  background: var(--paper);
+}
+.wb-picker label { display: block; margin: 1px 0 10px; font-weight: 650; }
+.wb-picker input {
+  width: 100%;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+.wb-picker input::placeholder { color: var(--subtle); }
+.wb-picker [role=option] { justify-content: space-between; }
+.wb-picker [role=status], .wb-picker [role=alert] { color: var(--subtle); padding: 8px 4px; }
+.wb-picker [role=alert] { color: var(--danger); }
+.wb-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.wb-actions button.wb-primary { background: var(--accent); color: var(--paper); }
+.wb-actions button.wb-primary:hover:not(:disabled) { background: var(--ink); }
+@media (max-width: 510px) {
+  .wb-toolbar { padding: 6px; }
+  .wb-toolbar > button { padding: 6px; }
+  .wb-toolbar > button[aria-label="New board"] span { display: none; }
+  .wb-status { padding-inline: 4px; }
+}
+@media (max-width: 380px) {
+  .wb-status svg { display: none; }
+  .wb-toolbar .wb-name { max-width: 31vw; }
+}
+@media (prefers-color-scheme: dark) {
+  .wb-toolbar {
+    --ink: #edf2f6;
+    --subtle: #b0becd;
+    --paper: #20252b;
+    --soft: #323b45;
+    --line: #46515c;
+    --accent: #81e0cc;
+    --tint: #17423f;
+    --danger: #ffaaa2;
+  }
+}

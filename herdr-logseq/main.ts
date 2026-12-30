@@ -75,7 +75,7 @@ function createPane(instance: PaneInstance) {
       const result = reply.result
       if (!('rows' in result)) return offline('connection')
       offset = result.offset
-      if (!result.selected && target) menu.value = null
+      if (!result.selected && page.value?.selected) menu.value = null
       if (result.selected && result.screen) {
         const { address, created } = result.selected
         target = { address, created }

@@ -72,6 +72,11 @@ test('packed panes isolate keys, cancel hidden reads and never replay uncertain 
   await sync()
   assert.ok(!JSON.stringify(trees.get(':2')).includes('Shell'))
   assert.match(JSON.stringify(trees.get(key)), /Hello 中🧑‍💻/)
+  const long = 'First output line\n' + 'long terminal line\n'.repeat(100) + 'Last output line'
+  await sync(row, { ...screen, text: long })
+  assert.equal(find('scroll').anchor, 'end')
+  assert.match(JSON.stringify(trees.get(key)), /First output line/)
+  assert.match(JSON.stringify(trees.get(key)), /Last output line/)
   const hidden = requests.length
   await dispatch({ key, opened: true, visible: false })
   assert.equal(cancelled.at(-1), hidden)
@@ -96,6 +101,10 @@ test('packed panes isolate keys, cancel hidden reads and never replay uncertain 
   await dispatch({ key, action: find('search-field').onChange.slot, args: { value: 'SECOND' } })
   assert.match(JSON.stringify(trees.get(key)), /second/)
   assert.doesNotMatch(JSON.stringify(trees.get(key)), /first/)
+  await dispatch({ key, action: find('search-field').onChange.slot, args: { value: 'missing' } })
+  assert.match(JSON.stringify(trees.get(key)), /No matching lines/)
+  await press('Clear filter')
+  assert.match(JSON.stringify(trees.get(key)), /first/)
   await press('Back to chat')
   await sync()
   assert.equal(find('text-input').value, '中文 🌍')

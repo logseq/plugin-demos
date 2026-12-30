@@ -15,11 +15,13 @@ function stamp() {
 export class Chat {
   readonly draft = logseq.state('')
   readonly messages = logseq.state<Message[]>([])
+  sentCount = 0
   private previous = ''
   private baseline = ''
   private echo = ''
 
   sent(text: string) {
+    this.sentCount++
     this.baseline = this.previous
     this.echo = text
     this.messages.value = [...this.messages.value.slice(-18), { sent: true, text, time: stamp() }]

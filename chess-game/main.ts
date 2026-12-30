@@ -1,3 +1,4 @@
+import { boardLayout } from '../shared/board-layout'
 import { Chess } from 'chess.js'
 import { logseq, ui } from '@logseq/libs'
 
@@ -24,7 +25,7 @@ type Square = string
 type PieceSymbol = string
 type Move = any
 type Mode = 'ai' | 'local'
-type PromotionPiece = Extract<PieceSymbol, 'q' | 'r' | 'b' | 'n'>
+type PromotionPiece = 'q' | 'r' | 'b' | 'n'
 
 const game: any = new (Chess as any)()
 const positionVersion = logseq.state(0)
@@ -34,8 +35,7 @@ const orientation = logseq.state<'white' | 'black'>('white')
 const mode = logseq.state<Mode>('ai')
 const difficulty = logseq.state<'easy' | 'normal' | 'hard'>('hard')
 const status = logseq.state('White to move. Select a piece to see its legal moves.')
-const layoutVersion = logseq.state(0)
-const canvasView = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272 }
+const layout = boardLayout(BOARD_SIZE, BOARD_SIZE)
 
 const glyphs: Record<string, string> = {
   wp: '♙', wn: '♘', wb: '♗', wr: '♖', wq: '♕', wk: '♔',
@@ -385,7 +385,7 @@ function tryMove(from: Square, to: Square): void {
   const promotions = matches.filter((move) => move.promotion)
   if (promotions.length) {
     pendingPromotion.value = { from, to }
-    status.value = 'Choose the promotion piece in the side panel.'
+    status.value = 'Choose a piece for promotion.'
     positionVersion.value += 1
     return
   }
@@ -472,7 +472,7 @@ function undo(): void {
 function pointerSquare(args: unknown): Square | null {
   const event = args as { x?: number; y?: number } | null
   if (!event || typeof event.x !== 'number' || typeof event.y !== 'number') return null
-  const zoom = canvasView.scale || 1
+  const zoom = layout.current().scale
   const localX = event.x / zoom
   const localY = event.y / zoom
   const file = Math.floor((localX - PADDING) / CELL)
@@ -480,29 +480,7 @@ function pointerSquare(args: unknown): Square | null {
   return squareFromDisplay(file, row)
 }
 
-async function syncViewport(): Promise<void> {
-  try {
-    const info = await logseq.App.getHostInfo()
-    const host = (info as any)?.viewport
-    const width = typeof host?.width === 'number' && host.width > 0 ? host.width : 1150
-    const height = typeof host?.height === 'number' && host.height > 0 ? host.height : 760
-    const panelWidth = width < 560 ? 150 : width < 760 ? 200 : 272
-    canvasView.panelWidth = panelWidth
-    const availableWidth = Math.max(80, width - panelWidth - 54)
-    const availableHeight = Math.max(180, height - 16)
-    const scale = Math.max(0.18, Math.min(1.08, Math.min(availableWidth / BOARD_SIZE, availableHeight / BOARD_SIZE)))
-    canvasView.scale = scale
-    canvasView.offsetX = 12 + Math.max(0, (availableWidth - BOARD_SIZE * scale) / 2)
-    canvasView.offsetY = 8 + Math.max(0, (availableHeight - BOARD_SIZE * scale) / 2)
-  } catch {
-    canvasView.scale = 0.9
-    canvasView.offsetX = 20
-    canvasView.offsetY = 8
-  }
-  layoutVersion.value += 1
-}
-
-function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline', accessibilityLabel = label): unknown {
+function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline', accessibilityLabel = label) {
   return ui.button({
     label: accessibilityLabel,
     variant,
@@ -515,7 +493,7 @@ function labeledButton(label: string, onPress: () => void, variant: 'primary' | 
   })
 }
 
-function stat(label: string, value: string): unknown {
+function stat(label: string, value: string) {
   return ui.row({ main: 'space-between', cross: 'center' }, [
     ui.text({ content: label, size: 12, color: MUTED }),
     ui.text({ content: value, size: 12, weight: 650, color: INK }),
@@ -523,10 +501,7 @@ function stat(label: string, value: string): unknown {
 }
 
 void logseq.ready(async () => {
-  async function open(): Promise<void> {
-    await syncViewport()
-    await logseq.UI.setPopupVisible('main', true)
-  }
+  const open = layout.open
 
   await logseq.App.registerToolbarItem(
     { key: 'chess-game', label: 'Open Chess', icon: 'grid-4x4' },
@@ -539,7 +514,7 @@ void logseq.ready(async () => {
 
   await logseq.UI.popup({ key: 'main', title: 'Chess', width: 1, height: 1, chrome: 'frameless' }, () => {
     void positionVersion.value
-    void layoutVersion.value
+    const canvasView = layout.current()
     const zoom = canvasView.scale
     const scaled = (value: number) => value * zoom
     const scaledPx = (value: number) => Math.max(1, Math.round(scaled(value)))
@@ -548,6 +523,7 @@ void logseq.ready(async () => {
       return { x: scaled(point.x), y: scaled(point.y) }
     }
     const children: unknown[] = [
+      layout.probe,
       ui.positioned({
         key: 'board-surface',
         x: 0,
@@ -575,7 +551,7 @@ void logseq.ready(async () => {
         const piece = game.get(square)
         const x = scaled(PADDING + file * CELL)
         const y = scaled(PADDING + row * CELL)
-        const isLight = (file + row) % 2 === (orientation.value === 'white' ? 0 : 1)
+        const isLight = (file + row) % 2 === 0
         let background = isLight ? LIGHT : DARK
         if (lastMove && (lastMove.from === square || lastMove.to === square)) background = LAST
         if (selected.value === square) background = SELECTED
@@ -630,7 +606,7 @@ void logseq.ready(async () => {
     }
 
     const latestMoves = history.slice(-8).reverse().map((move, offset) => {
-      const moveNumber = history.length - offset
+      const moveNumber = Math.ceil((history.length - offset) / 2)
       return ui.row({ gap: 8, main: 'space-between' }, [
         ui.text({ content: `${moveNumber}. ${colorName(move.color)}`, size: 12, color: INK }),
         ui.text({ content: move.san, size: 12, weight: 650, color: MUTED, mono: true }),
@@ -647,8 +623,8 @@ void logseq.ready(async () => {
       ]),
     ] : []
 
-    const panel = ui.column({ gap: 13, padding: 18, width: canvasView.panelWidth, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 18, shadow: true }, [
-      ui.row({ main: 'space-between', cross: 'center' }, [
+    const panel = ui.column({ gap: 12, padding: canvasView.bottom ? 12 : 16, width: canvasView.panelWidth, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 18, shadow: true }, [
+      ui.row({ main: 'space-between', cross: 'center', flexWrap: true }, [
         ui.column({ gap: 3 }, [
           ui.text({ content: 'Chess', size: 22, weight: 750, color: INK }),
           ui.text({ content: mode.value === 'ai' ? 'VS COMPUTER' : 'TWO PLAYERS', size: 10, weight: 750, color: ACCENT }),
@@ -656,13 +632,6 @@ void logseq.ready(async () => {
         labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'ghost', 'Close Chess'),
       ]),
       ui.text({ content: status.value, size: 13, color: isGameOver() ? '#fda4af' : INK, lineHeight: 19 }),
-      ui.column({ gap: 7 }, [
-        stat('Turn', isGameOver() ? 'Finished' : colorName(game.turn())),
-        stat('Half moves', String(history.length)),
-        stat('Check', isCheck() ? colorName(game.turn()) : '—'),
-        stat('Material', materialLabel()),
-        stat('Computer', mode.value === 'ai' ? difficulty.value[0].toUpperCase() + difficulty.value.slice(1) : 'Off'),
-      ]),
       ...promotionControls,
       ui.row({ gap: 8, flexWrap: true }, [
         labeledButton('New game', () => reset(), 'primary'),
@@ -673,11 +642,18 @@ void logseq.ready(async () => {
           positionVersion.value += 1
         }, 'outline'),
         labeledButton(mode.value === 'ai' ? 'Two players' : 'Vs computer', () => reset(mode.value === 'ai' ? 'local' : 'ai'), 'outline', 'Switch game mode'),
-        labeledButton(`AI ${difficulty.value}`, () => {
+        ...(mode.value === 'ai' ? [labeledButton(`AI ${difficulty.value}`, () => {
           difficulty.value = difficulty.value === 'easy' ? 'normal' : difficulty.value === 'normal' ? 'hard' : 'easy'
           status.value = `Computer difficulty set to ${difficulty.value}.`
           positionVersion.value += 1
-        }, 'outline', 'Switch computer difficulty'),
+        }, 'outline', 'Switch computer difficulty')] : []),
+      ]),
+      ui.column({ gap: 7 }, [
+        stat('Turn', isGameOver() ? 'Finished' : colorName(game.turn())),
+        stat('Half moves', String(history.length)),
+        stat('Check', isCheck() ? colorName(game.turn()) : '—'),
+        stat('Material', materialLabel()),
+        stat('Computer', mode.value === 'ai' ? difficulty.value[0].toUpperCase() + difficulty.value.slice(1) : 'Off'),
       ]),
       ui.column({ gap: 7 }, [
         ui.text({ content: 'LATEST MOVES', size: 10, weight: 750, color: MUTED }),
@@ -693,13 +669,14 @@ void logseq.ready(async () => {
         offsetX: canvasView.offsetX,
         offsetY: canvasView.offsetY,
         scale: 1,
+        onMeasure: layout.measure,
         onPointer: (args: unknown) => {
           const event = args as { type?: string } | null
           const square = pointerSquare(args)
           if (event?.type === 'up' && square) pressSquare(square)
         },
       }),
-      ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 18 }, [panel]) }),
+      canvasView.controls(panel),
     ])
   })
 })

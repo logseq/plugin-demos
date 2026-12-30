@@ -8,69 +8,50 @@ void logseq.ready(async () => {
 
   const count = logseq.state(0)
   const name = logseq.state('')
-
   const embedUuid = logseq.state('')
+  const message = logseq.state('')
+  const reset = () => { count.value = 0 }
 
-  await logseq.UI.panel({ key: 'main', title: 'Hello panel' }, async () => {
+  async function embed() {
+    const block = await logseq.Editor.getCurrentBlock()
+    if (!block?.uuid) {
+      message.value = 'Select a block in the editor, then try again.'
+      return
+    }
+    embedUuid.value = block.uuid
+    message.value = ''
+  }
+
+  await logseq.UI.pane({ key: 'main', title: 'Hello panel' }, async () => {
     const settings = await logseq.Settings.all()
     const page = await logseq.Editor.getCurrentPage()
-    const pageTitle = page && 'title' in page ? String(page.title ?? '') : 'no page'
-
-    const children = [
-      ui.text({ content: `${String(settings.greeting)} from portable plugins`, weight: 600 }),
-      ui.text({ content: `Current page: ${pageTitle}`, size: 12 }),
-    ]
-    children.push(
-      ui.text({
-        content: settings.showCount === true ? `Pressed ${count.value} times` : '',
-        size: 12,
-      })
-    )
-    children.push(
-      ui.row({ gap: 8 }, [
-        ui.button({
-          label: 'Press me',
-          variant: "primary",
-          onPress: () => {
-            count.value += 1
-          },
-        }),
-      ])
-    )
-    children.push(
-      ui.input({
-        value: name,
-        placeholder: 'Type your name',
-        onChange: (args) => {
-          name.value = String((args as { value?: unknown }).value ?? '')
-        },
-      })
-    )
-    // Always render conditional nodes and toggle their content instead
-    // of adding/removing them: a shape change remounts the panel and any
-    // focused input loses focus. Stable shapes reconcile in place.
-    children.push(
-      ui.text({ content: name.value ? `Nice to meet you, ${name.value}` : '', size: 12 })
-    )
-    children.push(
-      ui.button({
-        label: 'Embed current block below',
-        onPress: async () => {
-          const block = await logseq.Editor.getCurrentBlock()
-          if (block && 'uuid' in block) embedUuid.value = String(block.uuid)
-        },
-      })
-    )
-    if (embedUuid.value)
-      children.push(ui.block({ uuid: embedUuid.value }))
-    return ui.column({ gap: 8, padding: 4 }, children)
+    const who = name.value.trim()
+    return ui.scroll(ui.column({ gap: 14, padding: 16 }, [
+      ui.column({ gap: 6 }, [
+        ui.text({ content: who ? `${settings.greeting}, ${who}` : String(settings.greeting), size: 22, weight: 650 }),
+        ui.input({ value: name, placeholder: 'Your name', onChange: ({ value }) => { name.value = value } }),
+      ]),
+      ui.row({ gap: 8, flexWrap: true, cross: 'center' }, [
+        ui.button({ label: 'Press me', variant: 'primary', onPress: () => { count.value += 1 } }),
+        ui.button({ label: 'Reset', variant: 'ghost', onPress: reset }),
+        ...(settings.showCount ? [ui.text({ content: count.value === 1 ? '1 press' : `${count.value} presses`, size: 13 })] : []),
+      ]),
+      ui.divider(),
+      ui.text({ content: page?.title || page?.name || 'No page open', weight: 600 }),
+      ui.row({ gap: 8, flexWrap: true }, [
+        ui.button({ label: 'Embed current block', variant: 'outline', onPress: embed }),
+        ...(embedUuid.value ? [ui.button({ label: 'Remove preview', variant: 'ghost', onPress: () => {
+          embedUuid.value = ''
+          message.value = ''
+        } })] : []),
+      ]),
+      ...(message.value ? [ui.text({ content: message.value, size: 13 })] : []),
+      ...(embedUuid.value ? [ui.block({ uuid: embedUuid.value })] : []),
+    ]))
   })
 
   await logseq.Commands.registerEditorCommand(
     { key: 'hello-panel-reset', label: 'Hello panel: reset counter' },
-    () => {
-      count.value = 0
-      return []
-    }
+    () => { reset(); return [] }
   )
 })

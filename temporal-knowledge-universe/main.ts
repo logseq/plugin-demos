@@ -1,6 +1,6 @@
 import { logseq, ui } from '@logseq/libs'
+import { graphSample } from '../shared/graph-sample'
 
-type RawEdge = [sourceTitle: string, sourceUuid: string, targetTitle: string, targetUuid: string]
 type PageMeta = {
   uuid: string
   name?: string
@@ -50,15 +50,6 @@ type ProjectedNode = UniverseNode & {
   radius: number
 }
 
-const EDGE_QUERY = `[:find ?st ?su ?tt ?tu
-  :where
-  [?b :block/page ?sp]
-  [?b :block/refs ?tp]
-  [?sp :block/title ?st]
-  [?sp :block/uuid ?su]
-  [?tp :block/title ?tt]
-  [?tp :block/uuid ?tu]]`
-
 const MAX_NODES = 60
 const MAX_EDGES = 120
 const CLUSTER_COLORS = ['#38bdf8', '#a78bfa', '#34d399', '#fbbf24', '#fb7185', '#22d3ee', '#c084fc', '#f97316']
@@ -70,12 +61,6 @@ const MUTED = '#94a3b8'
 const EDGE = '#1e3a5f'
 const ACTIVE = '#f8fafc'
 const JOURNAL = '#f59e0b'
-
-function normalizeRows(rows: unknown): RawEdge[] {
-  return (Array.isArray(rows) ? rows : []).filter((row): row is RawEdge =>
-    Array.isArray(row) && row.length >= 4 && row.every((value) => typeof value === 'string')
-  ) as RawEdge[]
-}
 
 function clip(value: string, length = 28): string {
   const characters = Array.from(value)
@@ -137,6 +122,7 @@ void logseq.ready(async () => {
   const rotY = logseq.state(0.58)
   const selectedId = logseq.state<string | null>(null)
   const viewVersion = logseq.state(0)
+  const detailsOpen = logseq.state(false)
   const hostViewport = { width: 1280, height: 820 }
   let pickTargets: ProjectedNode[] = []
   let pointerStart: {
@@ -161,15 +147,14 @@ void logseq.ready(async () => {
     }
   }
 
-  function metrics(): { width: number; height: number; universeWidth: number; centerX: number; centerY: number; timelineY: number; railStart: number; railEnd: number } {
-    const width = Math.max(760, Math.round(hostViewport.width))
-    const height = Math.max(280, Math.round(hostViewport.height))
-    const panelWidth = width < 980 ? 224 : 286
-    const universeWidth = Math.max(420, width - panelWidth - 24)
+  function metrics() {
+    const width = Math.round(hostViewport.width)
+    const height = Math.round(hostViewport.height)
+    const compact = width < 720
+    const panelWidth = Math.max(120, Math.min(300, width - 24))
+    const universeWidth = compact ? width : width - panelWidth - 24
     return {
-      width,
-      height,
-      universeWidth,
+      width, height, compact, panelWidth, universeWidth,
       centerX: Math.round(universeWidth / 2),
       centerY: Math.round((height - 96) / 2 + 16),
       timelineY: height - 110,
@@ -315,27 +300,11 @@ void logseq.ready(async () => {
     status.value = 'Measuring relationships, clusters, and page times…'
     try {
       await syncHostViewport()
-      const allPages = ((await logseq.Editor.getAllPages()) as PageMeta[])
-        .filter((page) => page?.uuid && (page.title || page.name))
-      const rows = normalizeRows(await logseq.DB.q(EDGE_QUERY))
-      const validIds = new Set(allPages.map((page) => page.uuid))
-      const degrees = new Map<string, number>()
-      const pairKeys = new Set<string>()
-      const rawEdges: UniverseEdge[] = []
-      for (const row of rows) {
-        const [, source, , target] = row
-        if (!validIds.has(source) || !validIds.has(target) || source === target) continue
-        const key = source < target ? `${source}|${target}` : `${target}|${source}`
-        if (pairKeys.has(key)) continue
-        pairKeys.add(key)
-        rawEdges.push({ source, target })
-        degrees.set(source, (degrees.get(source) ?? 0) + 1)
-        degrees.set(target, (degrees.get(target) ?? 0) + 1)
-      }
+      const { pages: allPages, edges: rawEdges, degrees, totalPages, totalEdges } = await graphSample()
       const ranked = [...allPages].sort((a, b) =>
         (degrees.get(b.uuid) ?? 0) - (degrees.get(a.uuid) ?? 0)
         || timeValue(b) - timeValue(a)
-        || String(a.title ?? a.name).localeCompare(String(b.title ?? b.name))
+        || a.title.localeCompare(b.title)
       ).slice(0, MAX_NODES)
       const chosen = new Set(ranked.map((page) => page.uuid))
       const edges = rawEdges.filter((edge) => chosen.has(edge.source) && chosen.has(edge.target)).slice(0, MAX_EDGES)
@@ -350,8 +319,8 @@ void logseq.ready(async () => {
       const fallbackStep = minTime && maxTime > minTime ? (maxTime - minTime) / Math.max(1, ranked.length) : 86400000
       const nodes: UniverseNode[] = ranked.map((page, index) => ({
         id: page.uuid,
-        title: String(page.title ?? page.name ?? 'Untitled'),
-        cluster: tokenKey(String(page.title ?? page.name ?? 'notes')),
+        title: page.title,
+        cluster: tokenKey(page.title),
         color: CLUSTER_COLORS[0],
         createdAt: timeValue(page) || (minTime ? minTime + index * fallbackStep : index * fallbackStep),
         updatedAt: typeof page.updatedAt === 'number' ? page.updatedAt : 0,
@@ -370,15 +339,17 @@ void logseq.ready(async () => {
       model.value = {
         nodes,
         edges,
-        totalPages: allPages.length,
-        totalEdges: rawEdges.length,
+        totalPages,
+        totalEdges,
         minTime: actualTimes[0] ?? 0,
         maxTime: actualTimes[actualTimes.length - 1] ?? 0,
         clusters,
       }
       selectedId.value = nodes.find((node) => node.degree > 0)?.id ?? nodes[0]?.id ?? null
-      status.value = `Mapped ${nodes.length}/${allPages.length} pages into ${clusters.length} galaxies. Drag to rotate; drag the time rail to travel.`
+      if (!nodes.length) detailsOpen.value = true
+      status.value = nodes.length ? 'Drag to rotate. Move the timeline to see earlier pages.' : 'Create a page in Logseq, then scan again.'
     } catch (error) {
+      detailsOpen.value = true
       status.value = `Universe scan failed: ${errorText(error)}`
     } finally {
       loading.value = false
@@ -394,11 +365,12 @@ void logseq.ready(async () => {
     const z1 = -node.x * sy + node.z * cy
     const y1 = node.y * cx - z1 * sx
     const z2 = node.y * sx + z1 * cx
+    const fit = Math.min(1, centerX / 290, centerY / 230)
     const scale = Math.max(0.38, Math.min(1.35, 520 / (520 + z2)))
     return {
       ...node,
-      sx: centerX + x1 * scale,
-      sy: centerY + y1 * scale,
+      sx: centerX + x1 * scale * fit,
+      sy: centerY + y1 * scale * fit,
       scale,
       radius: Math.max(2, Math.round((node.journal ? 4.2 : 3.2 + Math.min(5, node.degree * 0.7)) * scale)),
     }
@@ -497,11 +469,15 @@ void logseq.ready(async () => {
     return { nodes: projected, edges, cutoff, visibleCount: projected.length }
   }
 
-  function openSelected(): void {
+  async function openSelected(): Promise<void> {
     const node = model.value?.nodes.find((candidate) => candidate.id === selectedId.value)
     if (!node) return
-    logseq.App.navigate({ kind: 'page', uuid: node.id })
-    status.value = `Opened ${node.title}.`
+    try {
+      await logseq.App.navigate({ kind: 'page', uuid: node.id })
+      await logseq.UI.setPopupVisible('main', false)
+    } catch (error) {
+      status.value = `Could not open ${node.title}. ${errorText(error)}`
+    }
   }
 
   await logseq.UI.popup(
@@ -620,15 +596,17 @@ void logseq.ready(async () => {
         }),
       }))
 
-      const selectedRaw = data?.nodes.find((node) => node.id === selectedId.value) ?? null
-      const connections = selectedRaw && data ? data.edges
+      const selectedRaw = selected
+      const clusterCounts = new Map<string, number>()
+      for (const node of visible.nodes) clusterCounts.set(node.cluster, (clusterCounts.get(node.cluster) ?? 0) + 1)
+      const connections = selectedRaw ? visible.edges
         .filter((edge) => edge.source === selectedRaw.id || edge.target === selectedRaw.id)
         .map((edge) => {
           const other = edge.source === selectedRaw.id ? edge.target : edge.source
-          return data.nodes.find((node) => node.id === other)?.title ?? 'unknown'
+          return byId.get(other)!.title
         })
         .slice(0, 3) : []
-      const panel = ui.column({ gap: 10, padding: 14, widthViewport: 0.22, background: PANEL, borderColor: LINE, borderWidth: 1, cornerRadius: 16, shadow: true }, [
+      const panel = ui.column({ gap: 10, padding: 14, width: m.panelWidth, background: PANEL, borderColor: LINE, borderWidth: 1, cornerRadius: 16, shadow: true }, [
         ui.text({ content: 'Knowledge Universe', size: 19, weight: 800, color: INK, lineHeight: 24 }),
         ui.text({ content: status.value, size: 11, color: status.value.includes('failed') ? '#fca5a5' : MUTED, lineHeight: 15 }),
         ui.row({ gap: 6, flexWrap: true }, [
@@ -642,30 +620,31 @@ void logseq.ready(async () => {
             },
           }),
           ui.button({ label: 'Now', variant: 'outline', onPress: () => { timeRatio.value = 1 } }),
-          ui.button({ label: 'Close', variant: 'ghost', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
+          ...(m.compact ? [ui.button({ label: 'Hide details', variant: 'outline', onPress: () => { detailsOpen.value = false } })] : []),
+          ui.button({ label: 'Close', variant: 'ghost', onPress: () => logseq.UI.setPopupVisible('main', false) }),
         ]),
         ui.text({
-          content: data ? `${data.nodes.length}/${data.totalPages} pages · ${visible.edges.length}/${data.totalEdges} links · drag to rotate · click a planet` : 'No universe yet',
+          content: data ? `${visible.nodes.length}/${data.totalPages} pages · ${visible.edges.length}/${data.totalEdges} links` : 'No universe yet',
           size: 11,
           weight: 650,
           color: INK,
           lineHeight: 15,
         }),
         ui.text({ content: 'GALAXIES', size: 10, weight: 800, color: MUTED }),
-        ...(data ? data.clusters.slice(0, 5).map((cluster) => ui.row({ gap: 7, cross: 'center' }, [
+        ...(data ? data.clusters.filter(cluster => clusterCounts.has(cluster.key)).slice(0, 5).map((cluster) => ui.row({ gap: 7, cross: 'center' }, [
           ui.column({ width: 8, height: 8, background: cluster.color, cornerRadius: 4 }, []),
-          ui.text({ content: `${clip(cluster.key, 18)} · ${cluster.count}`, size: 11, color: MUTED, lineHeight: 15 }),
+          ui.text({ content: `${clip(cluster.key, 18)} · ${clusterCounts.get(cluster.key)}`, size: 11, color: MUTED, lineHeight: 15 }),
         ])) : []),
         ui.text({ content: 'SELECTED PLANET', size: 10, weight: 800, color: MUTED }),
         ui.text({ content: selectedRaw ? clip(selectedRaw.title, 34) : 'Click a planet in the constellation.', size: 13, weight: 700, color: selectedRaw ? selectedRaw.color : MUTED, lineHeight: 17 }),
         ui.text({
-          content: selectedRaw ? `${selectedRaw.cluster} · ${selectedRaw.degree} links · born ${dateLabel(selectedRaw.createdAt)}${selectedRaw.journal ? ' · journal event' : ''}` : 'Timeline events and journal pages appear as amber bodies.',
+          content: selectedRaw ? `${selectedRaw.cluster} · ${visible.edges.filter(edge => edge.source === selectedRaw.id || edge.target === selectedRaw.id).length} links · born ${dateLabel(selectedRaw.createdAt)}${selectedRaw.journal ? ' · journal event' : ''}` : 'Timeline events and journal pages appear as amber bodies.',
           size: 11,
           color: MUTED,
           lineHeight: 15,
         }),
         ...(connections.length ? [ui.text({ content: `Portal links: ${connections.map((title) => clip(title, 18)).join(' · ')}`, size: 11, color: MUTED, lineHeight: 15 })] : []),
-        ui.button({ label: 'Open page', variant: 'primary', onPress: openSelected }),
+        ...(selectedRaw ? [ui.button({ label: 'Open page', variant: 'primary', onPress: openSelected })] : []),
       ])
 
       return ui.overlay([
@@ -678,7 +657,14 @@ void logseq.ready(async () => {
           panEnabled: false,
           onPointer: canvasPointer,
         }),
-        ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 12 }, [ui.scroll(panel)]) }),
+        ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 12 }, [
+          m.compact && !detailsOpen.value
+            ? ui.row({ gap: 6, padding: 6, background: PANEL, cornerRadius: 12 }, [
+                ui.button({ label: 'Details', variant: 'primary', onPress: () => { detailsOpen.value = true } }),
+                ui.button({ label: 'Close', icon: 'x', variant: 'outline', onPress: () => logseq.UI.setPopupVisible('main', false) }),
+              ])
+            : ui.scroll(panel),
+        ]) }),
       ])
     }
   )

@@ -2,7 +2,7 @@
 
 Open the **Waterfall** pane in the native app. Resize the pane, use **Expand first note** to change its measured height, and compare **Use single column** with **Use waterfall**. The twelve field notes are local samples. The plugin requests `editor-command` to register its pane and layout. It makes no graph or network requests.
 
-Install `manifest.json` and `main.mjs` together in a plugin package directory. The measured layout requires [Logseq's QuickJS layout API](https://github.com/logseq/logseq/pull/16159) on `refactor/lui`. An older host that supports shared panes but lacks `UI.registerLayout` displays a single column.
+Install `manifest.json` and `main.mjs` together in a plugin package directory. The measured layout requires [Logseq's QuickJS layout API](https://github.com/logseq/logseq/pull/16159) on `refactor/lui`. If either the SDK or the host lacks `UI.registerLayout`, the pane wraps cards into a grid. Both modes support a single column and a search field for times, titles and note text.
 
 ## How it works
 

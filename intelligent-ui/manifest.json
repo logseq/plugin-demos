@@ -3,6 +3,6 @@
   "name": "Intelligent UI",
   "version": "0.1.0",
   "main": "main.mjs",
-  "capabilities": ["editor-command", "graph-read", "db-query", "chatgpt"],
+  "capabilities": ["editor-command", "graph-read", "db-query"],
   "renderers": [":intelligent-ui"]
 }

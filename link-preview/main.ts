@@ -1,5 +1,5 @@
 import { Parser } from 'htmlparser2'
-import { logseq, ui } from '@logseq/libs'
+import { logseq, ui, type UiTree } from '@logseq/libs'
 
 /* Link Preview portable plugin. HTML parsing, metadata precedence, card
    composition, caching and command behavior live here; the host supplies only
@@ -9,10 +9,10 @@ const urlRegex = /^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()
 const conversionLabel = '[Link Preview] Convert current link to a Link Card 🪧'
 const staticLabel = '[Link Preview] Insert a static Link Card (will be very long)'
 const conversionWarning = 'The block content does not seem to be a valid URL'
-const staticWarning = 'This does not seem to be a valid URL'
-const promptPlaceholder = 'Give a valid URL'
+const staticWarning = 'Enter a valid http or https URL.'
+const promptPlaceholder = 'https://example.com/article'
 const failedMetadata = 'Failed to load link metadata'
-const loadingText = 'loading ...'
+const loadingText = 'Loading preview…'
 
 interface Metadata {
   url: string
@@ -323,7 +323,10 @@ function fetchMetadata(url: string, anchorText: string | undefined, fresh: boole
     const metadata = buildMetadata(url, label || (anchorText ?? ''), response)
     if (!fresh) {
       inflight.delete(url)
-      metadataCache.set(url, metadata)
+      if (!metadata.error) {
+        if (metadataCache.size >= 128) metadataCache.delete(metadataCache.keys().next().value!)
+        metadataCache.set(url, metadata)
+      }
     }
     return Promise.all(waiting.map((deliverWaiting) => deliverWaiting(metadata))).then(() => {}, () => {})
   })
@@ -340,16 +343,17 @@ function getCardSize(data: Metadata): [number, number] {
 }
 
 function ellipsize(text: string, max = 72): string {
-  return text.length > max ? text.slice(0, max - 1) + '…' : text
+  const characters = Array.from(text)
+  return characters.length > max ? characters.slice(0, max - 1).join('') + '…' : text
 }
 
-function cardTree(data: Metadata, inline = false, onHover?: (args: unknown) => unknown): unknown {
+function cardTree(data: Metadata, inline = false, onHover?: (args: unknown) => unknown): UiTree {
   const [width, height] = getCardSize(data)
   const title = data.title || data.anchorText || data.url
   const cover = data.images[0]
   const favicon = data.favicons[0]
-  const textChildren: unknown[] = []
-  if (title) textChildren.push(ui.text({ content: ellipsize(title, 120), size: 16, weight: 500, lineHeight: 26 }))
+  const textChildren: UiTree[] = []
+  if (title) textChildren.push(ui.text({ content: ellipsize(title, 120), size: 15, weight: 650, lineHeight: 21 }))
   const embeddedKind = mediaKind(data.contentType)
   if (embeddedKind === 'audio' || embeddedKind === 'video') {
     /* Fit inside the exact outer dimensions produced by getCardSize while
@@ -364,7 +368,7 @@ function cardTree(data: Metadata, inline = false, onHover?: (args: unknown) => u
   }
   else if (data.description) textChildren.push(ui.scroll(ui.text({ content: ellipsize(data.description, 1200), size: 12, lineHeight: 20 })))
   else textChildren.push(ui.spacer(6))
-  const footerChildren: unknown[] = []
+  const footerChildren: UiTree[] = []
   if (favicon) footerChildren.push(ui.image({ url: favicon, alt: '', width: 16, height: 16 }))
   footerChildren.push(ui.link({ label: ellipsize(data.url, 88), url: data.url }))
   textChildren.push(ui.row({ gap: 8, cross: 'center' }, footerChildren))
@@ -380,7 +384,7 @@ function cardTree(data: Metadata, inline = false, onHover?: (args: unknown) => u
   return inline ? ui.column({ width, height }, [body]) : body
 }
 
-function loadingTree(url: string, width = 400): unknown {
+function loadingTree(url: string, width = 400): UiTree {
   return ui.row({ width, height: 80, padding: 12, borderColor: 'border', borderWidth: 1, cornerRadius: 6 }, [
     ui.text({ content: `${loadingText} ${ellipsize(url, 64)}`, size: 12 }),
   ])
@@ -403,7 +407,7 @@ async function showHover(payload: Record<string, unknown>): Promise<void> {
       width: Number(rect.width ?? 0), height: Number(rect.height ?? 0),
     }
     await logseq.UI.setPopupAnchor('card', anchor)
-    await logseq.UI.setTree('card', loadingTree(url) as never)
+    await logseq.UI.setTree('card', loadingTree(url))
     await logseq.UI.setPopupVisible('card', true)
     /* Fire-and-forget: the completion continues inside the network event
        invocation that delivers the stream result, after this hover
@@ -420,7 +424,7 @@ async function showHover(payload: Record<string, unknown>): Promise<void> {
             hoverToken += 1
             void logseq.UI.setPopupVisible('card', false)
           }
-        }) as never).catch(() => {})
+        })).catch(() => {})
       }
     })
     /* Network fetches stay fire-and-forget: awaiting their completion here
@@ -444,7 +448,7 @@ async function renderMacro(payload: Record<string, unknown>): Promise<void> {
   if (!slot || name !== 'renderer' || !args[0]?.startsWith(':linkpreview')) return
   const url = args[1] ?? ''
   if (!urlRegex.test(url)) {
-    await logseq.UI.setTree(slot, ui.text({ content: staticWarning, size: 12 }) as never)
+    await logseq.UI.setTree(slot, ui.text({ content: staticWarning, size: 12 }))
     return
   }
   const cached = metadataCache.get(url)
@@ -453,19 +457,20 @@ async function renderMacro(payload: Record<string, unknown>): Promise<void> {
        first fetch is still in flight. Replaying the loading tree on every
        remount would erase an already materialized card; cached metadata is
        the stable representation for this macro occurrence. */
-    await logseq.UI.setTree(slot, cardTree(cached, true) as never)
+    await logseq.UI.setTree(slot, cardTree(cached, true))
     return
   }
-  await logseq.UI.setTree(slot, loadingTree(url, 400) as never)
+  await logseq.UI.setTree(slot, loadingTree(url, 400))
   /* Fire-and-forget for the same serialized-runtime reason as hover: the
      final tree is pushed from the stream completion's own invocation. */
   fetchMetadata(url, undefined, false, (metadata) =>
     /* returned for the same in-invocation chaining reason as hover */
-    logseq.UI.setTree(slot, cardTree(metadata, true) as never).catch(() => {})
+    logseq.UI.setTree(slot, cardTree(metadata, true)).catch(() => {})
   )
 }
 
 const promptValue = logseq.state('')
+const promptError = logseq.state('')
 let promptSourceBlock = ''
 
 function staticHiccup(metadata: Metadata): string {
@@ -476,23 +481,33 @@ function staticHiccup(metadata: Metadata): string {
   const cover = metadata.images[0]
   const favicon = metadata.favicons[0]
   const esc = (value: string) => value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, ' ')
-  return `[:div {:style "width:${width}px;min-height:${height}px;border:1px solid rgba(128,128,128,.4);border-radius:6px;display:flex;overflow:hidden"} [:div {:style "flex:1;padding:12px 16px;display:flex;flex-direction:column;gap:4px"} [:a {:href "${esc(metadata.url)}" :style "font-size:16px;line-height:26px;font-weight:500"} "${esc(metadata.title)}"] [:div {:style "font-size:12px;line-height:20px;max-height:60px;overflow:hidden"} "${esc(metadata.description)}"] [:div {:style "font-size:12px;line-height:17px;display:flex;align-items:center;gap:8px"} ${favicon ? `[:img {:src "${esc(favicon)}" :width 16 :height 16}]` : ''} [:a {:href "${esc(metadata.url)}"} "${esc(metadata.url)}"]]] ${cover ? `[:img {:src "${esc(cover)}" :style "min-width:150px;object-fit:cover"}]` : ''}]]`
+  return `[:div {:style "width:100%;max-width:${width}px;min-height:${height}px;border:1px solid rgba(128,128,128,.4);border-radius:6px;display:flex;overflow:hidden"} [:div {:style "flex:1;padding:12px 16px;display:flex;flex-direction:column;gap:4px"} [:a {:href "${esc(metadata.url)}" :style "font-size:16px;line-height:26px;font-weight:500"} "${esc(metadata.title)}"] [:div {:style "font-size:12px;line-height:20px;max-height:60px;overflow:hidden"} "${esc(metadata.description)}"] [:div {:style "font-size:12px;line-height:17px;display:flex;align-items:center;gap:8px"} ${favicon ? `[:img {:src "${esc(favicon)}" :width 16 :height 16}]` : ''} [:a {:href "${esc(metadata.url)}"} "${esc(metadata.url)}"]]] ${cover ? `[:img {:src "${esc(cover)}" :style "min-width:150px;object-fit:cover"}]` : ''}]]`
 }
 
 async function submitStaticUrl(url: string): Promise<void> {
   url = url.trim()
   if (!urlRegex.test(url)) {
-    promptValue.value = staticWarning
+    promptError.value = staticWarning
     return
   }
-  await logseq.UI.setPopupVisible('prompt', false)
   const marker = `Fetching metadata for ${url} ... ⏳`
-  const parent = promptSourceBlock
-  const created = parent
-    ? await logseq.Editor.insertBlock(parent, marker, { sibling: true })
-    : await logseq.Editor.getCurrentBlock()
-  const targetUuid = created && typeof created === 'object' && 'uuid' in created ? String((created as { uuid?: unknown }).uuid) : ''
-  if (!targetUuid) return
+  const parent = promptSourceBlock || (await logseq.Editor.getCurrentBlock())?.uuid
+  if (!parent) {
+    promptError.value = 'Select a block before inserting a link card.'
+    return
+  }
+  let targetUuid: string
+  try {
+    const created = await logseq.Editor.insertBlock(parent, marker, { sibling: true })
+    if (!created?.uuid) throw new Error('The block could not be created.')
+    targetUuid = created.uuid
+  } catch (error) {
+    promptError.value = `Could not insert the card. ${error instanceof Error ? error.message : String(error)}`
+    return
+  }
+  promptValue.value = ''
+  promptError.value = ''
+  await logseq.UI.setPopupVisible('prompt', false)
   /* Fire-and-forget continuation: the marker replacement is a fresh editor
      transaction issued from the stream completion's invocation, not a
      write this invocation waits on. */
@@ -500,11 +515,13 @@ async function submitStaticUrl(url: string): Promise<void> {
     /* returned for the same in-invocation chaining reason as hover */
     (async () => {
       const current = await logseq.Editor.getBlock(targetUuid)
-      const content = current && typeof current === 'object' && 'content' in current ? String((current as { content?: unknown }).content ?? '') : ''
-      if (!content.includes(marker)) return
+      const content = current?.content ?? current?.title
+      if (content !== marker) return
       const replacement = metadata.error ? `Failed to get metadata for ${url}` : staticHiccup(metadata)
-      await logseq.Editor.updateBlock(targetUuid, content.replace(marker, replacement), {})
-    })().catch(() => {})
+      await logseq.Editor.updateBlock(targetUuid, replacement, {})
+    })().catch(async () => {
+      await logseq.UI.showMsg('Could not update the link card. The source URL is still in the block.', 'warning')
+    })
   )
 }
 
@@ -517,14 +534,12 @@ void logseq.ready(async () => {
         placeholder: promptPlaceholder,
         onChange: (args) => {
           promptValue.value = String((args as { value?: unknown }).value ?? '')
+          promptError.value = ''
         },
-        onSubmit: async () => {
-          const url = promptValue.value
-          promptValue.value = ''
-          await submitStaticUrl(url)
-        },
+        onSubmit: () => submitStaticUrl(promptValue.value),
       }),
-      ui.text({ content: promptValue.value === staticWarning ? staticWarning : '', size: 12 }),
+      ui.text({ content: promptError.value || 'The card will be inserted below this block.', size: 12, color: promptError.value ? 'destructive' : 'muted-foreground' }),
+      ui.button({ label: 'Insert card', variant: 'primary', onPress: () => submitStaticUrl(promptValue.value) }),
     ])
   )
 
@@ -551,10 +566,7 @@ void logseq.ready(async () => {
         }
       }
       if (!urlRegex.test(url)) {
-        /* No toast primitive exists in the portable host vocabulary yet. Log
-           the exact upstream warning so the rejection is at least visible in
-           plugin diagnostics rather than silently succeeding. */
-        console.warn(conversionWarning)
+        await logseq.UI.showMsg(conversionWarning, 'warning')
         return []
       }
       return [
@@ -571,6 +583,7 @@ void logseq.ready(async () => {
       const editing = await logseq.Editor.getEditingBlockContent()
       promptSourceBlock = block && typeof block === 'object' && 'uuid' in block ? String((block as { uuid?: unknown }).uuid) : ''
       promptValue.value = ''
+      promptError.value = ''
       await logseq.UI.setPopupAnchor('prompt', null)
       await logseq.UI.setPopupVisible('prompt', true)
       return [

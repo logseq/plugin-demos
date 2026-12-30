@@ -17,33 +17,58 @@ const notes = [
 ]
 
 void logseq.ready(async () => {
-  const supported = logseq.baseInfo.workspace?.operations.includes('UI.registerLayout')
-  if (supported) await logseq.UI.registerLayout('shortest', waterfall)
+  const registerLayout = 'registerLayout' in logseq.UI ? logseq.UI.registerLayout : undefined
+  const measured = logseq.baseInfo.workspace?.operations.includes('UI.registerLayout') && typeof registerLayout === 'function'
+  if (measured) await registerLayout('shortest', waterfall)
   const stacked = logseq.state(false)
   const expanded = logseq.state(false)
-  await logseq.UI.pane({ key: 'notes', title: 'Waterfall' }, () =>
-    ui.scroll(ui.column({ padding: 16, gap: 16 }, [
-      ui.text({ content: 'Harbour field notes', size: 24, weight: 700 }),
+  const search = logseq.state('')
+  await logseq.UI.pane({ key: 'notes', title: 'Waterfall' }, () => {
+    const needle = search.value.trim().toLowerCase()
+    const entries = notes.map(([time, title, body], index) => ({
+      time, title,
+      body: index === 0 && expanded.value
+        ? body + ' At the foot of the steps a tide gauge is almost bare. By noon the water will reach the brass ring where the pilot ties up.'
+        : body,
+    })).filter(({ time, title, body }) => [time, title, body].some(text => text.toLowerCase().includes(needle)))
+    const cards = entries.map(({ time, title, body }) =>
+      ui.column({
+        gap: 7, padding: 16, background: 'card', borderColor: 'border', borderWidth: 1, cornerRadius: 12,
+        ...(!measured && !stacked.value ? { width: 212, shrink: 1 } : {}),
+      }, [
+        ui.text({ content: time, mono: true, size: 12, color: 'muted-foreground' }),
+        ui.text({ content: title, size: 17, weight: 600 }),
+        ui.text({ content: body, size: 14, lineHeight: 20 }),
+      ]))
+    return ui.scroll(ui.column({ padding: 16, gap: 16 }, [
+      ui.column({ gap: 10 }, [
+        ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+          ui.text({ content: 'Harbour field notes', size: 24, weight: 700 }),
+          ui.text({ content: `${entries.length} of ${notes.length}`, size: 13, color: 'muted-foreground' }),
+        ]),
+        ui.searchField({
+          value: search, placeholder: 'Find a time, place or phrase',
+          onChange: ({ value }) => { search.value = value },
+        }),
+      ]),
       ui.row({ gap: 8, flexWrap: true }, [
-        supported ? ui.button({
-          label: stacked.value ? 'Use waterfall' : 'Use single column',
+        ui.button({
+          label: !stacked.value ? 'Use single column' : measured ? 'Use waterfall' : 'Use grid',
           variant: 'outline',
           onPress: () => { stacked.value = !stacked.value },
-        }) : ui.text('This host supports single-column notes only.'),
-        ui.button({
+        }),
+        ...(needle ? [] : [ui.button({
           label: expanded.value ? 'Shorten first note' : 'Expand first note',
           variant: 'outline',
           onPress: () => { expanded.value = !expanded.value },
-        }),
+        })]),
       ]),
-      ui.column({ gap, ...(supported && !stacked.value ? { layout: 'shortest' } : {}) },
-        notes.map(([time, title, body], index) =>
-          ui.column({ gap: 7, padding: 16, background: 'card', borderColor: 'border', borderWidth: 1, cornerRadius: 12 }, [
-            ui.text({ content: time, mono: true, size: 12, color: 'muted-foreground' }),
-            ui.text({ content: title, size: 17, weight: 600 }),
-            ui.text({ content: index === 0 && expanded.value
-              ? body + ' At the foot of the steps a tide gauge is almost bare. By noon the water will reach the brass ring where the pilot ties up.'
-              : body, size: 14, lineHeight: 20 }),
-          ]))),
-    ])))
+      entries.length === 0 ? ui.column({ gap: 8, padding: 16, cross: 'center' }, [
+        ui.text({ content: 'No matching notes', weight: 600 }),
+        ui.button({ label: 'Clear search', variant: 'outline', onPress: () => { search.value = '' } }),
+      ]) : !measured && !stacked.value
+        ? ui.row({ gap, cross: 'start', flexWrap: true }, cards)
+        : ui.column({ gap, ...(measured && !stacked.value ? { layout: 'shortest' } : {}) }, cards),
+    ]))
+  })
 })

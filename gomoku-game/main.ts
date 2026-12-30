@@ -1,3 +1,4 @@
+import { boardLayout } from '../shared/board-layout'
 import { logseq, ui } from '@logseq/libs'
 
 /* A board-first Gomoku game. The implementation keeps all state local to the
@@ -239,8 +240,7 @@ void logseq.ready(async () => {
   const mode = logseq.state<Mode>('ai')
   const difficulty = logseq.state<'easy' | 'normal' | 'hard'>('hard')
   const status = logseq.state('Your move as Black. Click an intersection to begin.')
-  const layoutVersion = logseq.state(0)
-  const canvasView = { scale: 1, offsetX: 0, offsetY: 0 }
+  const layout = boardLayout(BOARD_SIZE, BOARD_SIZE)
 
   function refreshStatus(nextWinner = winner.value, nextTurn = turn.value): void {
     if (nextWinner === 3) status.value = 'Draw. Start a new game to play again.'
@@ -339,26 +339,6 @@ void logseq.ready(async () => {
     status.value = `Hint: ${playerName(player)} can play ${coordinate(index)}.`
   }
 
-  async function syncViewport(): Promise<void> {
-    try {
-      const info = await logseq.App.getHostInfo()
-      const host = (info as any)?.viewport
-      const width = typeof host?.width === 'number' && host.width > 0 ? host.width : 1150
-      const height = typeof host?.height === 'number' && host.height > 0 ? host.height : 760
-      const availableWidth = Math.max(120, width - 330)
-      const availableHeight = Math.max(180, height - 16)
-      const scale = Math.max(0.24, Math.min(1.08, Math.min(availableWidth / BOARD_SIZE, availableHeight / BOARD_SIZE)))
-      canvasView.scale = scale
-      canvasView.offsetX = 12 + Math.max(0, (availableWidth - BOARD_SIZE * scale) / 2)
-      canvasView.offsetY = 8 + Math.max(0, (availableHeight - BOARD_SIZE * scale) / 2)
-    } catch {
-      canvasView.scale = 0.9
-      canvasView.offsetX = 20
-      canvasView.offsetY = 8
-    }
-    layoutVersion.value += 1
-  }
-
   function boardPoint(index: number): { x: number; y: number } {
     return {
       x: PADDING + (index % SIZE) * CELL,
@@ -369,7 +349,7 @@ void logseq.ready(async () => {
   function pointerCell(args: unknown): number {
     const event = args as { x?: number; y?: number } | null
     if (!event || typeof event.x !== 'number' || typeof event.y !== 'number') return -1
-    const zoom = canvasView.scale || 1
+    const zoom = layout.current().scale
     const localX = event.x / zoom
     const localY = event.y / zoom
     const column = Math.round((localX - PADDING) / CELL)
@@ -380,7 +360,7 @@ void logseq.ready(async () => {
     return Math.hypot(localX - x, localY - y) <= CELL * 0.48 ? row * SIZE + column : -1
   }
 
-  function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline', accessibilityLabel = label): unknown {
+  function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline', accessibilityLabel = label) {
     return ui.button({
       label: accessibilityLabel,
       variant,
@@ -393,7 +373,7 @@ void logseq.ready(async () => {
     })
   }
 
-  function stat(label: string, value: string): unknown {
+  function stat(label: string, value: string) {
     return ui.row({ main: 'space-between', cross: 'center' }, [
       ui.text({ content: label, size: 12, color: MUTED }),
       ui.text({ content: value, size: 12, weight: 650, color: INK }),
@@ -401,7 +381,7 @@ void logseq.ready(async () => {
   }
 
   await logseq.UI.popup({ key: 'main', title: 'Gomoku', width: 1, height: 1, chrome: 'frameless' }, () => {
-    void layoutVersion.value
+    const canvasView = layout.current()
     const zoom = canvasView.scale
     const scaled = (value: number) => value * zoom
     const scaledPx = (value: number) => Math.max(1, Math.round(scaled(value)))
@@ -410,6 +390,7 @@ void logseq.ready(async () => {
       return { x: scaled(point.x), y: scaled(point.y) }
     }
     const children: unknown[] = [
+      layout.probe,
       ui.positioned({
         key: 'board-surface',
         x: 0,
@@ -511,8 +492,8 @@ void logseq.ready(async () => {
       ])
     })
 
-    const panel = ui.column({ gap: 13, padding: 18, width: 272, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 18, shadow: true }, [
-      ui.row({ main: 'space-between', cross: 'center' }, [
+    const panel = ui.column({ gap: 12, padding: canvasView.bottom ? 12 : 16, width: canvasView.panelWidth, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 18, shadow: true }, [
+      ui.row({ main: 'space-between', cross: 'center', flexWrap: true }, [
         ui.column({ gap: 3 }, [
           ui.text({ content: 'Gomoku', size: 22, weight: 750, color: INK }),
           ui.text({ content: mode.value === 'ai' ? 'VS COMPUTER' : 'TWO PLAYERS', size: 10, weight: 750, color: ACCENT }),
@@ -520,22 +501,22 @@ void logseq.ready(async () => {
         labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'ghost', 'Close Gomoku'),
       ]),
       ui.text({ content: status.value, size: 13, color: winner.value ? '#fda4af' : INK, lineHeight: 19 }),
+      ui.row({ gap: 8, flexWrap: true }, [
+        labeledButton('New game', () => reset(), 'primary'),
+        labeledButton('Undo', undo, 'outline'),
+        labeledButton('Hint', hint, 'outline'),
+        labeledButton(mode.value === 'ai' ? 'Two players' : 'Vs computer', () => reset(mode.value === 'ai' ? 'local' : 'ai'), 'outline', 'Switch game mode'),
+        ...(mode.value === 'ai' ? [labeledButton(`AI ${difficulty.value}`, () => {
+          difficulty.value = difficulty.value === 'easy' ? 'normal' : difficulty.value === 'normal' ? 'hard' : 'easy'
+          status.value = `Computer difficulty set to ${difficulty.value}.`
+        }, 'outline', 'Switch computer difficulty')] : []),
+      ]),
       ui.column({ gap: 7 }, [
         stat('Turn', winner.value ? 'Finished' : playerName(turn.value)),
         stat('Moves', String(moves.value.length)),
         stat('Last move', moves.value.length ? coordinate(moves.value[moves.value.length - 1]) : '—'),
         stat('Computer', mode.value === 'ai' ? difficulty.value[0].toUpperCase() + difficulty.value.slice(1) : 'Off'),
         stat('Score B–W', `${score.value.black}–${score.value.white}${score.value.draws ? ` · ${score.value.draws}D` : ''}`),
-      ]),
-      ui.row({ gap: 8, flexWrap: true }, [
-        labeledButton('New game', () => reset(), 'primary'),
-        labeledButton('Undo', undo, 'outline'),
-        labeledButton('Hint', hint, 'outline'),
-        labeledButton(mode.value === 'ai' ? 'Two players' : 'Vs computer', () => reset(mode.value === 'ai' ? 'local' : 'ai'), 'outline', 'Switch game mode'),
-        labeledButton(`AI ${difficulty.value}`, () => {
-          difficulty.value = difficulty.value === 'easy' ? 'normal' : difficulty.value === 'normal' ? 'hard' : 'easy'
-          status.value = `Computer difficulty set to ${difficulty.value}.`
-        }, 'outline', 'Switch computer difficulty'),
       ]),
       ui.column({ gap: 7 }, [
         ui.text({ content: 'LATEST MOVES', size: 10, weight: 750, color: MUTED }),
@@ -551,6 +532,7 @@ void logseq.ready(async () => {
         offsetX: canvasView.offsetX,
         offsetY: canvasView.offsetY,
         scale: 1,
+        onMeasure: layout.measure,
         onPointer: (args: unknown) => {
           const event = args as { type?: string } | null
           const cell = pointerCell(args)
@@ -561,14 +543,11 @@ void logseq.ready(async () => {
           }
         },
       }),
-      ui.align({ alignment: 'top-trailing', child: ui.column({ padding: 18 }, [panel]) }),
+      canvasView.controls(panel),
     ])
   })
 
-  async function open(): Promise<void> {
-    await syncViewport()
-    await logseq.UI.setPopupVisible('main', true)
-  }
+  const open = layout.open
 
   await logseq.App.registerToolbarItem(
     { key: 'gomoku-game', label: 'Open Gomoku', icon: 'grid-3x3' },

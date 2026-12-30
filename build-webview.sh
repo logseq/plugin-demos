@@ -5,11 +5,7 @@
 set -eu
 cd "$(dirname "$0")"
 for plugin in excalidraw tldraw; do
-  if [ -d excalidraw/node_modules ] && [ "$plugin" = excalidraw ]; then
-    mkdir -p excalidraw/src/fonts
-    cp excalidraw/node_modules/@excalidraw/excalidraw/dist/prod/fonts/*/*.woff2 excalidraw/src/fonts/ 2>/dev/null || true
-  fi
-  (cd "$plugin" && npm install --no-audit --no-fund && npx vite build)
+  (cd "$plugin" && npm ci --no-audit --no-fund && npm run build)
   # dist is the complete artifact — the manifest travels with it so any
   # packaging path (not just the logseq stage script) gets the plugin's
   # asset type and slash command declarations

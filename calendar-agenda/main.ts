@@ -1,4 +1,5 @@
-import { logseq, ui } from '@logseq/libs'
+import { queryRows } from '../shared/query-rows'
+import { logseq, ui, type UiTree } from '@logseq/libs'
 
 type Task = {
   entity: number
@@ -11,28 +12,16 @@ type Task = {
   pageTitle: string
 }
 
-type JournalEntry = {
-  uuid: string
-  title: string
-  order: string
-}
-
 type DayInfo = {
   journals: Map<number, string>
   taskCounts: Map<number, number>
 }
 
-const INK = '#111827'
-const MUTED = '#64748b'
-const FAINT = '#94a3b8'
-const LINE = '#e2e8f0'
-const PAPER = '#ffffff'
-const SOFT = '#f8fafc'
 const BLUE = '#2563eb'
 const AMBER = '#d97706'
 const GREEN = '#059669'
 const MAX_TASKS = 300
-const MAX_AGENDA_TASKS = 24
+const MAX_AGENDA_TASKS = 16
 const MAX_JOURNAL_ENTRIES = 10
 
 function text(value: unknown): string {
@@ -175,7 +164,7 @@ function statusColor(ident: string): string {
   if (ident.endsWith('.done')) return GREEN
   if (ident.endsWith('.doing')) return AMBER
   if (ident.endsWith('.in-review')) return '#7c3aed'
-  if (ident.endsWith('.canceled')) return FAINT
+  if (ident.endsWith('.canceled')) return 'muted-foreground'
   return BLUE
 }
 
@@ -187,19 +176,21 @@ void logseq.ready(async () => {
   const selectedDay = logseq.state(initialToday)
   const tasks = logseq.state<Task[]>([])
   const dayInfo = logseq.state<DayInfo>({ journals: new Map(), taskCounts: new Map() })
-  const entries = logseq.state<JournalEntry[]>([])
-  const journalUuid = logseq.state('')
-  const statusMessage = logseq.state('Loading calendar…')
+  const entries = logseq.state<string[]>([])
   const draft = logseq.state('')
   const creating = logseq.state(false)
+  const agendaPage = logseq.state(0)
+  const journalUuid = () => dayInfo.value.journals.get(selectedDay.value)
+  const loadFailed = logseq.state(false)
+  const statusMessage = logseq.state('Loading calendar…')
   let loadGeneration = 0
 
-  async function loadCalendar(): Promise<void> {
+  async function loadCalendar(success?: string): Promise<void> {
     const generation = ++loadGeneration
+    statusMessage.value = 'Loading calendar…'
+    loadFailed.value = false
     try {
-      const first = dayInt(year.value, month.value, 1)
-      const firstDate = parseDayInt(first)
-      const gridStart = new Date(firstDate.year, firstDate.month - 1, 1)
+      const gridStart = new Date(year.value, month.value - 1, 1)
       gridStart.setDate(gridStart.getDate() - gridStart.getDay())
       const gridEnd = new Date(gridStart)
       gridEnd.setDate(gridEnd.getDate() + 41)
@@ -237,7 +228,7 @@ void logseq.ready(async () => {
       const parsed: Task[] = []
       const taskCounts = new Map<number, number>()
       if (entities.length) {
-        const taskResult = await logseq.DB.datascriptQuery(`[:find ?e ?uuid ?title ?statusIdent ?scheduled ?deadline ?pageUuid ?pageTitle
+        const taskResult = await queryRows(`[:find ?e ?uuid ?title ?statusIdent ?scheduled ?deadline ?pageUuid ?pageTitle
           :in $ [?e ...]
           :where
           [?e :block/tags ?tag]
@@ -250,7 +241,7 @@ void logseq.ready(async () => {
           [(get-else $ ?e :logseq.property/deadline 0) ?deadline]
           [?e :block/page ?page]
           [?page :block/uuid ?pageUuid]
-          [(get-else $ ?page :block/title "Untitled") ?pageTitle]]`, entities)
+          [(get-else $ ?page :block/title "Untitled") ?pageTitle]]`, entities, () => generation === loadGeneration)
         if (generation !== loadGeneration) return
         for (const row of collectRows(taskResult, 8)) {
           const entity = numberValue(row[0])
@@ -268,69 +259,55 @@ void logseq.ready(async () => {
           }
           if ((!item.scheduled && !item.deadline) || item.pageTitle === 'Recycle') continue
           parsed.push(item)
-          for (let offset = 0; offset < 42; offset++) {
-            const date = new Date(gridStart)
-            date.setDate(date.getDate() + offset)
-            const day = dayInt(date.getFullYear(), date.getMonth() + 1, date.getDate())
-            if (sameDay(item.scheduled, day) || sameDay(item.deadline, day)) taskCounts.set(day, (taskCounts.get(day) ?? 0) + 1)
+          // A task due on its scheduled day contributes a single badge.
+          const days = new Set<number>()
+          for (const ms of [item.scheduled, item.deadline]) {
+            if (!ms || ms < rangeStartMs || ms >= rangeEndMs) continue
+            const date = new Date(ms)
+            days.add(dayInt(date.getFullYear(), date.getMonth() + 1, date.getDate()))
           }
+          for (const day of days) taskCounts.set(day, (taskCounts.get(day) ?? 0) + 1)
         }
       }
       tasks.value = parsed
       dayInfo.value = { journals, taskCounts }
 
       const selectedUuid = journals.get(selectedDay.value) ?? ''
-      journalUuid.value = selectedUuid
       if (selectedUuid) {
-        const entryResult = await logseq.DB.datascriptQuery(`[:find ?uuid ?title ?order
+        const entryResult = await logseq.DB.datascriptQuery(`[:find (min ${MAX_JOURNAL_ENTRIES} ?entry)
           :in $ ?day
           :where
           [?page :block/journal-day ?day]
           [?b :block/page ?page]
-          [?b :block/uuid ?uuid]
-          [(get-else $ ?b :block/title "") ?title]
-          [(get-else $ ?b :block/order "") ?order]]`, selectedDay.value)
+          [?b :block/title ?title]
+          [(!= ?title "")]
+          [(get-else $ ?b :block/order "") ?order]
+          [(tuple ?order ?b ?title) ?entry]]`, selectedDay.value)
         if (generation !== loadGeneration) return
-        const nextEntries = collectRows(entryResult, 3).map((row) => ({
-          uuid: uuidText(row[0]),
-          title: text(row[1]),
-          order: text(row[2]),
-        })).filter((entry) => entry.uuid && entry.title)
-        nextEntries.sort((a, b) => a.order.localeCompare(b.order))
-        entries.value = nextEntries.slice(0, MAX_JOURNAL_ENTRIES)
+        entries.value = collectRows(entryResult, 3)
+          .sort((a, b) => text(a[0]).localeCompare(text(b[0])))
+          .map(row => text(row[2])).filter(Boolean)
       } else {
         entries.value = []
       }
-      const visibleTasks = tasks.value.filter((task) => sameDay(task.scheduled, selectedDay.value) || sameDay(task.deadline, selectedDay.value))
-      statusMessage.value = `${visibleTasks.length} task${visibleTasks.length === 1 ? '' : 's'} and ${entries.value.length} journal entr${entries.value.length === 1 ? 'y' : 'ies'} on ${selectedLabel(selectedDay.value)}.`
+      const count = taskCounts.get(selectedDay.value) ?? 0
+      statusMessage.value = success ?? `${count} task${count === 1 ? '' : 's'} · ${entries.value.length} journal entr${entries.value.length === 1 ? 'y' : 'ies'}`
     } catch (error) {
       if (generation !== loadGeneration) return
-      statusMessage.value = error instanceof Error ? error.message : String(error)
-    }
-  }
-
-  async function flushRender(): Promise<void> {
-    try {
-      await logseq.UI.setPopupVisible('main', true)
-    } catch {
-      /* best-effort visual refresh only */
+      loadFailed.value = true
+      statusMessage.value = `${success ?? 'Could not load the agenda.'} ${error instanceof Error ? error.message : String(error)}`
     }
   }
 
   function shiftMonth(delta: number): void {
     const date = new Date(year.value, month.value - 1 + delta, 1)
-    year.value = date.getFullYear()
-    month.value = date.getMonth() + 1
-    const selected = parseDayInt(selectedDay.value)
-    selectedDay.value = dayInt(year.value, month.value, Math.min(selected.day, daysInMonth(year.value, month.value)))
-    journalUuid.value = ''
-    entries.value = []
-    void loadCalendar()
+    date.setDate(Math.min(parseDayInt(selectedDay.value).day, daysInMonth(date.getFullYear(), date.getMonth() + 1)))
+    selectDay(dayInt(date.getFullYear(), date.getMonth() + 1, date.getDate()))
   }
 
   function selectDay(day: number): void {
     selectedDay.value = day
-    journalUuid.value = ''
+    agendaPage.value = 0
     entries.value = []
     const parsed = parseDayInt(day)
     if (parsed.year !== year.value || parsed.month !== month.value) {
@@ -340,71 +317,82 @@ void logseq.ready(async () => {
     void loadCalendar()
   }
 
-  async function createScheduledTask(): Promise<void> {
+  async function createScheduledTask() {
+    if (creating.value) return
     const title = draft.value.replace(/\s+/g, ' ').trim()
-    if (!title || creating.value) return
+    if (!title) {
+      statusMessage.value = 'Type a task title first.'
+      return
+    }
+    const day = selectedDay.value
+    let captureUuid = journalUuid()
     creating.value = true
-    statusMessage.value = `Scheduling “${clip(title, 42)}” on ${selectedLabel(selectedDay.value)}…`
+    statusMessage.value = `Scheduling “${clip(title, 42)}” for ${selectedLabel(day)}…`
     try {
       const statuses = await logseq.DB.datascriptQuery(`[:find ?e ?ident
         :where
         [?e :db/ident :logseq.property/status.todo]
         [?e :db/ident ?ident]]`)
-      const statusRow = collectRows(statuses, 2)[0]
-      const statusEntity = numberValue(statusRow?.[0])
+      const statusEntity = numberValue(collectRows(statuses, 2)[0]?.[0])
       if (!statusEntity) throw new Error('The built-in Todo status is unavailable in this graph.')
-      let captureUuid = journalUuid.value
       if (!captureUuid) {
-        const journal = await logseq.Editor.createPage(journalTitle(selectedDay.value), {}, { redirect: false })
-        captureUuid = uuidText((journal as any)?.uuid ?? journal)
+        const journal = await logseq.Editor.createPage(journalTitle(day), {}, { redirect: false })
+        captureUuid = journal?.uuid
       }
-      if (!captureUuid) throw new Error('The selected journal page is unavailable as the task capture location.')
-      const created = await logseq.Editor.appendBlockInPage(captureUuid, title)
-      const uuid = typeof created === 'string' ? created : uuidText((created as any)?.uuid ?? created)
-      if (!uuid) throw new Error('The host did not return the new task UUID.')
-      const tags = await logseq.Editor.getTagsByName('Task')
-      const taskTag = Array.isArray(tags) ? tags[0] : null
-      if (!taskTag) throw new Error('The built-in Task tag is unavailable in this graph.')
-      await logseq.Editor.addBlockTag(uuid, taskTag.uuid ?? taskTag.id)
-      await logseq.Editor.upsertBlockProperty(uuid, 'logseq.property/status', statusEntity, { entityId: true })
-      await logseq.Editor.upsertBlockProperty(uuid, 'logseq.property/scheduled', dateMs(selectedDay.value))
+      if (!captureUuid) throw new Error('The journal page is unavailable.')
+      await logseq.Editor.appendBlockInPage(captureUuid, title, {
+        properties: {
+          'logseq.property/status': statusEntity,
+          'logseq.property/scheduled': dateMs(day),
+        },
+      })
       draft.value = ''
-      await loadCalendar()
-      statusMessage.value = `Scheduled “${clip(title, 42)}” on ${selectedLabel(selectedDay.value)}.`
+      await loadCalendar(`Scheduled “${clip(title, 42)}” for ${selectedLabel(day)}.`)
     } catch (error) {
       statusMessage.value = error instanceof Error ? error.message : String(error)
     } finally {
       creating.value = false
-      await flushRender()
     }
   }
 
-  function taskRow(task: Task): unknown {
+  async function openEditor(blockUuid?: string): Promise<void> {
+    try {
+      if (blockUuid) {
+        await logseq.App.navigate({ kind: 'block', uuid: blockUuid })
+      } else {
+        const { year, month, day } = parseDayInt(selectedDay.value)
+        await logseq.App.navigate({ kind: 'journal', date: `${year}-${pad(month)}-${pad(day)}` })
+      }
+      await logseq.UI.setPopupVisible('main', false)
+    } catch (error) {
+      statusMessage.value = error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  function taskRow(task: Task): UiTree {
     const kinds = [
       task.deadline && sameDay(task.deadline, selectedDay.value) ? 'Deadline' : '',
       task.scheduled && sameDay(task.scheduled, selectedDay.value) ? 'Scheduled' : '',
     ].filter(Boolean)
-    return ui.column({ gap: 6, padding: 10, background: PAPER, borderColor: LINE, borderWidth: 1, cornerRadius: 10 }, [
+    return ui.column({ gap: 6, padding: 10, background: 'card', borderColor: 'border', borderWidth: 1, cornerRadius: 10 }, [
       ui.row({ gap: 7, cross: 'center', flexWrap: true }, [
         ui.circle({ diameter: 8, fill: statusColor(task.statusIdent) }),
-        ui.text({ content: statusLabel(task.statusIdent), size: 11, weight: 650, color: statusColor(task.statusIdent) }),
-        ui.text({ content: kinds.join(' · '), size: 11, color: kinds[0] === 'Deadline' ? '#dc2626' : AMBER }),
+        ui.text({ content: statusLabel(task.statusIdent), size: 11, weight: 650 }),
+        ui.text({ content: kinds.join(' · '), size: 11, color: kinds[0] === 'Deadline' ? 'destructive' : 'muted-foreground' }),
       ]),
-      ui.text({ content: clip(task.title, 110), size: 13, weight: 600, color: INK, lineHeight: 18 }),
-      ui.row({ gap: 8, cross: 'center' }, [
-        ui.text({ content: task.pageTitle, size: 11, color: FAINT }),
+      ui.text({ content: clip(task.title, 110), size: 13, weight: 600, color: 'foreground', lineHeight: 18 }),
+      ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+        ui.text({ content: clip(task.pageTitle, 66), size: 11, color: 'muted-foreground' }),
         ui.button({
           label: 'Open',
           variant: 'ghost',
-          onPress: () => {
-            void logseq.App.navigate({ kind: 'block', uuid: task.uuid })
-          },
+          onPress: () => openEditor(task.uuid),
         }),
       ]),
     ])
   }
 
-  function dayCell(date: Date): unknown {
+  function dayCell(date: Date): UiTree {
     const day = dayInt(date.getFullYear(), date.getMonth() + 1, date.getDate())
     const inMonth = date.getMonth() + 1 === month.value
     const selected = day === selectedDay.value
@@ -413,25 +401,26 @@ void logseq.ready(async () => {
     const hasJournal = dayInfo.value.journals.has(day)
     return ui.column({ gap: 2, padding: 3, cross: 'center' }, [
       ui.button({
-        label: `${date.getDate()}`,
+        label: inMonth ? String(date.getDate()) : `${date.getMonth() + 1}/${date.getDate()}`,
         variant: selected ? 'primary' : today ? 'outline' : 'ghost',
         onPress: () => selectDay(day),
       }),
       ui.text({
-        content: count ? `${count} task${count === 1 ? '' : 's'}` : hasJournal ? 'journal' : ' ',
+        content: count ? `${count}${hasJournal ? ' •' : ''}` : hasJournal ? '•' : ' ',
         size: 10,
-        color: !inMonth ? FAINT : count ? BLUE : hasJournal ? GREEN : FAINT,
+        weight: count ? 650 : 400,
+        color: inMonth && count ? 'foreground' : 'muted-foreground',
       }),
     ])
   }
 
-  function calendarGrid(): unknown {
+  function calendarGrid(): UiTree {
     const first = new Date(year.value, month.value - 1, 1)
     const start = new Date(first)
     start.setDate(start.getDate() - start.getDay())
-    const cells: unknown[] = []
+    const cells: UiTree[] = []
     for (const label of ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']) {
-      cells.push(ui.text({ content: label, size: 11, weight: 650, color: FAINT, align: 'center' }))
+      cells.push(ui.text({ content: label, size: 11, weight: 650, color: 'muted-foreground', align: 'center' }))
     }
     for (let index = 0; index < 42; index++) {
       const date = new Date(start)
@@ -444,98 +433,77 @@ void logseq.ready(async () => {
   await logseq.UI.popup(
     { key: 'main', title: 'Calendar Agenda', width: 0.86, height: 0.86, chrome: 'framed' },
     () => {
-      const agendaTasks = tasks.value
+      const journal = journalUuid()
+      const matching = tasks.value
         .filter((task) => sameDay(task.scheduled, selectedDay.value) || sameDay(task.deadline, selectedDay.value))
-        .slice(0, MAX_AGENDA_TASKS)
+      const lastPage = Math.ceil(matching.length / MAX_AGENDA_TASKS) - 1
+      const page = Math.max(0, Math.min(agendaPage.value, lastPage))
+      const agendaTasks = matching.slice(page * MAX_AGENDA_TASKS, (page + 1) * MAX_AGENDA_TASKS)
       return ui.column({ gap: 10, padding: 2 }, [
         ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
           ui.button({ label: '← Previous', variant: 'outline', onPress: () => shiftMonth(-1) }),
           ui.button({
             label: 'Today',
             variant: 'outline',
-            onPress: () => {
-              const today = todayInt()
-              const parsed = parseDayInt(today)
-              year.value = parsed.year
-              month.value = parsed.month
-              selectedDay.value = today
-              void loadCalendar()
-            },
+            onPress: () => selectDay(todayInt()),
           }),
           ui.button({ label: 'Next →', variant: 'outline', onPress: () => shiftMonth(1) }),
-          ui.text({ content: monthLabel(year.value, month.value), size: 17, weight: 700, color: INK }),
+          ui.text({ content: monthLabel(year.value, month.value), size: 17, weight: 700, color: 'foreground' }),
         ]),
-        ui.row({ gap: 12, flexWrap: true }, [
-          ui.column({ width: 392, shrink: 0, gap: 8, padding: 10, background: SOFT, borderColor: LINE, borderWidth: 1, cornerRadius: 14 }, [
+        ui.scroll(ui.row({ gap: 12, flexWrap: true, cross: 'start' }, [
+          ui.column({ width: 392, shrink: 1, gap: 8, padding: 10, background: 'secondary', borderColor: 'border', borderWidth: 1, cornerRadius: 14 }, [
             calendarGrid(),
+            ui.text({ content: 'A dot marks a journal. Numbers count tasks.', size: 12, align: 'center', color: 'muted-foreground' }),
           ]),
-          ui.column({ widthViewport: 0.38, gap: 8 }, [
-            ui.text({ content: selectedLabel(selectedDay.value), size: 16, weight: 700, color: INK }),
-            ui.text({ content: statusMessage.value, size: 12, color: MUTED, lineHeight: 17 }),
-            ui.row({ gap: 7, cross: 'end' }, [
-              ui.column({ widthViewport: 0.25 }, [
-                ui.input({
-                  value: draft,
-                  placeholder: 'Task to schedule on this day…',
-                  onChange: (args: any) => {
-                    draft.value = String(args?.value ?? '')
-                  },
-                  onSubmit: () => {
-                    void createScheduledTask()
-                  },
-                }),
-              ]),
-              ui.button({
-                label: 'Schedule task',
-                variant: 'primary',
-                onPress: () => {
-                  void createScheduledTask()
-                },
-              }),
+          ui.column({ width: 390, shrink: 1, gap: 8 }, [
+            ui.text({ content: selectedLabel(selectedDay.value), size: 16, weight: 700, color: 'foreground' }),
+            ui.text({ content: statusMessage.value, size: 12, color: 'muted-foreground', lineHeight: 17 }),
+            ...(loadFailed.value ? [ui.button({ label: 'Retry', variant: 'outline', onPress: () => loadCalendar() })] : []),
+            ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+              ui.column({ width: 230, shrink: 1 }, [ui.input({
+                value: draft,
+                placeholder: `New task for ${selectedLabel(selectedDay.value)}…`,
+                onChange: ({ value }) => { draft.value = value },
+                onSubmit: createScheduledTask,
+              })]),
+              ui.button({ label: creating.value ? 'Scheduling…' : 'Schedule task', variant: 'primary', onPress: createScheduledTask }),
             ]),
-            ui.scroll(ui.column({ gap: 8, padding: 2 }, [
+            ui.column({ gap: 8, padding: 2 }, [
+              ...(lastPage > 0 ? [ui.row({ gap: 6, cross: 'center', flexWrap: true }, [
+                ...(page > 0 ? [ui.button({ label: 'Previous tasks', variant: 'ghost', onPress: () => { agendaPage.value = page - 1 } })] : []),
+                ui.text({ content: `${page + 1} / ${lastPage + 1}`, size: 12 }),
+                ...(page < lastPage ? [ui.button({ label: 'Next tasks', variant: 'ghost', onPress: () => { agendaPage.value = page + 1 } })] : []),
+              ])] : []),
               ...(agendaTasks.length
                 ? agendaTasks.map(taskRow)
-                : [ui.column({ padding: 16, cross: 'center', background: SOFT, cornerRadius: 10 }, [
-                    ui.text({ content: 'No dated tasks for this day.', size: 12, color: FAINT }),
+                : [ui.column({ padding: 16, cross: 'center', background: 'secondary', cornerRadius: 10 }, [
+                    ui.text({ content: 'No dated tasks for this day.', size: 12, color: 'muted-foreground' }),
                   ])]),
               ui.divider(),
-              ui.row({ gap: 8, cross: 'center' }, [
-                ui.text({ content: 'Journal', size: 13, weight: 700, color: INK }),
-                ...(journalUuid.value
-                  ? [ui.button({
-                      label: 'Open journal',
-                      variant: 'ghost',
-                      onPress: () => {
-                        void logseq.App.navigate({ kind: 'page', uuid: journalUuid.value })
-                      },
-                    })]
-                  : []),
+              ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+                ui.text({ content: 'Journal', size: 13, weight: 700, color: 'foreground' }),
+                ui.button({ label: journal ? 'Open journal' : 'Go to journal', variant: 'ghost', onPress: () => openEditor() }),
               ]),
               ...(entries.value.length
-                ? entries.value.map((entry) => ui.text({ content: clip(entry.title, 110), size: 12, color: MUTED, lineHeight: 17 }))
-                : [ui.text({ content: journalUuid.value ? 'No journal blocks captured here yet.' : 'No journal page exists for this day.', size: 12, color: FAINT })]),
-            ]), 'vertical'),
+                ? entries.value.map((entry) => ui.text({ content: clip(entry, 110), size: 12, color: 'muted-foreground', lineHeight: 17 }))
+                : [ui.text({ content: journal ? 'No journal blocks captured here yet.' : 'No journal page exists for this day.', size: 12, color: 'muted-foreground' })]),
+            ]),
           ]),
-        ]),
+        ]), 'vertical'),
       ])
     }
   )
 
-  const loadPlanner = () => {
-    void loadCalendar()
-  }
-
   await logseq.App.registerToolbarItem(
     { key: 'calendar-agenda-open', label: 'Open calendar agenda', icon: 'calendar' },
-    loadPlanner
+    () => loadCalendar()
   )
 
   await logseq.App.registerCommandPalette(
     { key: 'calendar-agenda-palette', label: 'Calendar Agenda: open planner' },
     () => {
       void logseq.UI.setPopupVisible('main', true)
-      loadPlanner()
+      return loadCalendar()
     }
   )
 })

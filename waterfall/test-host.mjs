@@ -26,9 +26,18 @@ export async function open(supported) {
   }
   await run(host)
   assert.equal(pane.title, 'Waterfall')
+  assert.equal(typeof project === 'function', supported && 'registerLayout' in globalThis.logseq.UI)
   return {
     project,
     cards: () => tree.child.children[2],
+    search(value) {
+      const field = tree.child.children[0].children[1]
+      return callbacks[pane.actionSlot - 1]({ key: pane.key, action: field.onChange.slot, args: { value } })
+    },
+    clear() {
+      const button = tree.child.children[2].children.find(item => item.label === 'Clear search')
+      return callbacks[pane.actionSlot - 1]({ key: pane.key, action: button.onPress.slot, args: null })
+    },
     press(label) {
       const button = tree.child.children[1].children.find(item => item.label === label)
       return callbacks[pane.actionSlot - 1]({ key: pane.key, action: button.onPress.slot, args: null })

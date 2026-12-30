@@ -63,7 +63,7 @@ function blockId(page: string, agent: Agent) {
 
 async function graphName() {
   const { graph } = await logseq.App.getHostInfo()
-  return (graph as { name: string }).name
+  return (graph as { name?: string } | null)?.name
 }
 
 function plain(text: string) {
@@ -348,9 +348,12 @@ class Session {
     const signature = sign(this.key, body)
     let response = ''
     let code = 0
-    const failed = () =>
-      generation === this.generation &&
-      this.stop('Herdr disconnected. Check the bridge and reconnect.')
+    const failed = () => {
+      if (generation !== this.generation) return
+      return this.stop(code === 403
+        ? 'Pairing failed. Paste the current bridge key.'
+        : 'Herdr disconnected. Check the bridge and reconnect.')
+    }
     try {
       this.stream = await logseq.Network.fetchStream(
         {
@@ -375,6 +378,8 @@ class Session {
               this.queue.shift()
               this.ack = undefined
               const { rows, reply } = JSON.parse(payload)
+              const leads = rows.filter((row: Agent) => row.lead && !row.parent).length
+              status.value = `${rows.length} live · ${leads} Lead${leads === 1 ? '' : 's'}`
               await this.sync(rows, reply)
             } catch (error) {
               // A selection or route change can invalidate an in-flight write.
@@ -387,7 +392,7 @@ class Session {
           onDone: async ({ truncated }) => {
             if (active !== this || this.generation !== generation) return
             this.stream = undefined
-            if (truncated || (code && code !== 200)) return failed()
+            if (truncated || code !== 200 || !response.endsWith('\n')) return failed()
             await this.poll()
           },
         },
@@ -399,16 +404,23 @@ class Session {
 }
 
 async function connect() {
+  if (active) return
   const graph = await graphName()
-  if (!graph || !/^[0-9a-f]{64}$/.test(pairing.value.trim())) {
-    status.value = 'Open a graph and paste the 64-character bridge key.'
+  if (!graph) {
+    status.value = 'Open a graph before connecting.'
     return
   }
-  active = new Session(hexToBytes(pairing.value.trim()), graph)
+  const key = pairing.value.trim()
   pairing.value = ''
-  status.value = 'Connected to ' + graph
+  if (!/^[0-9a-f]{64}$/.test(key)) {
+    status.value = 'Paste the 64-character bridge key.'
+    return
+  }
+  const session = new Session(hexToBytes(key), graph)
+  active = session
+  status.value = 'Connecting…'
   await logseq.UI.setPopupVisible('connect', false)
-  await active.poll()
+  await session.poll()
 }
 
 void logseq.ready(async () => {
@@ -433,23 +445,28 @@ void logseq.ready(async () => {
     () => {},
   )
   await logseq.UI.popup({ key: 'connect', title: 'Herdr Agents' }, () =>
-    ui.column({ gap: 8 }, [
-      ui.text(status.value),
+    ui.column({ gap: 10, padding: 6 }, [
+      ui.text({ content: active ? active.graph : 'Pair a private graph', weight: 600, size: 15 }),
+      ui.text({
+        content: 'New Lead comments go to Herdr. Replies are saved in this graph.',
+        size: 13,
+        lineHeight: 19,
+      }),
+      ui.divider(),
       ...(active
-        ? [ui.button({ label: 'Disconnect', onPress: () => active?.stop('') })]
+        ? [
+            ui.text({ content: status.value, size: 13, weight: 600 }),
+            ui.button({ label: 'Disconnect', variant: 'outline', onPress: () => active?.stop('') }),
+          ]
         : [
-            ui.text(
-              'Use a private graph. New Lead comments will be sent to Herdr.',
-            ),
             ui.input({
               value: pairing,
               placeholder: 'Bridge key',
-              onChange(args) {
-                pairing.value = String((args as { value: string }).value)
-              },
+              onChange({ value }) { pairing.value = value; status.value = '' },
               onSubmit: connect,
             }),
-            ui.button({ label: 'Connect this graph', onPress: connect }),
+            ui.text({ content: status.value || 'Start bridge.mjs and paste its key here.', size: 12 }),
+            ui.button({ label: 'Connect this graph', variant: 'primary', onPress: connect }),
           ]),
     ]),
   )

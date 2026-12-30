@@ -1,4 +1,4 @@
-import { logseq, ui } from '@logseq/libs'
+import { logseq, ui, type UiTree } from '@logseq/libs'
 
 type Clip = {
   url: string
@@ -18,14 +18,6 @@ type SavedClip = {
   pageTitle: string
 }
 
-const INK = '#111827'
-const MUTED = '#64748b'
-const FAINT = '#94a3b8'
-const PAPER = '#fffdf7'
-const LINE = '#e2e8f0'
-const BLUE = '#2563eb'
-const GREEN = '#059669'
-const AMBER = '#b45309'
 const MAX_TITLE = 160
 const MAX_EXCERPT = 1200
 const MAX_CONTENT = 9000
@@ -143,7 +135,7 @@ function normalizeUrl(value: string): string {
   const trimmed = value.trim()
   if (!trimmed) return ''
   const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
-  return /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(withScheme) ? withScheme : ''
+  return /^https?:\/\/[a-z0-9_-]+(?:\.[a-z0-9_-]+)+(?::\d+)?(?:[/?#]\S*)?$/i.test(withScheme) ? withScheme : ''
 }
 
 function sanitizeTitle(value: string, fallback: string): string {
@@ -163,6 +155,7 @@ function parseClip(url: string, html: string, truncated: boolean): Clip {
     html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i)?.[1] ??
     html
   const bodyText = htmlToText(articleHtml)
+  const content = bodyText.length > MAX_CONTENT ? Array.from(bodyText.slice(0, MAX_CONTENT * 2)).slice(0, MAX_CONTENT).join('') : bodyText
   const fallbackTitle = domainOf(url) || 'Untitled clip'
   const clip: Clip = {
     url,
@@ -175,9 +168,9 @@ function parseClip(url: string, html: string, truncated: boolean): Clip {
     published: metaContent(html, ['article:published_time', 'date', 'pubdate']),
     description: metaContent(html, ['description', 'og:description', 'twitter:description']),
     excerpt: '',
-    content: bodyText,
+    content,
     image: metaContent(html, ['og:image', 'twitter:image']),
-    truncated,
+    truncated: truncated || content.length < bodyText.length,
   }
   clip.excerpt = clipText(clip.description || bodyText, MAX_EXCERPT)
   return clip
@@ -201,13 +194,11 @@ function clipBlocks(clip: Clip, includeFullText: boolean): any[] {
   if (includeFullText && clip.content) {
     const sections = clip.content
       .split(/\n\n+/)
-      .map((part) => clipText(part, 1800))
       .filter(Boolean)
-      .slice(0, 8)
       .map((part) => ({ content: part }))
     children.push({ content: 'Article text', children: sections })
   }
-  if (clip.truncated) children.push({ content: 'Note: the source response was truncated by the portable network limit.' })
+  if (clip.truncated) children.push({ content: 'Only part of the source article was available for this clip.' })
 
   const properties: Record<string, string> = {
     'source-url': clip.url,
@@ -276,10 +267,9 @@ void logseq.ready(async () => {
       status.value = 'Enter a valid public http(s) URL first.'
       return
     }
-    if (loading.value) return
+    if (loading.value || saving.value) return
     const generation = ++fetchGeneration
     loading.value = true
-    saving.value = false
     saved.value = null
     preview.value = null
     status.value = `Fetching ${domainOf(normalized) || normalized}…`
@@ -313,14 +303,14 @@ void logseq.ready(async () => {
 
   async function saveClip(): Promise<void> {
     const clip = preview.value
-    if (!clip || saving.value) return
+    if (!clip || saved.value || saving.value) return
     saving.value = true
     saved.value = null
     status.value = `Saving “${clipText(title.value || clip.title, 72)}”…`
     try {
       const pageTitle = sanitizeTitle(title.value || clip.title, clip.domain || 'Untitled clip')
-      let page = await logseq.Editor.getPage(pageTitle)
-      if (!page?.uuid) page = await logseq.Editor.createPage(pageTitle, {}, { redirect: false })
+      const page = await logseq.Editor.getPage(pageTitle)
+        ?? await logseq.Editor.createPage(pageTitle, {}, { redirect: false })
       const inserted = await logseq.Editor.insertBatchBlock(page.uuid, clipBlocks({ ...clip, title: pageTitle }, includeFullText.value), {})
       const tag = await ensureClipTag()
       const rootUuid = Array.isArray(inserted) ? text((inserted[0] as any)?.uuid) : ''
@@ -331,45 +321,49 @@ void logseq.ready(async () => {
           /* the clip remains useful even if the optional tag cannot be attached */
         }
       }
+      let receipt = false
       try {
         const today = await logseq.Editor.getTodayPage()
-        if (today?.uuid) await logseq.Editor.appendBlockInPage(today.uuid, `Clipped [[${pageTitle}]] — ${clip.domain}`)
+        if (today?.uuid) {
+          await logseq.Editor.appendBlockInPage(today.uuid, `Clipped [[${pageTitle}]] — ${clip.domain}`)
+          receipt = true
+        }
       } catch {
         /* the article page is the durable save; the journal receipt is optional */
       }
-      saved.value = { pageUuid: page.uuid, pageTitle }
-      status.value = `Saved to [[${pageTitle}]]. A journal receipt was added when today's page was available.`
-      await logseq.UI.showMsg('Clip saved to Logseq.', 'success')
+      if (preview.value === clip) {
+        saved.value = { pageUuid: page.uuid, pageTitle }
+        status.value = `Saved to [[${pageTitle}]]. ${receipt ? 'Added a link to today’s journal.' : 'No journal link was added.'}`
+      }
+      await logseq.UI.showMsg('Clip saved to Logseq.', 'success').catch(() => {})
     } catch (error) {
-      status.value = error instanceof Error ? error.message : String(error)
+      if (preview.value === clip) status.value = error instanceof Error ? error.message : String(error)
     } finally {
       saving.value = false
     }
   }
 
-  function metadataRow(label: string, value: string): unknown[] {
+  function metadataRow(label: string, value: string): UiTree[] {
     return value
       ? [
-          ui.row({ gap: 8 }, [
-            ui.text({ content: label, size: 12, color: FAINT }),
-            ui.text({ content: value, size: 12, color: MUTED }),
+          ui.row({ gap: 8, flexWrap: true }, [
+            ui.text({ content: label, size: 12, weight: 600 }),
+            ui.text({ content: value, size: 12, color: 'muted-foreground' }),
           ]),
         ]
       : []
   }
 
-  function previewCard(clip: Clip): unknown {
-    return ui.column({ gap: 10, padding: 14, background: PAPER, borderColor: LINE, borderWidth: 1, cornerRadius: 14 }, [
-      ui.row({ gap: 8, cross: 'center' }, [
-        ui.text({ content: 'Preview', size: 13, weight: 650, color: BLUE }),
-        ...(clip.truncated ? [ui.text({ content: 'truncated source', size: 11, color: AMBER })] : []),
+  function previewCard(clip: Clip): UiTree {
+    return ui.column({ gap: 10, padding: 14, background: 'card', borderColor: 'border', borderWidth: 1, cornerRadius: 14 }, [
+      ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+        ui.text({ content: 'Page title', size: 14, weight: 650 }),
+        ...(clip.truncated ? [ui.text({ content: 'Partial article', size: 12, color: 'destructive' })] : []),
       ]),
-      ui.input({
+      saved.value ? ui.text({ content: saved.value.pageTitle, size: 16, weight: 650 }) : ui.input({
         value: title,
         placeholder: 'Clip title…',
-        onChange: (args: any) => {
-          title.value = String(args?.value ?? '')
-        },
+        onChange: ({ value }) => { title.value = value },
       }),
       ui.column({ gap: 5 }, [
         ...metadataRow('Domain', clip.domain),
@@ -378,8 +372,8 @@ void logseq.ready(async () => {
         ...metadataRow('URL', clipText(clip.url, 96)),
       ]),
       ui.divider(),
-      ui.text({ content: clip.excerpt || 'No article excerpt could be extracted. You can still save the metadata and source link.', size: 13, color: INK, lineHeight: 19 }),
-      ui.row({ gap: 7, cross: 'center' }, [
+      ui.text({ content: clip.excerpt || 'No article excerpt could be extracted. You can still save the metadata and source link.', size: 13, color: 'foreground', lineHeight: 19 }),
+      ...(!saved.value && clip.content ? [ui.row({ gap: 7, cross: 'center', flexWrap: true }, [
         ui.checkbox({
           checked: includeFullText,
           label: 'Include extracted article text',
@@ -387,24 +381,13 @@ void logseq.ready(async () => {
             includeFullText.value = !includeFullText.value
           },
         }),
-        ui.text({ content: 'Include extracted article text', size: 12, color: MUTED }),
-      ]),
-      ui.row({ gap: 8 }, [
-        ui.button({
-          label: 'Save clip',
-          variant: 'primary',
-          onPress: () => {
-            void saveClip()
-          },
-        }),
-        ui.button({
-          label: 'Refetch',
-          variant: 'outline',
-          onPress: () => {
-            void fetchPreview()
-          },
-        }),
-      ]),
+        ui.text({ content: 'Include extracted article text', size: 12, color: 'muted-foreground' }),
+      ])] : []),
+      ...(!saved.value ? [ui.button({
+        label: saving.value ? 'Saving…' : 'Save clip',
+        variant: 'primary',
+        onPress: saveClip,
+      })] : []),
     ])
   }
 
@@ -413,13 +396,19 @@ void logseq.ready(async () => {
     () => {
       const clip = preview.value
       return ui.column({ gap: 12, padding: 2 }, [
-        ui.row({ gap: 8, cross: 'end' }, [
+        ui.row({ gap: 8, cross: 'end', flexWrap: true }, [
           ui.column({ widthViewport: 0.5 }, [
             ui.input({
               value: url,
               placeholder: 'https://example.com/article…',
-              onChange: (args: any) => {
-                url.value = String(args?.value ?? '')
+              onChange: ({ value }) => {
+                if (value === url.value) return
+                url.value = value
+                fetchGeneration++
+                loading.value = false
+                preview.value = null
+                saved.value = null
+                status.value = 'Press Enter to fetch a preview.'
               },
               onSubmit: () => {
                 void fetchPreview()
@@ -427,41 +416,33 @@ void logseq.ready(async () => {
             }),
           ]),
           ui.button({
-            label: 'Fetch preview',
+            label: loading.value ? 'Fetching…' : clip ? 'Refetch' : 'Fetch preview',
             variant: 'primary',
             onPress: () => {
               void fetchPreview()
             },
           }),
         ]),
-        ui.text({ content: status.value, size: 12, color: saved.value ? GREEN : MUTED, lineHeight: 17 }),
-        ...(clip
-          ? [ui.scroll(previewCard(clip), 'vertical')]
-          : [
-              ui.column({ main: 'center', cross: 'center', gap: 10, paddingVertical: 64 }, [
-                ui.text({ content: 'Clip the substance, not the noise.', size: 18, weight: 650, color: INK }),
-                ui.text({
-                  content: 'Fetch a preview, check title and metadata, then save a structured page with a journal receipt.',
-                  size: 13,
-                  color: MUTED,
-                  align: 'center',
-                }),
-              ]),
-            ]),
-        ...(saved.value
-          ? [
-              ui.row({ gap: 8 }, [
-                ui.button({
-                  label: `Open ${clipText(saved.value.pageTitle, 34)}`,
-                  variant: 'outline',
-                  onPress: () => {
-                    const target = saved.value
-                    if (target) void logseq.App.navigate({ kind: 'page', uuid: target.pageUuid })
-                  },
-                }),
-              ]),
-            ]
-          : []),
+        ui.text({ content: status.value, size: 12, color: 'muted-foreground', lineHeight: 17 }),
+        ui.viewport(clip
+          ? previewCard(clip)
+          : ui.column({ main: 'center', cross: 'center', gap: 10, paddingVertical: 64 }, [
+              ui.text({ content: loading.value ? 'Reading the article…' : 'Save an article to your graph', size: 18, weight: 650, color: 'foreground' }),
+              ui.text({
+                content: 'Review the title, source and excerpt before saving. You can also include the article text.',
+                size: 13,
+                color: 'muted-foreground',
+                align: 'center',
+              }),
+            ]), { anchor: 'start', resetToken: fetchGeneration }),
+        ...(saved.value ? [ui.button({
+          label: `Open ${clipText(saved.value.pageTitle, 34)}`,
+          variant: 'outline',
+          onPress: () => {
+            const target = saved.value
+            if (target) void logseq.App.navigate({ kind: 'page', uuid: target.pageUuid })
+          },
+        })] : []),
       ])
     }
   )

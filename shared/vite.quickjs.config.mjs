@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import path from "node:path";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
 // quickjs plugins bundle to a single ES module artifact: the portable
 // runtime evaluates main.mjs in a QuickJS context with no module loader,
@@ -10,8 +11,9 @@ import fs from "node:fs";
 // The SDK lives in the logseq repo (libs/src/LSPlugin.quickjs.ts); point
 // LOGSEQ_LIBS at that directory (default: a sibling logseq checkout).
 export function createQuickjsConfig({ entry }) {
-  const libsDir =
-    process.env.LOGSEQ_LIBS || path.resolve(process.cwd(), "../logseq/libs");
+  const libsDir = process.env.LOGSEQ_LIBS
+    ? path.resolve(process.env.LOGSEQ_LIBS)
+    : fileURLToPath(new URL("../../logseq/libs", import.meta.url));
   const sdk = path.join(libsDir, "src/LSPlugin.quickjs.ts");
   const entryAbs = path.resolve(entry);
   const entryFile = path.resolve(".quickjs-entry.ts");

@@ -36,8 +36,8 @@
         },
         "text": {
           "primary": "#403f53",
-          "secondary": "#93A1A1",
-          "muted": "#93A1A1",
+          "secondary": "#515f6d",
+          "muted": "#5d6b74",
           "title": "#403f53",
           "sidebar": "#403f53"
         },
@@ -45,13 +45,15 @@
           "primary": "#d9d9d9",
           "secondary": "#d9d9d9",
           "tertiary": "#d9d9d9",
-          "guide": "#d9d9d9"
+          "guide": "#d9d9d9",
+          "focus": "#14756f"
         },
         "accent": {
-          "primary": "#2AA298",
-          "hover": "#4876d6",
-          "active": "#2AA298",
-          "onAccent": "#F0F0F0"
+          "primary": "#14756f",
+          "hover": "#0c605c",
+          "active": "#14756f",
+          "onAccent": "#ffffff",
+          "onActive": "#ffffff"
         },
         "interaction": {
           "selectionBackground": "#E0E0E0",
@@ -65,16 +67,16 @@
           "searchIcon": "#403f53"
         },
         "editor": {
-          "link": "#4876d6",
-          "linkHover": "#4876d6",
-          "linkRef": "#4876d6",
-          "linkRefHover": "#4876d6",
-          "blockRef": "#4876d6",
+          "link": "#355fb4",
+          "linkHover": "#254687",
+          "linkRef": "#355fb4",
+          "linkRefHover": "#254687",
+          "blockRef": "#355fb4",
           "decoration": "#d9d9d9",
-          "decorationHover": "#4876d6",
-          "heading": "#4876d6",
-          "tagText": "#994cc3",
-          "tagHover": "#994cc3",
+          "decorationHover": "#254687",
+          "heading": "#355fb4",
+          "tagText": "#863dac",
+          "tagHover": "#6c2f91",
           "tagBackground": "#F0F0F0",
           "tagBorder": "#d9d9d9",
           "bullet": "#403f53",
@@ -83,19 +85,19 @@
           "quoteText": "#403f53",
           "quoteBackground": "#F6F6F6",
           "quoteBorder": "#2AA298",
-          "inlineCodeText": "#994cc3",
+          "inlineCodeText": "#863dac",
           "inlineCodeBackground": "#F0F0F0",
           "codeText": "#403f53",
           "codeBackground": "#F6F6F6",
           "codeBorder": "#d9d9d9",
-          "codeLineNumber": "#90A7B2",
+          "codeLineNumber": "#5d6b74",
           "codeActiveLine": "#F0F0F0",
           "codeLanguageBadge": "#F0F0F0",
           "checkboxCheck": "#ffffff",
-          "checkboxBorder": "#2AA298",
-          "checkboxFill": "#2AA298",
-          "priority": "#de3d3b",
-          "timestamp": "#0c969b"
+          "checkboxBorder": "#14756f",
+          "checkboxFill": "#14756f",
+          "priority": "#b52e33",
+          "timestamp": "#14756f"
         },
         "property": {
           "keyText": "#403f53",
@@ -121,7 +123,7 @@
         },
         "text": {
           "primary": "#d6deeb",
-          "secondary": "#89a4bb",
+          "secondary": "#99b5ce",
           "muted": "#89a4bb",
           "title": "#d2dee7",
           "sidebar": "#89a4bb"
@@ -130,13 +132,15 @@
           "primary": "#5f7e97",
           "secondary": "#5f7e97",
           "tertiary": "#5f7e97",
-          "guide": "#122d42"
+          "guide": "#122d42",
+          "focus": "#aa8bec"
         },
         "accent": {
-          "primary": "#7e57c2",
-          "hover": "#82AAFF",
-          "active": "#7e57c2",
-          "onAccent": "#ffffff"
+          "primary": "#aa8bec",
+          "hover": "#c9adff",
+          "active": "#aa8bec",
+          "onAccent": "#011627",
+          "onActive": "#011627"
         },
         "interaction": {
           "selectionBackground": "#1d3b53",
@@ -154,12 +158,12 @@
         },
         "editor": {
           "link": "#82AAFF",
-          "linkHover": "#82AAFF",
+          "linkHover": "#acc7ff",
           "linkRef": "#d6deeb",
-          "linkRefHover": "#82AAFF",
+          "linkRefHover": "#acc7ff",
           "blockRef": "#d6deeb",
           "decoration": "#122d42",
-          "decorationHover": "#82AAFF",
+          "decorationHover": "#acc7ff",
           "heading": "#82AAFF",
           "tagText": "#c792ea",
           "tagHover": "#c792ea",
@@ -176,12 +180,12 @@
           "codeText": "#d6deeb",
           "codeBackground": "#01111d",
           "codeBorder": "#122d42",
-          "codeLineNumber": "#4b6479",
+          "codeLineNumber": "#89a4bb",
           "codeActiveLine": "#010d18",
           "codeLanguageBadge": "#0b2942",
-          "checkboxCheck": "#ffffff",
-          "checkboxBorder": "#5f7e97",
-          "checkboxFill": "#5f7e97",
+          "checkboxCheck": "#011627",
+          "checkboxBorder": "#aa8bec",
+          "checkboxFill": "#aa8bec",
           "priority": "#c792ea",
           "timestamp": "#7fdbca"
         },

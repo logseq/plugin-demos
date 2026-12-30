@@ -7,23 +7,27 @@ import { logseq } from '@logseq/libs'
 
 const apply = async () => {
   const settings = (await logseq.Settings.all()) as Record<string, unknown>
-  const width = typeof settings.width === 'number' ? settings.width : 2
+  const width = typeof settings.width === 'number' ? Math.max(1, Math.min(8, Math.round(settings.width))) : 2
   const useCustom = settings.customColor === true
   const color = useCustom && typeof settings.color === 'string'
-    ? settings.color
+    ? settings.color.trim() || undefined
     : undefined
-  await logseq.Editor.setBulletThreading({ enabled: true, width, color })
+  await logseq.Editor.setBulletThreading({ enabled: settings.enabled !== false, width, color })
 }
-
-
 
 void logseq.ready(async () => {
   await logseq.useSettingsSchema([
     {
+      key: 'enabled',
+      type: 'boolean',
+      title: 'Highlight the path to the focused block',
+      default: true,
+    },
+    {
       key: 'width',
       type: 'number',
       title: 'Threading line width',
-      description: 'Width of the bullet threading lines in px',
+      description: 'Choose a width between 1 and 8 pixels.',
       default: 2,
     },
     {
@@ -37,12 +41,10 @@ void logseq.ready(async () => {
       key: 'color',
       type: 'string',
       title: 'Active thread color',
-      description: 'Color of the thread leading to the focused block',
+      description: 'Enter a CSS color such as #3b82f6. Leave blank to use the theme color.',
       default: '#3b82f6',
     },
   ])
   await apply()
-  logseq.App.onSettingsChanged(() => {
-    void apply()
-  })
+  await logseq.App.onSettingsChanged(apply)
 })

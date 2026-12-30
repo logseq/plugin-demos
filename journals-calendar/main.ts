@@ -36,14 +36,14 @@ void logseq.ready(async () => {
     {
       key: 'showWeekNumbers',
       type: 'boolean',
-      title: '',
+      title: 'Week numbers',
       description: 'Show week numbers in calendar',
       default: false,
     },
     {
       key: 'showIsoWeeknumbers',
       type: 'boolean',
-      title: '',
+      title: 'ISO week numbers',
       description: 'Show week number in ISO format',
       default: false,
     },
@@ -64,7 +64,7 @@ void logseq.ready(async () => {
     {
       key: 'keepOpenOnSelect',
       type: 'boolean',
-      title: '',
+      title: 'Keep calendar open',
       description: 'Keep the calendar open after selecting a date',
       default: false,
     },
@@ -83,14 +83,17 @@ void logseq.ready(async () => {
   const marked = logseq.state<Record<string, boolean>>({})
   const loading = logseq.state(false)
   const settings = logseq.state<Record<string, unknown>>({})
-  const dark = logseq.state(false)
+  const failed = logseq.state(false)
+  let revision = 0
 
   async function reloadSettings(): Promise<void> {
     settings.value = (await logseq.Settings.all()) as Record<string, unknown>
   }
 
   async function refresh(): Promise<void> {
+    const request = ++revision
     loading.value = true
+    failed.value = false
     const my = year.value * 100 + month.value
     try {
       const rows = (await logseq.DB.q(
@@ -103,11 +106,12 @@ void logseq.ready(async () => {
           if (typeof day === 'number') days[String(day)] = true
         }
       }
-      marked.value = days
+      if (request === revision) marked.value = days
     } catch {
-      marked.value = {}
+      if (request === revision) failed.value = true
+    } finally {
+      if (request === revision) loading.value = false
     }
-    loading.value = false
   }
 
   function shift(delta: number): void {
@@ -138,20 +142,11 @@ void logseq.ready(async () => {
       void logseq.UI.setPopupVisible('main', false)
   }
 
-  /* theme-aware palette, mirroring the original's light/dark container
-     awareness: accent for today, muted gray for out-of-month cells */
-  function palette(): { today: string; outOfMonth: string; weekday: string } {
-    return dark.value
-      ? { today: '#5b8def', outOfMonth: '#6b7280', weekday: '#9ca3af' }
-      : { today: '#0455bf', outOfMonth: '#9ca3af', weekday: '#6b7280' }
-  }
-
   const MONTH_NAMES = [
     'January', 'February', 'March', 'April', 'May', 'June',
     'July', 'August', 'September', 'October', 'November', 'December',
   ]
-  /* v-calendar orange dot, fixed across themes like the original */
-  const DOT_COLOR = '#ff7f2a'
+  const DOT_COLOR = '#ed7722'
 
   await logseq.UI.popup({ key: 'main', title: 'Calendar' }, () => {
     // parity with the original v-calendar numbering: 1 = Sunday … 7 = Saturday,
@@ -174,11 +169,9 @@ void logseq.ready(async () => {
 
     const columns = weekNumbers ? 8 : 7
     const cells = []
-    /* weekday header: single letters, small, grayed, centered — matching
-       the v-calendar header row. Week-number column header is blank. */
-    if (weekNumbers) cells.push(ui.text({ content: '', size: 10 }))
+    if (weekNumbers) cells.push(ui.text({ content: 'Wk', size: 11, color: 'muted-foreground', align: 'center' }))
     for (const d of weekdays)
-      cells.push(ui.text({ content: d[0], size: 10, color: '#9ca3af', align: 'center' }))
+      cells.push(ui.text({ content: d, size: 11, weight: 600, color: 'muted-foreground', align: 'center' }))
 
     const rows: number[][] = []
     let currentRow: number[] = []
@@ -200,12 +193,12 @@ void logseq.ready(async () => {
       const rowDate = new Date(year.value, month.value - 1, Math.max(anchor, 1))
       if (weekNumbers)
         cells.push(
-          ui.text({ content: String(isoWeeks ? isoWeekNumber(rowDate) : simpleWeekNumber(rowDate)), size: 10, color: '#9ca3af', align: 'center' })
+          ui.text({ content: String(isoWeeks ? isoWeekNumber(rowDate) : simpleWeekNumber(rowDate)), size: 11, color: 'muted-foreground', align: 'center' })
         )
       for (const day of rowDays) {
         if (day === 0) {
           /* out-of-month: the original renders these positions blank */
-          cells.push(ui.spacer(28))
+          cells.push(ui.spacer(34))
           continue
         }
         const key = `${year.value}${month.value < 10 ? '0' : ''}${month.value}${day < 10 ? '0' : ''}${day}`
@@ -221,20 +214,15 @@ void logseq.ready(async () => {
             variant: 'ghost',
             onPress: () => openJournal(currentDay),
             children: [
-              ui.column({ cross: 'center', gap: 0, width: 28, height: 28 }, [
-                /* v-calendar day content is a 28×28px, line-height 28,
-                   fully rounded hit target. The declarative vocabulary has
-                   no min-height, so the inner content supplies the exact
-                   28px metrics and the button contributes the surrounding
-                   cell slack. */
+              ui.column({ cross: 'center', gap: 0, width: 28, height: 34 }, [
                 isToday
-                  ? ui.row({ width: 28, height: 28, cornerRadius: 14, background: DOT_COLOR }, [
-                      ui.text({ content: String(day), size: 14, lineHeight: 28, color: '#ffffff', weight: 500, align: 'center' }),
+                  ? ui.row({ width: 26, height: 26, cornerRadius: 13, main: 'center', cross: 'center', background: 'primary' }, [
+                      ui.text({ content: String(day), size: 14, lineHeight: 26, color: 'primary-foreground', weight: 600, align: 'center' }),
                     ])
-                  : ui.text({ content: String(day), size: 14, lineHeight: 28, weight: 500, align: 'center' }),
+                  : ui.text({ content: String(day), size: 14, lineHeight: 26, weight: 500, align: 'center' }),
                 hasJournal
-                  ? ui.text({ content: '\u2022', size: 12, color: DOT_COLOR, align: 'center' })
-                  : ui.text({ content: '', size: 12 }),
+                  ? ui.text({ content: '\u2022', size: 12, lineHeight: 8, color: DOT_COLOR, align: 'center' })
+                  : ui.spacer(8),
               ]),
             ],
           })
@@ -242,15 +230,7 @@ void logseq.ready(async () => {
       }
     }
 
-    /* v-calendar geometry: pane min-width 250px and weeks min-width
-       232px are approximated by a fixed 250px pane (the vocabulary has
-       width but no min-width); six-pixel outer padding matches the
-       original weeks padding. The host-owned toolbar popup remains free
-       to choose its own chrome around this content. */
-    return ui.column({ gap: 4, padding: 6, width: 250 }, [
-      /* v-calendar's header is height 30 with margin-top 10. There is no
-         margin property, so the spacer contributes the top separation. */
-      ui.spacer(10),
+    return ui.column({ gap: 6, padding: 4, width: 276 }, [
       ui.row({ cross: 'center', gap: 4, height: 30 }, [
         ui.button({
           label: 'previous month',
@@ -269,6 +249,10 @@ void logseq.ready(async () => {
         }),
       ]),
       ui.grid({ columns, gap: 2 }, cells),
+      ...(failed.value ? [ui.row({ gap: 8, cross: 'center' }, [
+        ui.text({ content: 'Could not load journals.', size: 12 }),
+        ui.button({ label: 'Retry', variant: 'outline', onPress: refresh }),
+      ])] : [ui.text({ content: loading.value ? 'Loading journals…' : '• Journal entry', size: 12, color: 'muted-foreground', align: 'center' })]),
     ])
   })
 
@@ -276,23 +260,13 @@ void logseq.ready(async () => {
   await refresh()
 
   /* live parity behaviors: markers refresh when the graph changes,
-     settings edits re-render, theme flips recolor */
+     settings edits re-render. The host supplies semantic colors. */
   await logseq.App.onGraphChanged(() => {
     void refresh()
   })
   await logseq.App.onSettingsChanged(() => {
     void reloadSettings()
   })
-  await logseq.App.onThemeModeChanged((payload) => {
-    dark.value = payload.mode === 'dark'
-  })
-  try {
-    const info = await logseq.App.getHostInfo()
-    dark.value = (info as { themeMode?: string }).themeMode === 'dark'
-  } catch {
-    /* older hosts without the projection: default light palette */
-  }
-
   /* chrome parity with the original: a toolbar today button plus
      previous/next-day journal hotkeys */
   function journalDateFor(offsetDays: number): string {

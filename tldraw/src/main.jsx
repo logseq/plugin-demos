@@ -1,16 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  Tldraw,
-  ShapeUtil,
-  HTMLContainer,
-  Rectangle2d,
-  getSnapshot,
-  loadSnapshot,
-  createShapeId,
-  exportToBlob,
-} from "tldraw";
+import { Tldraw, ShapeUtil, HTMLContainer, Rectangle2d, getSnapshot, createShapeId, exportToBlob } from "tldraw";
 import "tldraw/tldraw.css";
+import { nodeTextOf, useWhiteboard, WhiteboardToolbar } from "../../shared/whiteboard-toolbar.jsx";
 import { createPlugin } from "../../shared/logseq-webview-sdk.js";
 import { getAssetUrlsByImport } from "@tldraw/assets/imports.vite";
 import iconSpriteRaw from "@tldraw/assets/icons/icon/0_merged.svg?raw";
@@ -24,9 +16,7 @@ const iconDataUrls = (() => {
   for (const el of doc.documentElement.children) {
     if (!el.id) continue;
     const svg =
-      '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="none">' +
-      el.outerHTML +
-      "</svg>";
+      '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" fill="none">' + el.outerHTML + "</svg>";
     out[el.id] = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
   }
   return out;
@@ -37,29 +27,6 @@ for (const name of Object.keys(assetUrls.icons)) {
 }
 
 const logseq = createPlugin("logseq-tldraw");
-const STORE_DIR = "whiteboards";
-const EXT = ".tldr";
-
-/* ---------- logseq entity helpers ---------- */
-
-function entityField(entity, suffix) {
-  if (!entity || typeof entity !== "object") return null;
-  for (const key of Object.keys(entity)) {
-    if (key === suffix || key.endsWith("/" + suffix)) return entity[key];
-  }
-  return null;
-}
-
-function nodeTextOf(entity) {
-  if (!entity) return null;
-  const title = entityField(entity, "title") || entityField(entity, "name");
-  if (typeof title === "string" && title.trim()) {
-    // db titles can be markdown-ish; strip the heaviest noise for the card
-    return title.replace(/\s+/g, " ").trim().slice(0, 280);
-  }
-  return null;
-}
-
 async function fetchNodeText(uuid) {
   try {
     const block = await logseq.getBlock(uuid);
@@ -78,12 +45,7 @@ async function fetchNodeText(uuid) {
   return null;
 }
 
-/* set by the mounted App — the shape util is a static class with no
-   access to component state, so the debounced-save flush reaches it
-   through here */
-let flushBeforeNavigate = null;
-let editSeq = 0;
-let savedSeq = -1;
+const flushBeforeNavigate = new WeakMap();
 
 /* ---------- logseq-node shape ---------- */
 
@@ -110,6 +72,28 @@ class LogseqNodeShapeUtil extends ShapeUtil {
     );
   }
 
+  // The default HTML exporter reads an iframe document that an opaque
+  // sandbox cannot access. Draw the label and title directly into the SVG.
+  toSvg(shape) {
+    const { w, h, kind, initialText } = shape.props;
+    const columns = Math.max(1, Math.floor((w - 20) / 8));
+    const chars = Array.from(initialText);
+    const rows = Math.max(1, Math.min(3, Math.floor((h - 26) / 18)));
+    return (
+      <svg width={w} height={h} fontFamily="system-ui, sans-serif">
+        <rect x="1" y="1" width={w - 2} height={h - 2} rx="8" fill="#fff" stroke="#c9ced6" />
+        <text x="10" y="19" fontSize="10" fill="#526273">
+          {kind === "page" ? "LOGSEQ PAGE" : "LOGSEQ BLOCK"}
+        </text>
+        {Array.from({ length: rows }, (_, i) => (
+          <text key={i} x="10" y={39 + i * 18} fontSize="13" fill="#1c1f24">
+            {chars.slice(i * columns, (i + 1) * columns).join("")}
+          </text>
+        ))}
+      </svg>
+    );
+  }
+
   indicator(shape) {
     return <rect width={shape.props.w} height={shape.props.h} rx={8} />;
   }
@@ -130,24 +114,13 @@ class LogseqNodeShapeUtil extends ShapeUtil {
   onDoubleClick(shape) {
     const { uuid, kind } = shape.props;
     if (!uuid) return;
-    const navigate = () =>
-      kind === "page" ? logseq.navigatePage(uuid) : logseq.navigateBlock(uuid);
-    if (!flushBeforeNavigate) {
-      navigate();
-      return;
-    }
-    // flush before leaving: only navigate once the scene write landed —
-    // navigating away on a failed save would silently drop the last edits.
-    // an edit landing after the flushed snapshot was captured bumps
-    // editSeq past savedSeq, so flush again until the write is current
-    const flushUntilCurrent = () => {
-      flushBeforeNavigate().then((ok) => {
+    flushBeforeNavigate
+      .get(this.editor)?.()
+      .then((ok) => {
         if (!ok) return;
-        if (savedSeq === editSeq) navigate();
-        else flushUntilCurrent();
+        if (kind === "page") logseq.navigatePage(uuid);
+        else logseq.navigateBlock(uuid);
       });
-    };
-    flushUntilCurrent();
   }
 }
 
@@ -223,132 +196,30 @@ function LogseqNodeCard({ shape }) {
   );
 }
 
-/* ---------- document persistence ---------- */
-
-/* block-bound scenes arrive as a full asset-relative path in the
-   scene query param (assets/<block-uuid>.<ext>); picker boards are bare
-   names that live under whiteboards/ */
-function scenePath(name) {
-  return name.includes("/") || name.endsWith(EXT) ? name : `${STORE_DIR}/${name}${EXT}`;
+function decode(data) {
+  if (!data.document?.store && !data.store) throw Error("Invalid tldraw board.");
+  return data;
 }
-
-const params = new URLSearchParams(window.location.search);
-const boundScene = params.get("scene");
-const boundCover = params.get("cover");
-
-function blobToBase64(blob) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result).split(",")[1]);
-    r.onerror = reject;
-    r.readAsDataURL(blob);
-  });
-}
-
-async function listScenes() {
-  try {
-    const entries = await logseq.listAssets(STORE_DIR);
-    return (entries || []).filter((n) => n.endsWith(EXT)).map((n) => n.slice(0, -EXT.length));
-  } catch (_) {
-    return [];
-  }
-}
-
-/* ---------- app ---------- */
 
 function App() {
   const editorRef = useRef(null);
-  const initialDoc = boundScene || "untitled";
-  const [docName, setDocName] = useState(initialDoc);
-  const docNameRef = useRef(initialDoc);
-  const [scenes, setScenes] = useState([]);
-  const [status, setStatus] = useState("");
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [pageQuery, setPageQuery] = useState("");
-  const [pageResults, setPageResults] = useState([]);
-  const saveTimer = useRef(null);
-  const loadedRef = useRef(false);
-
-  const refreshScenes = useCallback(async () => {
-    setScenes(await listScenes());
-  }, []);
-
-  useEffect(() => {
-    refreshScenes();
-  }, [refreshScenes]);
-
-  const saveNow = useCallback(async () => {
-    const editor = editorRef.current;
-    if (!editor || !loadedRef.current) return;
-    const seq = editSeq;
-    try {
-      const snapshot = getSnapshot(editor.store);
-      await logseq.writeAsset(scenePath(docNameRef.current), JSON.stringify(snapshot));
-      if (boundCover && docNameRef.current === boundScene) {
-        try {
-          const ids = [...editor.getCurrentPageShapeIds()];
-          if (!ids.length) {
-            /* an emptied board must not keep the previous cover — write an
-               empty file so the preview clears instead of going stale */
-            await logseq.writeAsset(boundCover, "", "base64");
-          } else {
-            const blob = await exportToBlob({
-              editor,
-              ids,
-              format: "png",
-              opts: { background: true, scale: 0.5, padding: 16 },
-            });
-            await logseq.writeAsset(boundCover, await blobToBase64(blob), "base64");
-          }
-        } catch (e) {
-          /* cover export is best-effort — the scene itself is already saved */
-        }
-      }
-      savedSeq = seq;
-      setStatus("saved " + new Date().toLocaleTimeString());
-      return true;
-    } catch (e) {
-      setStatus("save failed: " + e.message);
-      return false;
-    }
-  }, [docName]);
-
-  useEffect(() => {
-    flushBeforeNavigate = saveNow;
-    return () => {
-      flushBeforeNavigate = null;
-    };
-  }, [saveNow]);
-
-  const scheduleSave = useCallback(() => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(saveNow, 800);
-  }, [saveNow]);
-
-  const openScene = useCallback(
-    async (name) => {
+  const model = useWhiteboard(
+    logseq,
+    ".tldr",
+    decode,
+    () => JSON.stringify(getSnapshot(editorRef.current.store)),
+    () => {
       const editor = editorRef.current;
-      if (!editor) return;
-      loadedRef.current = false;
-      try {
-        const file = await logseq.readAsset(scenePath(name));
-        editor.store.mergeRemoteChanges(() => {
-          editor.selectNone();
-          const all = editor.getCurrentPageShapeIds();
-          if (all.size) editor.deleteShapes([...all]);
-          if (file && file.data) {
-            loadSnapshot(editor.store, JSON.parse(file.data));
-          }
-        });
-        docNameRef.current = name;
-      setDocName(name);
-        setStatus("");
-      loadedRef.current = true;
-      } catch (e) {
-        setStatus("open failed: " + e.message);
-      }
+      const ids = [...editor.getCurrentPageShapeIds()];
+      return ids.length
+        ? exportToBlob({
+            editor,
+            ids,
+            format: "png",
+            opts: { background: true, scale: 0.5, padding: 16 },
+          })
+        : null;
     },
-    []
   );
 
   const insertNode = useCallback((uuid, kind, text) => {
@@ -365,187 +236,27 @@ function App() {
     });
   }, []);
 
-  const insertCurrentPage = useCallback(async () => {
-    try {
-      const page = await logseq.getCurrentPage();
-      const uuid = entityField(page, "uuid");
-      const title = nodeTextOf(page) || "page";
-      if (uuid) insertNode(uuid, "page", title);
-      else setStatus("no current page");
-    } catch (e) {
-      setStatus("insert failed: " + e.message);
-    }
-  }, [insertNode]);
-
-  useEffect(() => {
-    // page search for the insert picker — client-filtered all-pages
-    let cancelled = false;
-    const q = pageQuery.trim().toLowerCase();
-    if (!q) {
-      setPageResults([]);
-      return;
-    }
-    (async () => {
-      try {
-        const pages = await logseq.getAllPages();
-        if (cancelled) return;
-        const matches = (pages || [])
-          .map((p) => ({ uuid: entityField(p, "uuid"), title: nodeTextOf(p) }))
-          .filter((p) => p.uuid && p.title && p.title.toLowerCase().includes(q))
-          .slice(0, 8);
-        setPageResults(matches);
-      } catch (_) {}
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [pageQuery]);
-
   return (
-    <div style={{ position: "relative", width: "100%", height: "100%" }}>
-      <Tldraw
-        assetUrls={assetUrls}
-        shapeUtils={[LogseqNodeShapeUtil]}
-        onMount={(editor) => {
-          window.__editor = editor;
-          editorRef.current = editor;
-          openScene(docName);
-          editor.store.listen(
-            (entry) => {
-              if (entry.source !== "user") return;
-              editSeq += 1;
-              scheduleSave();
-            },
-            { scope: "document", source: "user" }
-          );
-        }}
-      />
-      {/* host bridge chrome: document picker + node insertion */}
-      <div
-        style={{
-          position: "absolute",
-          top: 8,
-          right: 8,
-          zIndex: 400,
-          display: "flex",
-          gap: 6,
-          alignItems: "center",
-          fontFamily: "system-ui, sans-serif",
-        }}
-      >
-        <button onClick={() => setPickerOpen((v) => !v)} style={btnStyle}>
-          {docName}
-        </button>
-        <button
-          onClick={async () => {
-            const name = prompt("New whiteboard name", "untitled-" + (scenes.length + 1));
-            if (name && /^[\w.-]+$/.test(name)) {
-              await saveNowIfNeeded();
-              openScene(name);
-              refreshScenes();
-            }
-          }}
-          style={btnStyle}
-        >
-          + new
-        </button>
-        <button onClick={insertCurrentPage} style={btnStyle} title="Insert the current Logseq page as a card">
-          + current page
-        </button>
-        <input
-          value={pageQuery}
-          onChange={(e) => setPageQuery(e.target.value)}
-          placeholder="search pages…"
-          style={{ ...btnStyle, width: 140 }}
-        />
-        {status && <span style={{ fontSize: 11, color: "#8a919c" }}>{status}</span>}
+    <div className="wb-shell">
+      <WhiteboardToolbar model={model} insert={insertNode} />
+      <div className="wb-canvas" inert={model.busy ? "" : undefined}>
+        {model.board && (
+          <Tldraw
+            key={model.board.name}
+            assetUrls={assetUrls}
+            shapeUtils={[LogseqNodeShapeUtil]}
+            snapshot={model.board.data}
+            onMount={(editor) => {
+              editorRef.current = editor;
+              flushBeforeNavigate.set(editor, model.flush);
+              if (model.board.create) model.changed();
+              return editor.store.listen(model.changed, { scope: "document", source: "user" });
+            }}
+          />
+        )}
       </div>
-      {pickerOpen && (
-        <div style={panelStyle}>
-          {scenes.length === 0 && <div style={{ fontSize: 12, color: "#8a919c" }}>no saved whiteboards</div>}
-          {scenes.map((name) => (
-            <div
-              key={name}
-              onClick={async () => {
-                await saveNowIfNeeded();
-                openScene(name);
-                setPickerOpen(false);
-              }}
-              style={{ padding: "4px 6px", cursor: "pointer", borderRadius: 4, fontSize: 13 }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "#eef1f5")}
-              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-            >
-              {name}
-            </div>
-          ))}
-        </div>
-      )}
-      {pageResults.length > 0 && (
-        <div style={{ ...panelStyle, top: 44 }}>
-          {pageResults.map((p) => (
-            <div
-              key={p.uuid}
-              onClick={() => {
-                insertNode(p.uuid, "page", p.title);
-                setPageQuery("");
-                setPageResults([]);
-              }}
-              style={{ padding: "4px 6px", cursor: "pointer", borderRadius: 4, fontSize: 13 }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "#eef1f5")}
-              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-            >
-              {p.title}
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
-
-  useEffect(() => {
-    // sandboxed islands vanish without warning when the host navigates —
-    // flush the debounced save on any hide signal
-    const flush = () => { saveNow(); };
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", flush);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", flush);
-    };
-  }, [saveNow]);
-
-  async function saveNowIfNeeded() {
-    if (saveTimer.current) {
-      clearTimeout(saveTimer.current);
-      saveTimer.current = null;
-    }
-    await saveNow();
-  }
 }
-
-const btnStyle = {
-  background: "#fff",
-  border: "1px solid #d5dae1",
-  borderRadius: 6,
-  padding: "4px 8px",
-  fontSize: 12,
-  cursor: "pointer",
-};
-
-const panelStyle = {
-  position: "absolute",
-  top: 44,
-  right: 8,
-  zIndex: 401,
-  background: "#fff",
-  border: "1px solid #d5dae1",
-  borderRadius: 8,
-  padding: 6,
-  minWidth: 180,
-  maxHeight: 300,
-  overflowY: "auto",
-  boxShadow: "0 4px 16px rgba(0,0,0,0.12)",
-  fontFamily: "system-ui, sans-serif",
-};
 
 createRoot(document.getElementById("root")).render(<App />);

@@ -128,8 +128,8 @@
         },
         "text": {
           "primary": "#1D1D1F",
-          "secondary": "#555A56",
-          "muted": "#7B817D",
+          "secondary": "#424c45",
+          "muted": "#515e57",
           "title": "#1D1D1F",
           "sidebar": "#555A56"
         },
@@ -137,7 +137,8 @@
           "primary": "#182C2210",
           "secondary": "#182C2210",
           "tertiary": "#182C221C",
-          "guide": "#182C2210"
+          "guide": "#182C2210",
+          "focus": "#135e50"
         },
         "interaction": {
           "rest": "#00000000",
@@ -173,7 +174,7 @@
             "with": "transparent",
             "ratio": 0.01
           },
-          "focusRing": "#00000000"
+          "focusRing": "#135e50"
         },
         "chrome": {
           "menuHover": "#FFFFFFB2",
@@ -182,9 +183,9 @@
           "searchIcon": "#555A56",
           "notificationBackground": "#FFFFFF75",
           "notificationText": "#1D1D1F",
-          "scrollbarForeground": "#FFFFFF29",
+          "scrollbarForeground": "#36544599",
           "scrollbarBackground": "#00000000",
-          "scrollbarHover": "#FFFFFF2E"
+          "scrollbarHover": "#365445CC"
         },
         "editor": {
           "heading": {
@@ -217,14 +218,17 @@
           "codeBackground": "#FFFFFF6B",
           "codeBorder": "#182C2210",
           "checkboxCheck": "#FFFFFF",
-          "checkboxBorder": "#182C221C",
-          "checkboxFill": {
-            "type": "ref",
-            "token": "colors.accent.primary"
-          }
+          "checkboxBorder": "#515e57",
+          "checkboxFill": "#135e50",
+          "link": "#135e50",
+          "linkHover": "#0a493b",
+          "linkRef": "#135e50",
+          "linkRefHover": "#0a493b",
+          "blockRef": "#135e50",
+          "codeLineNumber": "#515e57"
         },
         "property": {
-          "keyText": "#7B817D",
+          "keyText": "#515e57",
           "valueText": "#1D1D1F",
           "background": "#00000000",
           "pageBackground": "#00000000",
@@ -606,8 +610,8 @@
         },
         "text": {
           "primary": "#E2E0DC",
-          "secondary": "#B7B8B1",
-          "muted": "#858880",
+          "secondary": "#bdc1b8",
+          "muted": "#a5a89e",
           "title": "#E2E0DC",
           "sidebar": "#B7B8B1"
         },
@@ -615,7 +619,8 @@
           "primary": "#FFFFFF10",
           "secondary": "#FFFFFF10",
           "tertiary": "#FFFFFF1C",
-          "guide": "#FFFFFF10"
+          "guide": "#FFFFFF10",
+          "focus": "#8cdec1"
         },
         "interaction": {
           "rest": "#00000000",
@@ -651,7 +656,7 @@
             "with": "transparent",
             "ratio": 0.01
           },
-          "focusRing": "#00000000"
+          "focusRing": "#8cdec1"
         },
         "chrome": {
           "menuHover": "#FFFFFF14",
@@ -660,9 +665,9 @@
           "searchIcon": "#B7B8B1",
           "notificationBackground": "#080A078A",
           "notificationText": "#E2E0DC",
-          "scrollbarForeground": "#FFFFFF29",
+          "scrollbarForeground": "#C2DACE8A",
           "scrollbarBackground": "#00000000",
-          "scrollbarHover": "#FFFFFF2E"
+          "scrollbarHover": "#C2DACEC0"
         },
         "editor": {
           "heading": {
@@ -694,15 +699,18 @@
           "codeText": "#E2E0DC",
           "codeBackground": "#08110F6B",
           "codeBorder": "#FFFFFF10",
-          "checkboxCheck": "#FFFFFF",
-          "checkboxBorder": "#FFFFFF1C",
-          "checkboxFill": {
-            "type": "ref",
-            "token": "colors.accent.primary"
-          }
+          "checkboxCheck": "#10251e",
+          "checkboxBorder": "#a5a89e",
+          "checkboxFill": "#8cdec1",
+          "link": "#8cdec1",
+          "linkHover": "#b5f5d9",
+          "linkRef": "#8cdec1",
+          "linkRefHover": "#b5f5d9",
+          "blockRef": "#8cdec1",
+          "codeLineNumber": "#a5a89e"
         },
         "property": {
-          "keyText": "#858880",
+          "keyText": "#a5a89e",
           "valueText": "#E2E0DC",
           "background": "#00000000",
           "pageBackground": "#00000000",

@@ -51,8 +51,6 @@ type SearchTrack = {
 
 const TEXT = '#e2e8f0'
 const MUTED = '#94a3b8'
-const SURFACE = '#0f172a'
-const BORDER = '#334155'
 const ACCENT = '#1db954'
 
 function text(value: unknown): string {
@@ -84,7 +82,7 @@ function playerState(payload: Playback | null): PlayerState {
   const track = payload?.item
   return {
     trackName: text(track?.name) || 'Nothing playing',
-    artists: artistNames(track) || 'Open Spotify on a device, then refresh.',
+    artists: artistNames(track),
     album: text(track?.album?.name),
     imageUrl: imageUrl(track),
     previewUrl: text(track?.preview_url),
@@ -132,6 +130,7 @@ void logseq.ready(async () => {
   const results = logseq.state<SearchTrack[]>([])
   const tokenMissing = logseq.state(false)
   const searchOpen = logseq.state(true)
+  const searchFeedback = logseq.state('Enter a track or artist to search.')
 
   function ink(): string {
     return TEXT
@@ -189,7 +188,7 @@ void logseq.ready(async () => {
   }
 
   async function refresh(): Promise<void> {
-    if (loading.value) return
+    if (loading.value || acting.value) return
     loading.value = true
     try {
       const payload = (await spotify('/me/player')) as Playback | null
@@ -205,7 +204,7 @@ void logseq.ready(async () => {
   }
 
   async function action(label: string, run: () => Promise<unknown>): Promise<void> {
-    if (acting.value) return
+    if (acting.value || loading.value) return
     acting.value = true
     try {
       await run()
@@ -224,45 +223,31 @@ void logseq.ready(async () => {
   )
   const next = () => action('Next track', () => spotify('/me/player/next', 'POST'))
   const previous = () => action('Previous track', () => spotify('/me/player/previous', 'POST'))
-  let pendingVolume: number | null = null
-  let writingVolume = false
-  function queueVolumeWrite(nextVolume: number): void {
-    pendingVolume = Math.max(0, Math.min(100, Math.round(nextVolume)))
-    if (writingVolume) return
-    writingVolume = true
-    void (async () => {
-      while (pendingVolume !== null) {
-        const volume = pendingVolume
-        pendingVolume = null
-        try {
-          await spotify(`/me/player/volume?volume_percent=${encodeURIComponent(String(volume))}`, 'PUT')
-          status.value = `Volume ${volume}% on ${player.value.deviceName}`
-        } catch (error) {
-          status.value = error instanceof Error ? error.message : String(error)
-        }
-      }
-      writingVolume = false
-    })()
-  }
-
-  function volumeSliderChanged(args: unknown): void {
+  async function volumeSliderChanged(args: unknown) {
     const event = args as { value?: number }
-    if (typeof event.value !== 'number') return
-    const bucket = Math.max(0, Math.min(100, Math.round(event.value * 20) * 5))
-    player.value = { ...player.value, volume: bucket }
-    queueVolumeWrite(bucket)
+    if (typeof event.value !== 'number' || !Number.isFinite(event.value)) return
+    const volume = Math.max(0, Math.min(100, Math.round(event.value * 20) * 5))
+    if (volume === player.value.volume) return
+    try {
+      await spotify(`/me/player/volume?volume_percent=${volume}`, 'PUT')
+      player.value = { ...player.value, volume }
+      status.value = `Volume ${volume}% on ${player.value.deviceName}`
+    } catch (error) {
+      status.value = error instanceof Error ? error.message : String(error)
+    }
   }
 
   async function search(): Promise<void> {
     const needle = query.value.trim()
     if (!needle || searching.value) return
+    results.value = []
     searching.value = true
     try {
-      const payload = await spotify(`/search?q=${encodeURIComponent(needle)}&type=track&limit=4`)
+      const payload = await spotify(`/search?q=${encodeURIComponent(needle)}&type=track&limit=3`)
       results.value = ((payload?.tracks?.items ?? []) as SpotifyTrack[]).slice(0, 3).map(searchTrack).filter((track) => track.uri)
-      status.value = results.value.length ? `Found ${results.value.length} tracks.` : 'No matching tracks.'
+      searchFeedback.value = 'No matching tracks. Try a different title or artist.'
     } catch (error) {
-      status.value = error instanceof Error ? error.message : String(error)
+      searchFeedback.value = error instanceof Error ? error.message : String(error)
     } finally {
       searching.value = false
     }
@@ -274,7 +259,7 @@ void logseq.ready(async () => {
     )
   }
 
-  function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline', accessibilityLabel = label): unknown {
+  function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline', accessibilityLabel = label) {
     /* Composite content keeps changing button text reactive in the current
        portable host; a plain label prop is applied only on the initial mount. */
     return ui.button({
@@ -289,7 +274,7 @@ void logseq.ready(async () => {
     })
   }
 
-  function transportButton(kind: 'previous' | 'play' | 'pause' | 'next', onPress: () => void, primary = false, accessibilityLabel = kind): unknown {
+  function transportButton(kind: 'previous' | 'play' | 'pause' | 'next', onPress: () => void, primary = false, accessibilityLabel: string = kind) {
     const size = primary ? 58 : 42
     return ui.button({
       label: accessibilityLabel,
@@ -318,18 +303,18 @@ void logseq.ready(async () => {
     })
   }
 
-  function progressRail(progress: number): unknown {
+  function progressRail(progress: number) {
     return ui.column({ widthViewport: 0.34 }, [ui.progress(progress)])
   }
 
-  function nowPlayingCard(): unknown {
+  function nowPlayingCard() {
     const state = player.value
     const progress = state.durationMs > 0 ? Math.max(0, Math.min(1, state.progressMs / state.durationMs)) : 0
     return ui.column({ gap: 13, padding: 16, background: '#07111f', borderColor: '#1e3a5f', borderWidth: 1, cornerRadius: 22, shadow: true }, [
       ui.row({ gap: 15, cross: 'center' }, [
         state.imageUrl
-          ? ui.image({ url: state.imageUrl, alt: state.album || 'Album artwork', width: 148, height: 148 })
-          : ui.column({ width: 148, height: 148, background: '#102a43', cornerRadius: 16, main: 'center', cross: 'center' }, [
+          ? ui.image({ url: state.imageUrl, alt: state.album || 'Album artwork', width: 92, height: 92 })
+          : ui.column({ width: 92, height: 92, background: '#102a43', cornerRadius: 16, main: 'center', cross: 'center' }, [
               ui.text({ content: '♪', size: 54, color: '#7dd3fc' }),
             ]),
         ui.column({ gap: 7, shrink: 1, main: 'center' }, [
@@ -337,9 +322,9 @@ void logseq.ready(async () => {
             ui.circle({ diameter: 7, fill: state.isPlaying ? ACCENT : '#64748b' }),
             ui.text({ content: state.isPlaying ? 'PLAYING NOW' : state.empty ? 'SPOTIFY REMOTE' : 'PAUSED', size: 10, weight: 800, color: state.isPlaying ? ACCENT : '#94a3b8', lineHeight: 13 }),
           ]),
-          ui.text({ content: clip(state.trackName, 34), size: 26, weight: 800, color: '#f8fafc', lineHeight: 29 }),
-          ui.text({ content: clip(state.artists, 48), size: 14, weight: 550, color: state.empty ? MUTED : '#cbd5e1', lineHeight: 19 }),
-          ui.text({ content: state.album ? clip(state.album, 48) : 'Open Spotify on a device, then refresh.', size: 11, color: '#7f8ea3', lineHeight: 15 }),
+          ui.text({ content: clip(state.trackName, 34), size: 21, weight: 700, color: '#f8fafc', lineHeight: 29 }),
+          ...(state.artists ? [ui.text({ content: clip(state.artists, 48), size: 14, weight: 550, color: '#cbd5e1', lineHeight: 19 })] : []),
+          ...(state.album ? [ui.text({ content: clip(state.album, 48), size: 12, color: MUTED, lineHeight: 16 })] : []),
           ui.text({ content: state.deviceName, size: 10, weight: 650, color: '#38bdf8', lineHeight: 13 }),
         ]),
       ]),
@@ -363,7 +348,7 @@ void logseq.ready(async () => {
     ])
   }
 
-  function resultRow(track: SearchTrack): unknown {
+  function resultRow(track: SearchTrack) {
     return ui.row({ gap: 10, main: 'space-between', cross: 'center', paddingVertical: 8, paddingHorizontal: 10, background: '#111c2f', borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
       ui.row({ gap: 10, cross: 'center', shrink: 1 }, [
         track.imageUrl
@@ -374,61 +359,57 @@ void logseq.ready(async () => {
           ui.text({ content: clip(track.artists, 40), size: 11, color: soft(), lineHeight: 13 }),
         ]),
       ]),
-      labeledButton('Play', () => void playTrack(track), 'outline', 'Play track'),
+      labeledButton('Play', () => playTrack(track), 'outline', 'Play track'),
     ])
   }
 
-  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.48, height: 0.70, chrome: 'frameless' }, () => {
-    return ui.column({ gap: 11, padding: 12, heightViewport: 0.70, background: '#020617', borderColor: '#1e293b', borderWidth: 1, cornerRadius: 22, shadow: true }, [
-      nowPlayingCard(),
-      ui.row({ gap: 10, main: 'space-between', cross: 'center' }, [
+  await logseq.UI.popup({ key: 'main', title: 'Spotify Player', width: 0.68, height: 0.80, chrome: 'frameless' }, () => {
+    return ui.scroll(ui.column({ gap: 12, padding: 12, background: '#020617', cornerRadius: 16 }, [
+      ui.row({ gap: 10, main: 'space-between', cross: 'center', flexWrap: true }, [
         ui.column({ shrink: 1 }, [
           ui.text({ content: status.value, size: 12, color: tokenMissing.value ? failureColor() : soft(), lineHeight: 17 }),
         ]),
-        ui.row({ gap: 7, cross: 'center' }, [
-          labeledButton(loading.value ? 'Refreshing…' : 'Refresh', () => void refresh(), 'outline', 'Refresh'),
+        ui.row({ gap: 7, cross: 'center', flexWrap: true }, [
+          labeledButton(loading.value ? 'Refreshing…' : 'Refresh', refresh, 'outline', 'Refresh'),
           labeledButton(searchOpen.value ? 'Hide search' : 'Search', () => {
             searchOpen.value = !searchOpen.value
           }, searchOpen.value ? 'outline' : 'primary', 'Toggle search'),
           labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'outline', 'Close Spotify player'),
         ]),
       ]),
+      nowPlayingCard(),
       ...(searchOpen.value
         ? [ui.column({ gap: 10, padding: 12, background: '#0f172a', borderColor: line(), borderWidth: 1, cornerRadius: 16 }, [
             ui.row({ main: 'space-between', cross: 'center' }, [
               ui.text({ content: 'PLAY A TRACK', size: 10, weight: 750, color: soft() }),
               ui.text({ content: `${results.value.length}/3`, size: 10, color: soft() }),
             ]),
-            ui.row({ gap: 8, cross: 'end' }, [
+            ui.row({ gap: 8, cross: 'end', flexWrap: true }, [
               ui.column({ widthViewport: 0.27 }, [
                 ui.input({
                   value: query,
                   placeholder: 'Search Spotify tracks…',
-                  onChange: (args: any) => {
-                    query.value = String(args?.value ?? '')
+                  onChange: ({ value }) => {
+                    query.value = value
+                    results.value = []
+                    searchFeedback.value = 'Enter a track or artist to search.'
                   },
-                  onSubmit: () => void search(),
+                  onSubmit: search,
                 }),
               ]),
-              labeledButton(searching.value ? 'Searching…' : 'Search', () => void search(), 'primary', 'Search'),
+              labeledButton(searching.value ? 'Searching…' : 'Search', search, 'primary', 'Search'),
             ]),
             ...(results.value.length
               ? [ui.column({ gap: 8 }, results.value.map(resultRow))]
               : [
                   ui.column({ height: 72, main: 'center', cross: 'center', gap: 5 }, [
-                    ui.text({ content: searching.value ? 'Searching Spotify…' : 'Search results will appear here.', size: 13, weight: 600, color: ink() }),
+                    ui.text({ content: searching.value ? 'Searching Spotify…' : searchFeedback.value, size: 13, weight: 600, color: ink() }),
                     ui.text({ content: 'Pick a result to start it on the active Spotify device.', size: 11, color: soft() }),
                   ]),
                 ]),
           ])]
         : []),
-      ui.text({
-        content: 'Controls the active Spotify device. Manual tokens expire.',
-        size: 11,
-        color: '#64748b',
-        lineHeight: 16,
-      }),
-    ])
+    ]))
   })
 
   async function openPlayer(): Promise<void> {
@@ -441,7 +422,7 @@ void logseq.ready(async () => {
     openPlayer
   )
   await logseq.App.registerShortcut(
-    { key: 'spotify-player-open', label: 'Open Spotify player', binding: 'ctrl+alt+m' },
+    { key: 'spotify-player-open', label: 'Open Spotify player', binding: 'ctrl+alt+p' },
     openPlayer
   )
   await logseq.App.registerCommandPalette(

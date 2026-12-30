@@ -38,7 +38,7 @@ type GraphModel = {
 
 const MAX_NODES = 96
 const MAX_EDGES = 180
-const MAX_ACTIVE_LABELS = 24
+const MAX_ACTIVE_LABELS = 14
 const LOCAL_DEPTH_TWO_INCIDENT_LIMIT = 360
 const LOCAL_SECOND_HOP_SHELL_LIMIT = 64
 const LOCAL_SECOND_HOP_RESERVE = 24
@@ -173,7 +173,7 @@ function segmentButton(label: string, active: boolean, onPress: () => void) {
   return ui.button({ label, variant: active ? 'primary' : 'outline', onPress })
 }
 
-function segmentedControl(children: unknown[]) {
+function segmentedControl(children: ReturnType<typeof segmentButton>[]) {
   return ui.row({
     gap: 2,
     padding: 2,
@@ -223,7 +223,7 @@ function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode
   let candidateIds = new Set<string>()
   const distances = new Map<string, number>()
   if (mode === 'local') {
-    candidateIds.add(centerId)
+    if (centerId) candidateIds.add(centerId)
     distances.set(centerId, 0)
     let frontier = [centerId]
     for (let level = 0; level < depth; level += 1) {
@@ -337,10 +337,7 @@ void logseq.ready(async () => {
   const depth = logseq.state<1 | 2>(1)
   const query = logseq.state('')
   const controlsOpen = logseq.state(false)
-  /* Popup visibility already repaints. Keeping this non-reactive avoids
-     serializing the full graph tree during plugin registration, where the
-     QuickJS activation budget is easiest to exceed on large graphs. */
-  let opened = false
+  let refreshPending = false
   const hovered = logseq.state<string | null>(null)
   const selectedNode = logseq.state<string | null>(null)
   const zoomBucket = logseq.state(1)
@@ -888,7 +885,13 @@ void logseq.ready(async () => {
   }
 
   async function refresh(): Promise<void> {
-    if (loading.value) return
+    if (loading.value) {
+      refreshPending = true
+      return
+    }
+    const scope = mode.value
+    const hops = depth.value
+    const filter = query.value.trim()
     loading.value = true
     error.value = ''
     try {
@@ -900,11 +903,11 @@ void logseq.ready(async () => {
       const centerId = text(current?.uuid) || text(current?.name) || text(current?.title)
       const centerTitle = text(current?.title) || text(current?.originalName) || text(current?.name) || 'Current page'
       const centerEntity = await resolvePageEntityId(centerId)
-      const global = mode.value === 'global' ? await globalEdgeRows(centerEntity, query.value) : null
-      const local = !global && centerEntity !== null ? await localEdgeRows(centerId, depth.value, centerEntity) : null
+      const global = scope === 'global' ? await globalEdgeRows(centerEntity, filter) : null
+      const local = !global && centerEntity !== null ? await localEdgeRows(centerId, hops, centerEntity) : null
       let edges = global ? global.rows : local?.rows ?? []
       const chosenCenter = centerId || edges[0]?.[1] || ''
-      const build = (rows: RawEdge[], pinnedSelection?: Set<string>) => buildModel(rows, chosenCenter, centerTitle, mode.value, depth.value, query.value, global?.degrees, global?.scannedNodes ?? 0, pinnedSelection)
+      const build = (rows: RawEdge[], pinnedSelection?: Set<string>) => buildModel(rows, chosenCenter, centerTitle, scope, hops, filter, global?.degrees, global?.scannedNodes ?? 0, pinnedSelection)
       let nextModel = build(edges)
 
       /* Shell links among second-hop pages depend on the filtered visual
@@ -912,7 +915,7 @@ void logseq.ready(async () => {
          the exact visible nodes. These edges cannot introduce nodes outside
          the already selected shell because both endpoints are constrained to
          that shell. */
-      if (local && depth.value === 2) {
+      if (local && hops === 2) {
         const secondHopEntities = nextModel.nodes
           .filter((node) => node.distance === 2)
           .map((node) => local.entitiesByUuid.get(node.id))
@@ -927,6 +930,7 @@ void logseq.ready(async () => {
           }
         }
       }
+      if (refreshPending) return
       model.value = nextModel
       selectedNode.value = chosenCenter || null
       await syncHostViewport()
@@ -935,7 +939,16 @@ void logseq.ready(async () => {
       error.value = cause instanceof Error ? cause.message : String(cause)
     } finally {
       loading.value = false
+      if (refreshPending) {
+        refreshPending = false
+        await refresh()
+      }
     }
+  }
+
+  function clearFilter(): Promise<void> {
+    query.value = ''
+    return refresh()
   }
 
   function fit(notify = true): void {
@@ -955,8 +968,8 @@ void logseq.ready(async () => {
     const height = Math.max(120, maxY - minY + 200)
     const scale = Math.max(0.25, Math.min(1.8, Math.min(hostViewport.width / width, hostViewport.height / height)))
     viewport.scale = scale
-    viewport.offsetX = 70 + (hostViewport.width - width * scale) / 2 - minX * scale
-    viewport.offsetY = 70 + (hostViewport.height - height * scale) / 2 - minY * scale
+    viewport.offsetX = (hostViewport.width - (minX + maxX) * scale) / 2
+    viewport.offsetY = (hostViewport.height - (minY + maxY) * scale) / 2
     zoomBucket.value = viewport.scale >= 1.15 ? 2 : viewport.scale >= 0.7 ? 1 : 0
     if (notify) viewVersion.value += 1
   }
@@ -1034,8 +1047,9 @@ void logseq.ready(async () => {
 
   await logseq.UI.popup({ key: 'main', title: 'Graph View', width: 1, height: 1, chrome: 'frameless' }, () => {
     void viewVersion.value
-    if (!opened) return ui.column({ background: BACKGROUND, heightViewport: 1 }, [])
     const data = model.value
+    if (!data && !loading.value && !error.value) return ui.column({ background: BACKGROUND, heightViewport: 1 }, [])
+    const panelWidth = Math.min(360, Math.max(120, Math.floor(hostViewport.width) - 32))
     if (!data && loading.value) {
       return ui.overlay([
         ui.column({ background: BACKGROUND, heightViewport: 1 }, []),
@@ -1077,7 +1091,7 @@ void logseq.ready(async () => {
       const activeNeighbors = active ? adjacency.get(active) ?? new Set<string>() : new Set<string>()
       const hubLabelIds = new Set([...data.nodes]
         .sort((a, b) => b.degree - a.degree || a.title.localeCompare(b.title))
-        .slice(0, zoomBucket.value >= 2 ? 18 : 10)
+        .slice(0, zoomBucket.value >= 2 ? MAX_ACTIVE_LABELS : 10)
         .map((node) => node.id))
       for (const edge of data.edges) {
         const source = nodeById.get(edge.source)
@@ -1100,14 +1114,20 @@ void logseq.ready(async () => {
       }
       flushNormalEdges()
       flushActiveEdges()
-      const showNeighborLabels = activeNeighbors.size <= MAX_ACTIVE_LABELS
+      // Keep the hovered neighborhood readable without sending duplicate
+      // labels for every hub in a dense graph.
+      const labelIds = new Set([data.centerId, active, selectedNode.value].filter(Boolean))
+      for (const id of [...activeNeighbors, ...hubLabelIds]) {
+        if (labelIds.size >= (zoomBucket.value >= 2 ? MAX_ACTIVE_LABELS : 10)) break
+        labelIds.add(id)
+      }
       for (const node of data.nodes) {
         const isCenter = node.id === data.centerId
         const isActive = node.id === active || node.id === selectedNode.value
         const isNeighbor = active !== null && activeNeighbors.has(node.id)
         const dimmed = active !== null && !isActive && !isNeighbor
         const isHub = hubLabelIds.has(node.id)
-        const showLabel = isCenter || isActive || (isNeighbor && showNeighborLabels) || isHub
+        const showLabel = labelIds.has(node.id)
         const fill = isCenter ? NODE_CENTER : isActive ? EDGE_ACTIVE : isNeighbor ? NODE_NEIGHBOR : isHub ? NODE_HUB : NODE_COLOR
         const labelColor = dimmed ? '#64748b' : TEXT_COLOR
         const diameter = Math.max(3, Math.round(node.radius * 2))
@@ -1162,7 +1182,7 @@ void logseq.ready(async () => {
     const controlsPanel = ui.column({
       gap: 8,
       padding: 12,
-      width: 360,
+      width: panelWidth,
       background: CONTROL_SURFACE,
       borderColor: CONTROL_LINE,
       borderWidth: 1,
@@ -1212,9 +1232,10 @@ void logseq.ready(async () => {
           },
           onSubmit: () => void refresh(),
         }),
-        ui.button({ label: loading.value ? '…' : 'Apply', variant: 'primary', onPress: () => void refresh() }),
+        ui.button({ label: loading.value ? 'Loading…' : 'Apply', variant: 'primary', onPress: () => void refresh() }),
       ]),
-      ui.row({ gap: 6, cross: 'center' }, [
+      ui.row({ gap: 6, cross: 'center', flexWrap: true }, [
+        ...(data?.nodes.length && data.query ? [ui.button({ label: 'Clear filter', variant: 'outline', onPress: clearFilter })] : []),
         ui.button({ label: 'Fit', variant: 'outline', onPress: () => void syncHostViewport().then(() => fit()) }),
       ]),
       ui.text({ content: statusText, size: 11, color: error.value ? '#dc2626' : CONTROL_MUTED, lineHeight: 15 }),
@@ -1260,7 +1281,7 @@ void logseq.ready(async () => {
     const detailCard = selected ? ui.column({
       gap: 8,
       padding: 12,
-      width: 292,
+      width: Math.min(292, panelWidth),
       background: GLASS,
       borderColor: `${EDGE_ACTIVE}66`,
       borderWidth: 1,
@@ -1295,11 +1316,17 @@ void logseq.ready(async () => {
     if (!data || data.nodes.length === 0) {
       return ui.overlay([
         ui.column({ background: BACKGROUND, heightViewport: 1 }, []),
-        controlOverlay,
-        ui.align({ alignment: 'center', child: ui.column({ gap: 8, padding: 18, width: 360, cross: 'center', background: GLASS, borderColor: GLASS_LINE, borderWidth: 1, cornerRadius: 16, shadow: true }, [
-          ui.text({ content: loading.value ? 'Scanning relationships…' : 'No connected entities in this scope', size: 15, weight: 700, color: TEXT_COLOR, align: 'center' }),
-          ui.text({ content: error.value || 'Try Global mode, depth 2, or clear the title filter.', size: 12, color: error.value ? '#fca5a5' : MUTED_COLOR, align: 'center', lineHeight: 16 }),
+        ui.align({ alignment: 'center', child: ui.column({ gap: 8, padding: 18, width: panelWidth, cross: 'center', background: GLASS, borderColor: GLASS_LINE, borderWidth: 1, cornerRadius: 16, shadow: true }, [
+          ui.text({ content: error.value ? 'Could not load the graph' : data?.query ? 'No matching pages' : 'No connected pages', size: 16, weight: 700, color: TEXT_COLOR, align: 'center' }),
+          ui.text({ content: error.value || (data?.query ? 'Try another title or clear the filter.' : 'Link two pages in Logseq to see how they connect.'), size: 13, color: error.value ? '#fca5a5' : MUTED_COLOR, align: 'center', lineHeight: 18 }),
+          ...(error.value ? [ui.button({ label: 'Retry', variant: 'primary', onPress: refresh })]
+            : data?.query ? [ui.button({ label: 'Clear filter', variant: 'primary', onPress: clearFilter })]
+            : mode.value === 'local' ? [ui.button({ label: 'Explore global graph', variant: 'primary', onPress: () => {
+              mode.value = 'global'
+              return refresh()
+            } })] : []),
         ]) }),
+        controlOverlay,
       ])
     }
 
@@ -1329,7 +1356,6 @@ void logseq.ready(async () => {
   })
 
   async function openGraph(): Promise<void> {
-    opened = true
     await logseq.UI.setPopupVisible('main', true)
     await refresh()
   }
