@@ -201,6 +201,23 @@ function decode(data) {
   return data;
 }
 
+// Store listeners are batched on animation frames. WebKit may suspend them
+// while a native pane is obscured, so record edits at the document boundary.
+function watchDocument(editor, changed) {
+  const disposers = [];
+  const edit = (_, source) => {
+    if (source === "user") changed();
+  };
+  for (const type of editor.store.scopedTypes.document) {
+    disposers.push(
+      editor.sideEffects.registerAfterCreateHandler(type, edit),
+      editor.sideEffects.registerAfterChangeHandler(type, (_, record, source) => edit(record, source)),
+      editor.sideEffects.registerAfterDeleteHandler(type, edit),
+    );
+  }
+  return () => disposers.forEach(dispose => dispose());
+}
+
 function App() {
   const editorRef = useRef(null);
   const model = useWhiteboard(
@@ -250,7 +267,7 @@ function App() {
               editorRef.current = editor;
               flushBeforeNavigate.set(editor, model.flush);
               if (model.board.create) model.changed();
-              return editor.store.listen(model.changed, { scope: "document", source: "user" });
+              return watchDocument(editor, model.changed);
             }}
           />
         )}

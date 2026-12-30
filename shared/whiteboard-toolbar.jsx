@@ -126,10 +126,19 @@ export function useWhiteboard(logseq, ext, decode, snapshot, cover) {
     const hide = () => {
       if (document.hidden) flush();
     };
+    // A native pane can disappear before pagehide runs. Keep its asset
+    // bridge alive until the last scene and any bound preview are written.
+    const beforeClose = async ({ source, data }) => {
+      if (source !== window.parent || data?.ns !== "logseq-plugin" || data.type !== "flush") return;
+      const ok = await flush();
+      window.parent.postMessage({ ns: "logseq-plugin", type: "flushed", ok }, "*");
+    };
+    window.addEventListener("message", beforeClose);
     window.addEventListener("pagehide", flush);
     document.addEventListener("visibilitychange", hide);
     return () => {
       clearTimeout(timer.current);
+      window.removeEventListener("message", beforeClose);
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", hide);
     };
