@@ -8,6 +8,7 @@ import { viteSingleFile } from "vite-plugin-singlefile";
 // custom protocol handlers on native hosts
 export default defineConfig({
   plugins: [react(), viteSingleFile()],
+  resolve: { dedupe: ["react", "react-dom"] },
   base: "./",
   build: {
     outDir: "dist",

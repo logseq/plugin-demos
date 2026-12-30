@@ -1,5 +1,6 @@
 import { ui } from '@logseq/libs'
 import type { ButtonVariant, StateRef, UiTree } from '@logseq/libs'
+import { utf8 } from './transport'
 import type { Listing, Screen, Target } from './transport'
 import { identity, type Chat, type Message } from './chat'
 
@@ -35,7 +36,7 @@ const small = (content: string, color: string) => ui.text({ content, color, size
 const title = (content: string) => ui.text({ content, size: 15, weight: 600 })
 const btn = (label: string, onPress: Action, variant: ButtonVariant = 'ghost', icon?: string, actionKey = label) =>
   ui.button({ label, variant, onPress, actionKey, ...(icon ? { icon } : {}) })
-const bar = (...nodes: UiTree[]) => ui.row({ gap: 6, main: 'space-between', cross: 'center' }, nodes)
+const bar = (...nodes: UiTree[]) => ui.row({ gap: 6, main: 'space-between', cross: 'center', flexWrap: true }, nodes)
 const short = (text: string, max: number) => {
   const chars = Array.from(text)
   return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : text
@@ -45,7 +46,7 @@ export function pairingPage(frame: Frame, key: StateRef<string>, connect: Action
   const c = palette(frame.dark)
   return ui.column({ height: Math.min(4096, Math.max(300, frame.height)), main: 'center', cross: 'center', background: c.surface }, [
     ui.column({ gap: 14, width: Math.min(380, Math.max(210, frame.width - 40)), padding: 16 }, [
-      small('HERDR  /  LOCAL', c.accent),
+      small('Herdr Core · Local bridge', c.accent),
       ui.text({ content: 'Connect your sessions', size: 23, weight: 600 }),
       ui.text({ content: 'Run the bridge from plugin-demos, then paste the key here.', size: 14, lineHeight: 21 }),
       ui.column({ padding: 12, background: c.rail, cornerRadius: 8 }, [
@@ -55,7 +56,7 @@ export function pairingPage(frame: Frame, key: StateRef<string>, connect: Action
         ui.input({ value: key, placeholder: 'Paste bridge key', onChange: e => { key.value = e.value }, onSubmit: connect }),
         btn('Connect', connect, 'primary'),
       ]),
-      small(notice || 'The key is cleared when you close this pane.', c.muted),
+      small(notice || 'Keep the key private. Disconnect to clear it.', c.muted),
     ]),
   ])
 }
@@ -94,33 +95,21 @@ function bubble(message: Message, width: number, c: Colors) {
   ])
 }
 
-function recent(messages: Message[], width: number, height: number, c: Colors) {
+// Keep complete turns in the scrollable region and reserve room for the
+// session list and controls in the 64 KiB tree. Each screen is at most 6 KiB.
+function recent(messages: Message[], width: number, c: Colors) {
   const result = []
-  let budget = Math.max(1, Math.floor((height - 58) / 20))
-  const columns = Math.max(12, Math.floor((width - 70) / 9))
-  for (const item of messages.slice().reverse()) {
-    if (budget < 1) break
-    let used = 0
-    const lines = []
-    for (const line of item.text.split('\n').reverse()) {
-      const chars = Array.from(line)
-      const cost = Math.max(1, Math.ceil(chars.length / columns))
-      if (cost + used > budget) {
-        if (!used) lines.push(chars.slice(2 - columns * budget).join(''))
-        break
-      }
-      lines.unshift(line)
-      used += cost
-    }
-    const text = lines.join('\n')
-    result.unshift(bubble({ ...item, text: (text === item.text ? '' : '… ') + text }, width, c))
-    budget -= Math.max(1, used) + 4
-    if (text !== item.text) break
+  let remaining = 30000
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const item = messages[i]
+    remaining -= utf8(JSON.stringify(item.text)).length
+    if (remaining < 0) break
+    result.unshift(bubble(item, width, c))
   }
   return result
 }
 
-function content(m: Model, c: Colors, width: number, height: number): UiTree[] {
+function content(m: Model, c: Colors, width: number): UiTree[] {
   const t = m.page?.selected
   if (m.phase === 'offline')
     return [title(m.notice), bar(btn('Reconnect', m.retry, 'primary'), btn('Disconnect', m.disconnect))]
@@ -143,21 +132,26 @@ function content(m: Model, c: Colors, width: number, height: number): UiTree[] {
     small('Start a program with hc run --bg to see it here.', c.muted)]
   if (m.history) {
     const filter = m.search.value.toLowerCase()
-    const text = m.history.text.split('\n').filter(line => line.toLowerCase().includes(filter)).join('\n')
+    const lines = m.history.text.split('\n').filter(line => line.toLowerCase().includes(filter))
+    const matches = lines.length + (lines.length === 1 ? ' line' : ' lines')
     return [
       ui.searchField({ value: m.search, placeholder: 'Filter terminal history', onChange: e => { m.search.value = e.value } }),
-      bar(small(m.history.complete ? 'History paused' : 'Partial history', c.muted), btn('Back to chat', m.retry, 'outline')),
-      ui.column({ height: Math.max(80, height - 120) }, [ui.scroll(ui.text({ content: text || 'No matching lines', mono: true, size: 13 }))]),
+      bar(small((m.history.complete ? 'History paused' : 'Partial history') + ' · ' + matches, c.muted),
+        btn('Back to chat', m.retry, 'outline')),
+      ui.viewport(ui.column({ gap: 8 }, [
+        ...(filter ? [btn('Clear filter', () => { m.search.value = '' })] : []),
+        ui.text({ content: lines.join('\n') || (filter ? 'No matching lines' : 'No terminal output yet'), mono: true, size: 13 }),
+      ]), { anchor: 'start', resetToken: 0 }),
     ]
   }
-  const bodyHeight = Math.max(90, height - 90)
   const messages = m.chat.messages.value
   const draft = m.chat.draft
   const target = identity(t)
   return [
-    ui.column({ height: bodyHeight, gap: 16 }, messages.length
-      ? recent(messages, width, bodyHeight, c)
+    ui.viewport(ui.column({ gap: 16 }, messages.length
+      ? recent(messages, width, c)
       : [small('Waiting for output from ' + t.name + '…', c.muted)]),
+      { anchor: 'end', resetToken: m.chat.sentCount }),
     ...(t.writable ? [
       ui.row({ gap: 8, cross: 'center' }, [
         ui.column({ width: Math.max(80, width - 87) }, [ui.input({
@@ -191,7 +185,7 @@ export function workspace(frame: Frame, m: Model) {
   const main = ui.column({ width, height: h, background: c.surface }, [
     ui.column({ paddingHorizontal: 16, height: 64, main: 'center' }, [header]),
     ui.divider(),
-    ui.column({ paddingHorizontal: 16, paddingVertical: 12, gap: 8 }, content(m, c, width, h - 90)),
+    ui.column({ paddingHorizontal: 16, paddingVertical: 12, gap: 8, height: h - 65 }, content(m, c, width)),
   ])
   return ui.row({ cross: 'start' }, [...(rail ? [sessions(m, c, rail, h)] : []), main])
 }

@@ -31,6 +31,7 @@ type PageMeta = {
 
 type BlockNode = {
   uuid?: string
+  title?: string
   content?: string
   marker?: unknown
   children?: BlockNode[]
@@ -51,14 +52,7 @@ const EDGE_QUERY = `[:find ?st ?su ?tt ?tu
   [?tp :block/uuid ?tu]]`
 const STEWARD_PAGE = 'Agent Steward'
 const MAX_FINDINGS = 14
-const INK = '#e2e8f0'
-const MUTED = '#94a3b8'
-const PANEL = '#0f172a'
-const LINE = '#334155'
-const BLUE = '#38bdf8'
-const GREEN = '#34d399'
-const PURPLE = '#a78bfa'
-const AMBER = '#fbbf24'
+const agents: AgentName[] = ['Graph Gardener', 'Journal Analyst', 'Entity Curator']
 
 function shortHash(value: string): string {
   let hash = 5381
@@ -126,7 +120,7 @@ function looksJournal(page: PageMeta, journalUuids: Set<string>): boolean {
 
 function flattenBlocks(blocks: BlockNode[], output: string[] = [], depth = 0): string[] {
   for (const block of blocks) {
-    const content = String(block.content ?? '').trim()
+    const content = String(block.title ?? block.content ?? '').trim()
     if (content) output.push(`${'  '.repeat(Math.min(depth, 4))}${content}`)
     if (Array.isArray(block.children)) flattenBlocks(block.children, output, depth + 1)
   }
@@ -144,7 +138,7 @@ function flattenBlockNodes(blocks: BlockNode[], output: BlockNode[] = []): Block
 function taskMarker(block: BlockNode): string {
   const explicit = String(block.marker ?? '').trim().toUpperCase()
   if (explicit) return explicit
-  const first = String(block.content ?? '').trim().split(/\s+/, 1)[0]?.toUpperCase() ?? ''
+  const first = String(block.title ?? block.content ?? '').trim().split(/\s+/, 1)[0]?.toUpperCase() ?? ''
   return ['TODO', 'DOING', 'NOW', 'LATER', 'DONE'].includes(first) ? first : ''
 }
 
@@ -188,11 +182,13 @@ void logseq.ready(async () => {
 
   const findings = logseq.state<Finding[]>([])
   const appliedIds = logseq.state<string[]>([])
+  const agent = logseq.state<AgentName | null>(null)
+  const applying = logseq.state<string | null>(null)
   const scanning = logseq.state(false)
   const enriching = logseq.state(false)
-  const status = logseq.state('Run a scan. The agents inspect structure locally and never rewrite the graph without review.')
+  const status = logseq.state('Scan locally to find links, journal insights and missing tags.')
   const aiSummary = logseq.state('')
-  let scanGeneration = 0
+  const resetToken = logseq.state(0)
 
   async function ensureStewardPage(): Promise<{ uuid: string }> {
     const existing = await logseq.Editor.getPage(STEWARD_PAGE) as any
@@ -200,17 +196,14 @@ void logseq.ready(async () => {
     return await logseq.Editor.createPage(STEWARD_PAGE, {}, { redirect: false }) as any
   }
 
-  async function todayPage(): Promise<any> {
-    return await logseq.Editor.getTodayPage() as any
-  }
-
   async function scanGraph(): Promise<void> {
-    if (scanning.value) return
+    if (scanning.value || applying.value || enriching.value) return
     scanning.value = true
-    const generation = ++scanGeneration
+    resetToken.value++
+    agent.value = null
     findings.value = []
     aiSummary.value = ''
-    status.value = 'Agents are scanning the graph…'
+    status.value = 'Checking pages and references…'
     try {
       const allPages = ((await logseq.Editor.getAllPages()) as PageMeta[])
         .filter((page) => page?.uuid && page.title)
@@ -329,7 +322,7 @@ void logseq.ready(async () => {
         }
       }
 
-      const today = await todayPage()
+      const today = await logseq.Editor.getTodayPage()
       if (today?.uuid) {
         const tree = await logseq.Editor.getPageBlocksTree(today.uuid) as BlockNode[]
         const lines = flattenBlocks(tree)
@@ -346,32 +339,32 @@ void logseq.ready(async () => {
           id: `journal:${today.uuid}:${shortHash(report)}`,
           agent: 'Journal Analyst',
           kind: 'journal-insight',
-          title: 'Today insight is ready',
-          evidence: `${lines.length ? `${lines.length} journal blocks analyzed.` : 'Today has no blocks yet.'} Applying appends this additive insight to today\'s journal.`,
+          title: 'Today’s journal',
+          evidence: 'Append this summary to today’s journal.',
           actionLabel: 'Write insight',
           targetUuid: today.uuid,
           report,
         })
       }
 
-      if (generation !== scanGeneration) return
       findings.value = next.slice(0, MAX_FINDINGS)
       status.value = next.length
-        ? `${next.length} evidence-backed suggestion${next.length === 1 ? '' : 's'} across ${pages.length} pages and ${uniqueEdges.length} unique page links.`
+        ? `${pages.length} pages checked · ${uniqueEdges.length} unique links`
         : `No stewardship suggestions found across ${pages.length} pages and ${uniqueEdges.length} unique page links.`
     } catch (error) {
       status.value = `Scan failed: ${errorText(error)}`
     } finally {
-      if (generation === scanGeneration) scanning.value = false
+      scanning.value = false
     }
   }
 
   async function applyFinding(finding: Finding): Promise<void> {
-    if (appliedIds.value.includes(finding.id)) return
+    if (applying.value || scanning.value || enriching.value || appliedIds.value.includes(finding.id)) return
+    applying.value = finding.id
     status.value = `Applying: ${finding.title}`
     try {
       if (finding.kind === 'orphan') {
-        const today = await todayPage()
+        const today = await logseq.Editor.getTodayPage()
         if (!today?.uuid) throw new Error('No today journal is available')
         await logseq.Editor.appendBlockInPage(
           today.uuid,
@@ -397,18 +390,20 @@ void logseq.ready(async () => {
       status.value = `Applied: ${finding.title}`
     } catch (error) {
       status.value = `Apply failed: ${errorText(error)}`
+    } finally {
+      applying.value = null
     }
   }
 
   async function enrichWithAi(): Promise<void> {
-    if (enriching.value) return
+    if (enriching.value || scanning.value || applying.value) return
     if (!findings.value.length) {
       status.value = 'Run a scan before asking for an AI brief.'
       return
     }
     enriching.value = true
     aiSummary.value = ''
-    status.value = 'AI agent is refining the evidence brief…'
+    status.value = 'Preparing the brief…'
     try {
       const settings = (await logseq.Settings.all()) as Record<string, unknown>
       const baseUrl = settingString(settings, 'baseUrl', 'http://127.0.0.1:11434/v1').replace(/\/+$/, '')
@@ -449,7 +444,7 @@ void logseq.ready(async () => {
       const content = parsed.choices?.[0]?.message?.content
       if (typeof content !== 'string' || !content.trim()) throw new Error('provider returned an empty brief')
       aiSummary.value = capBytes(content.trim(), 5000)
-      status.value = 'AI brief ready. Deterministic scan results remain the source of truth.'
+      status.value = 'Brief ready. Review the original findings below.'
     } catch (error) {
       status.value = `AI brief unavailable: ${errorText(error)}`
     } finally {
@@ -457,74 +452,54 @@ void logseq.ready(async () => {
     }
   }
 
-  function agentCard(name: AgentName, role: string, color: string): unknown {
-    const count = findings.value.filter((finding) => finding.agent === name).length
-    return ui.column({ gap: 5, padding: 12, widthViewport: 0.22, background: '#151a21', borderColor: color, borderWidth: 1, cornerRadius: 14 }, [
-      ui.text({ content: name, size: 13, weight: 750, color }),
-      ui.text({ content: role, size: 11, color: MUTED, lineHeight: 15 }),
-      ui.text({ content: `${count} suggestion${count === 1 ? '' : 's'}`, size: 11, weight: 700, color: INK }),
-    ])
-  }
-
-  function findingCard(finding: Finding): unknown {
+  function findingCard(finding: Finding) {
     const applied = appliedIds.value.includes(finding.id)
-    return ui.column({ gap: 7, padding: 12, background: '#151a21', borderColor: applied ? GREEN : LINE, borderWidth: 1, cornerRadius: 14 }, [
-      ui.row({ main: 'space-between', cross: 'center', gap: 8 }, [
-        ui.column({ gap: 3, widthViewport: 0.46 }, [
-          ui.text({ content: finding.title, size: 14, weight: 700, color: INK, lineHeight: 19 }),
-          ui.text({ content: finding.agent, size: 11, weight: 700, color: finding.agent === 'Graph Gardener' ? BLUE : finding.agent === 'Journal Analyst' ? AMBER : PURPLE }),
-        ]),
-        applied
-          ? ui.row({ paddingHorizontal: 10, paddingVertical: 7, background: '#064e3b', borderColor: GREEN, borderWidth: 1, cornerRadius: 8 }, [
-              ui.text({ content: 'Applied', size: 12, weight: 700, color: '#a7f3d0' }),
-            ])
-          : ui.button({
-              label: finding.actionLabel,
-              variant: 'outline',
-              onPress: () => {
-                void applyFinding(finding)
-              },
-            }),
+    return ui.column({ gap: 8, padding: 12, borderWidth: 1, cornerRadius: 10 }, [
+      ui.row({ main: 'space-between', cross: 'center', gap: 6, flexWrap: true }, [
+        ui.text({ content: finding.agent, size: 12, weight: 600 }),
+        applied || applying.value === finding.id
+          ? ui.text({ content: applied ? 'Applied' : 'Applying…', weight: 600, size: 13 })
+          : ui.button({ label: finding.actionLabel, variant: 'outline', onPress: () => applyFinding(finding) }),
       ]),
-      ui.text({ content: clip(finding.evidence, 180), size: 12, color: MUTED, lineHeight: 17 }),
-      ...(finding.report ? [ui.text({ content: clip(finding.report, 220), size: 12, color: INK, lineHeight: 17 })] : []),
+      ui.text({ content: clip(finding.title, 160), size: 15, weight: 600, lineHeight: 21 }),
+      ui.text({ content: clip(finding.evidence), size: 13, lineHeight: 18 }),
+      ...(finding.report ? [ui.text({ content: clip(finding.report, 220), size: 13, lineHeight: 18 })] : []),
     ])
   }
 
   await logseq.UI.popup(
     { key: 'main', title: 'Agent Steward', width: 0.72, height: 0.78, chrome: 'framed' },
     () => {
-      const cards = findings.value.map(findingCard)
-      return ui.column({ gap: 10, padding: 14, background: PANEL }, [
-        ui.row({ main: 'space-between', cross: 'center' }, [
-          ui.column({ gap: 3 }, [
-            ui.text({ content: 'Agent Steward', size: 22, weight: 800, color: INK }),
-            ui.text({ content: 'Review-first graph maintenance', size: 12, color: MUTED }),
-          ]),
-          ui.row({ gap: 8 }, [
-            ui.button({ label: scanning.value ? 'Scanning…' : 'Scan graph', variant: 'primary', onPress: () => void scanGraph() }),
-            ui.button({ label: enriching.value ? 'Thinking…' : 'AI brief', variant: 'outline', onPress: () => void enrichWithAi() }),
-            ui.button({ label: 'Close', variant: 'ghost', onPress: () => void logseq.UI.setPopupVisible('main', false) }),
-          ]),
+      const all = findings.value
+      const selected = agent.value
+      const visible = selected ? all.filter(f => f.agent === selected) : all
+      const filters = [null, ...agents].flatMap(name => {
+        const count = name ? all.filter(f => f.agent === name).length : all.length
+        return count ? [ui.button({
+          label: `${name ?? 'All'} · ${count}`,
+          variant: name === selected ? 'secondary' : 'ghost',
+          onPress: () => { agent.value = name; resetToken.value++ },
+        })] : []
+      })
+      return ui.column({ gap: 10, padding: 10 }, [
+        ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+          ui.button({ label: scanning.value ? 'Scanning…' : 'Scan graph', variant: 'primary', onPress: scanGraph }),
+          ...(all.length ? [ui.button({ label: enriching.value ? 'Preparing…' : 'AI brief', variant: 'outline', onPress: enrichWithAi })] : []),
+          ui.button({ label: 'Close', variant: 'ghost', onPress: () => logseq.UI.setPopupVisible('main', false) }),
         ]),
-        ui.row({ gap: 8, flexWrap: true }, [
-          agentCard('Graph Gardener', 'Orphans, duplicate concepts, and missing backlinks', BLUE),
-          agentCard('Journal Analyst', 'Daily insight and knowledge-gap signals', AMBER),
-          agentCard('Entity Curator', 'Entity classification and maintenance suggestions', PURPLE),
-        ]),
-        ui.text({ content: status.value, size: 12, color: INK, lineHeight: 17 }),
-        ...(aiSummary.value
-          ? [ui.column({ gap: 5, padding: 10, background: '#172033', borderColor: '#4263eb', borderWidth: 1, cornerRadius: 10 }, [
-              ui.text({ content: 'Coordinating agent brief', size: 12, weight: 800, color: BLUE }),
-              ui.text({ content: clip(aiSummary.value, 1200), size: 12, color: INK, lineHeight: 17 }),
-            ])]
-          : []),
-        ...(cards.length
-          ? [ui.scroll(ui.column({ gap: 8, padding: 2 }, cards))]
-          : [ui.column({ main: 'center', cross: 'center', gap: 8, padding: 22 }, [
-              ui.text({ content: 'No queue yet', size: 16, weight: 750, color: INK }),
-              ui.text({ content: 'Run a scan to inspect the real graph. AI enrichment is optional.', size: 12, color: MUTED }),
-            ])]),
+        ui.text({ content: clip(status.value), size: 13, lineHeight: 18 }),
+        ui.viewport(ui.column({ gap: 10 }, [
+          ...(all.length ? [
+            ui.text({ content: 'AI brief shares up to 10 findings with your configured provider.', size: 12 }),
+            ui.row({ gap: 6, flexWrap: true }, filters),
+          ] : []),
+          ...(aiSummary.value ? [
+            ui.text({ content: 'Suggested priorities', size: 14, weight: 600 }),
+            ui.text({ content: aiSummary.value, size: 13, lineHeight: 19 }),
+            ui.divider(),
+          ] : []),
+          ...visible.map(findingCard),
+        ]), { anchor: 'start', resetToken: resetToken.value }),
       ])
     },
   )

@@ -97,21 +97,19 @@ function cardBody(runs: InlineRun[]): UiTree {
   return text(runs.map((run) => run.kind === 'image' ? run.alt : run.text).join(''))
 }
 
-/* Exact v3.8.1 logical-pixel metrics. The board is now composed exclusively
-   from the host's generic declarative containers; these constants are plugin
-   data, never a host kanban contract. */
+/* Keep lane geometry local and resolve surfaces against the host theme. */
 export const STANDARD_LAYOUT = {
   boardPadding: 5,
   columnMargin: 5,
   columnPadding: 15,
-  columnRadius: 2,
-  columnBackground: '#eeeeee',
+  columnRadius: 10,
+  columnBackground: 'secondary',
   columnHoverLift: 8,
   columnHoverTransitionMs: 100,
   headerPaddingBottom: 10,
   headerWeight: 700,
-  cardRadius: 3,
-  cardBackground: '#ffffff',
+  cardRadius: 7,
+  cardBackground: 'card',
   cardPadding: 10,
   cardGap: 7,
 } as const
@@ -120,23 +118,23 @@ export const DND_LAYOUT = {
   boardGap: 8,
   columnWidth: 250,
   columnPadding: 10,
-  columnRadius: 3,
-  columnBackground: '#ebecf0',
+  columnRadius: 10,
+  columnBackground: 'secondary',
   titleSize: 14,
   titleWeight: 600,
-  titleColor: '#172b4d',
+  titleColor: 'foreground',
   titlePaddingX: 8,
   titlePaddingY: 10,
   contentPaddingX: 4,
   contentPaddingBottom: 8,
-  cardRadius: 3,
-  cardBackground: '#ffffff',
-  cardHoverBackground: '#f4f5f7',
+  cardRadius: 7,
+  cardBackground: 'card',
+  cardHoverBackground: 'accent',
   cardMarginBottom: 8,
   cardPaddingX: 8,
   cardPaddingY: 6,
   cardTextSize: 14,
-  cardTextColor: '#172b4d',
+  cardTextColor: 'card-foreground',
   overlayOpacity: 0.9,
   overlayRotationDegrees: 2,
   activationDelayMs: 100,
@@ -192,7 +190,10 @@ export function standardBoardNode(model: BoardModel, onRefresh: () => unknown): 
     )
   }
   if (model.columns.length === 0) {
-    children.push(text(EMPTY_BOARD_TEXT, { color: '#666666' }))
+    children.push(logseq.ui.column({ gap: 6, padding: 12, background: 'secondary', cornerRadius: 10 }, [
+      text('Create a board', { weight: 600 }),
+      text('Add a child block named “data”. Nest column names under it and cards under each column.', { size: 13 }),
+    ]))
   } else {
     children.push(
       logseq.ui.scroll(
@@ -304,7 +305,11 @@ function dndColumn(
     cards.push(dndCard(model, column, card, state, handlers))
     if (target?.anchorUuid === card.uuid && target.placement === 'after') cards.push(placeholder())
   }
-  if (cards.length === 0) cards.push(logseq.ui.spacer(24) as UiTree)
+  if (cards.length === 0) cards.push(
+    logseq.ui.column({ padding: 12, borderColor: 'border', borderWidth: 1, cornerRadius: 7 }, [
+      text('Drop a card here', { size: 12, color: 'muted-foreground' }),
+    ])
+  )
   const identity = dragIdentity(column.uuid)
   return logseq.ui.dropTarget({
     key: identity.key,
@@ -342,6 +347,12 @@ export function dndBoardNode(
     onDragCancel: (args: unknown) => unknown
   }
 ): UiTree {
+  if (!model.columns.length) {
+    return logseq.ui.column({ gap: 6, padding: 12, background: 'secondary', cornerRadius: 10 }, [
+      text('Add a column', { weight: 600 }),
+      text('Create a child block for each column. Nest cards under it, then drag them between columns.', { size: 13 }),
+    ])
+  }
   return logseq.ui.scroll(
     logseq.ui.row(
       { gap: DND_LAYOUT.boardGap, padding: 0, cross: 'start', shrink: 0 },

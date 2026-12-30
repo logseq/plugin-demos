@@ -171,9 +171,7 @@ async function renderDndMount(slot: string, sourceBlockUuid: string): Promise<vo
   const root = await readBlock(sourceBlockUuid, true)
   if (!root) return
   mount.sourceUuids = collectSourceUuids(root)
-  const columnsInput = childEntities(root)
-  if (!columnsInput) return
-  const columns = await createDndBoard(columnsInput)
+  const columns = await createDndBoard(childEntities(root) ?? [])
   mount.revision += 1
   const model: BoardModel = {
     occurrenceId: slot,
@@ -405,7 +403,7 @@ async function copyModelFromSource(sourceBlockUuid: string, occurrenceType?: str
   const root = await readBlock(sourceBlockUuid, true)
   if (!root) return undefined
   if ((occurrenceType ?? '').startsWith(':kanbandnd_')) {
-    const columns = await createDndBoard(childEntities(root))
+    const columns = await createDndBoard(childEntities(root) ?? [])
     return { occurrenceId: '', sourceBlockUuid, mode: 'dnd', revision: 0, columns, cardWidth: 250, showRefresh: false }
   }
   const rootChildren = childEntities(root)

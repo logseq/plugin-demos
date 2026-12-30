@@ -7,7 +7,7 @@
    reference page. Metadata import is deliberately incremental: existing pages
    are never overwritten or duplicated. */
 
-import { logseq, ui } from '@logseq/libs'
+import { logseq, ui, type UiTree } from '@logseq/libs'
 
 type ZoteroCreator = {
   firstName?: string
@@ -123,7 +123,7 @@ void logseq.ready(async () => {
   const searching = logseq.state(false)
   const importingKey = logseq.state('')
   const lastQuery = logseq.state('')
-  let targetContext: TargetContext = {}
+  const targetContext = logseq.state<TargetContext>({})
   let searchGeneration = 0
 
   await logseq.useSettingsSchema([
@@ -141,7 +141,7 @@ void logseq.ready(async () => {
       description: 'Maximum number of matching references shown in the search popup.',
       default: 8,
     },
-  ] as never)
+  ])
 
   async function captureTarget(blockUuid?: string): Promise<void> {
     const next: TargetContext = {}
@@ -161,7 +161,7 @@ void logseq.ready(async () => {
     } catch {
       /* the import can fall back to today's journal */
     }
-    targetContext = next
+    targetContext.value = next
   }
 
   async function openSearch(blockUuid?: string): Promise<void> {
@@ -219,10 +219,10 @@ void logseq.ready(async () => {
       status.value = 'Type a search query first.'
       return
     }
-    if (searching.value) return
+    if (searching.value || importingKey.value) return
     const generation = ++searchGeneration
     searching.value = true
-    importingKey.value = ''
+    results.value = []
     status.value = `Searching Zotero for “${q}”…`
     try {
       const settings = await logseq.Settings.all()
@@ -345,13 +345,14 @@ void logseq.ready(async () => {
   }
 
   async function insertCitation(item: ZoteroItem): Promise<void> {
+    const target = targetContext.value
     await withImportLock(item, async () => {
       const { title } = await referencePage(item)
       const citation = `[[${title}]]`
-      if (targetContext.blockUuid) {
-        await logseq.Editor.insertBlock(targetContext.blockUuid, citation, { sibling: true })
+      if (target.blockUuid) {
+        await logseq.Editor.insertBlock(target.blockUuid, citation, { sibling: true })
       } else {
-        let pageUuid = targetContext.pageUuid
+        let pageUuid = target.pageUuid
         if (!pageUuid) {
           const today = await logseq.Editor.getTodayPage()
           pageUuid = today?.uuid
@@ -359,7 +360,7 @@ void logseq.ready(async () => {
         if (!pageUuid) throw new Error('No target page is available for the citation.')
         await logseq.Editor.appendBlockInPage(pageUuid, citation)
       }
-      status.value = `Inserted ${citation}${targetContext.pageTitle ? ` in ${targetContext.pageTitle}` : ''}.`
+      status.value = `Inserted ${citation}${target.pageTitle ? ` in ${target.pageTitle}` : ''}.`
       await logseq.UI.showMsg(`Inserted citation for “${clip(item.title, 60)}”`, 'success')
       await logseq.UI.setPopupVisible('main', false)
     })
@@ -374,24 +375,25 @@ void logseq.ready(async () => {
     })
   }
 
-  function resultCard(item: ZoteroItem): unknown {
+  function resultCard(item: ZoteroItem): UiTree {
     const meta = [authorsLabel(item), item.year, item.publication, item.itemType].filter(Boolean).join(' · ')
     const busy = importingKey.value === item.key
     return ui.column(
       {
         gap: 8,
         padding: 12,
-        borderColor: '#94a3b8',
+        background: 'card',
+        borderColor: 'border',
         borderWidth: 1,
         cornerRadius: 10,
       },
       [
-        ui.text({ content: item.title, size: 15, weight: 650, lineHeight: 21 }),
-        ui.text({ content: meta, size: 12, color: '#64748b', lineHeight: 17 }),
+        ui.text({ content: clip(item.title, 220), size: 15, weight: 650, lineHeight: 21 }),
+        ui.text({ content: meta, size: 12, color: 'muted-foreground', lineHeight: 17 }),
         ...(item.abstract
-          ? [ui.text({ content: clip(item.abstract, 220), size: 12, color: '#64748b', lineHeight: 17 })]
+          ? [ui.text({ content: clip(item.abstract, 220), size: 12, color: 'muted-foreground', lineHeight: 17 })]
           : []),
-        ui.row({ gap: 8, cross: 'center' }, [
+        ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
           ui.button({
             label: busy ? 'Importing…' : 'Insert citation',
             variant: 'primary',
@@ -415,14 +417,23 @@ void logseq.ready(async () => {
     { key: 'main', title: 'Zotero', width: 0.76, height: 0.82, chrome: 'framed' },
     () => {
       const cards = results.value.map(resultCard)
+      const target = targetContext.value
+      const destination = target.blockUuid ? 'Insert below the selected block'
+        : target.pageUuid ? `Insert in ${clip(target.pageTitle || 'the current page', 72)}` : 'Insert in today’s journal'
       return ui.column({ gap: 10, padding: 2 }, [
-        ui.row({ gap: 8, cross: 'end' }, [
+        ui.row({ gap: 8, cross: 'end', flexWrap: true }, [
           ui.column({ widthViewport: 0.55 }, [
-            ui.input({
+            ui.searchField({
               value: query,
               placeholder: 'Search local Zotero library…',
-              onChange: (args: any) => {
-                query.value = String(args?.value ?? '')
+              onChange: ({ value }) => {
+                if (value === query.value) return
+                query.value = value
+                searchGeneration++
+                searching.value = false
+                results.value = []
+                lastQuery.value = ''
+                status.value = value.trim() ? 'Press Enter to search Zotero.' : 'Search by title, author, year or keyword.'
               },
               onSubmit: () => {
                 void search()
@@ -437,20 +448,17 @@ void logseq.ready(async () => {
             },
           }),
         ]),
-        ui.text({ content: status.value, size: 12, color: '#64748b', lineHeight: 17 }),
-        ...(cards.length
-          ? [
-              ui.scroll(ui.column({ gap: 8, padding: 2 }, cards)),
-            ]
-          : [
-              ui.column({ main: 'center', cross: 'center', gap: 8, paddingVertical: 60 }, [
-                ui.text({
-                  content: searching.value ? 'Searching…' : lastQuery.value ? 'No results to show.' : 'Zotero search results will appear here.',
-                  size: 14,
-                  color: '#64748b',
-                }),
-              ]),
-            ]),
+        ui.text({ content: destination, size: 12, weight: 600 }),
+        ui.text({ content: status.value, size: 12, color: 'muted-foreground', lineHeight: 17 }),
+        ui.viewport(cards.length
+          ? ui.column({ gap: 8, padding: 2 }, cards)
+          : ui.column({ main: 'center', cross: 'center', gap: 8, paddingVertical: 60 }, [
+              ui.text({
+                content: searching.value ? 'Searching the local library…' : lastQuery.value ? 'Try fewer words or an author’s last name.' : 'Keep Zotero open with local API access enabled.',
+                size: 14,
+                color: 'muted-foreground',
+              }),
+            ]), { anchor: 'start', resetToken: searchGeneration }),
       ])
     }
   )

@@ -1,3 +1,4 @@
+import { boardLayout } from '../shared/board-layout'
 import { logseq, ui } from '@logseq/libs'
 
 type Face = 'U' | 'R' | 'F' | 'D' | 'L' | 'B'
@@ -25,15 +26,13 @@ const NET_BACKGROUND = '#18202b'
 const STICKER_LINE = '#0f172a'
 
 const positionVersion = logseq.state(0)
-const layoutVersion = logseq.state(0)
 const moveHistory = logseq.state<MoveToken[]>([])
 const scrambleMoves = logseq.state<MoveToken[]>([])
 const selectedTurnFace = logseq.state<Face>('U')
-const status = logseq.state('Solved cube. Scramble it or click a face/button to turn.')
-const canvasView = { scale: 1, offsetX: 0, offsetY: 0, panelWidth: 272, compact: false }
+const status = logseq.state('Scramble the cube or choose a face to turn.')
+const board = boardLayout(NET_WIDTH, NET_HEIGHT, 292)
+let pan: { offsetX: number; offsetY: number } | null = null
 let pointerStart: { face: Face | null; screenX: number; screenY: number; offsetX: number; offsetY: number; mode: 'turn' | 'pan' } | null = null
-let measuredViewportWidth = 0
-let measuredViewportHeight = 0
 let scrambleSeed = 0x9e3779b9
 
 const faceColors: Record<Face, string> = {
@@ -154,7 +153,7 @@ function updateStatus(prefix?: string): void {
   if (cubeIsSolved()) {
     status.value = moveHistory.value.length
       ? `Solved in ${moveHistory.value.length} turns. Scramble again or reset.`
-      : 'Solved cube. Scramble it or click a face/button to turn.'
+      : 'Scramble the cube or choose a face to turn.'
     return
   }
   status.value = prefix ?? 'Keep turning. Click a sticker for a clockwise face turn, or use notation buttons.'
@@ -186,7 +185,7 @@ function resetSolved(): void {
   moveHistory.value = []
   scrambleMoves.value = []
   positionVersion.value += 1
-  status.value = 'Solved cube. Scramble it or click a face/button to turn.'
+  status.value = 'Scramble the cube or choose a face to turn.'
 }
 
 function scramble(): void {
@@ -204,7 +203,7 @@ function scramble(): void {
   moveHistory.value = []
   scrambleMoves.value = sequence
   positionVersion.value += 1
-  status.value = 'Scrambled. Solve it with face clicks or notation buttons.'
+  status.value = 'Tap a sticker or select a face and turn it.'
 }
 
 function faceLayoutAt(x: number, y: number): { face: Face; x: number; y: number } | null {
@@ -215,51 +214,23 @@ function faceLayoutAt(x: number, y: number): { face: Face; x: number; y: number 
 }
 
 function pointerScreen(x: number, y: number): { x: number; y: number } {
-  return { x: x + canvasView.offsetX, y: y + canvasView.offsetY }
+  const view = pan ?? board.current()
+  return { x: x + view.offsetX, y: y + view.offsetY }
 }
 
 function pointerFace(args: unknown): Face | null {
   const event = args as { x?: number; y?: number } | null
   if (!event || typeof event.x !== 'number' || typeof event.y !== 'number') return null
-  const zoom = canvasView.scale || 1
-  const layout = faceLayoutAt(event.x / zoom, event.y / zoom)
-  return layout?.face ?? null
+  const zoom = board.current().scale
+  const hit = faceLayoutAt(event.x / zoom, event.y / zoom)
+  return hit?.face ?? null
 }
 
-function layoutViewport(width: number, height: number): void {
-  const compact = width < 560 || height < 560
-  const panelWidth = compact ? 150 : width < 760 ? 200 : 292
-  canvasView.panelWidth = panelWidth
-  canvasView.compact = compact
-  const availableWidth = Math.max(80, compact ? width - 24 : width - panelWidth - 54)
-  const availableHeight = Math.max(140, compact ? height - 186 : height - 16)
-  const scale = Math.max(0.18, Math.min(1.08, Math.min(availableWidth / NET_WIDTH, availableHeight / NET_HEIGHT)))
-  canvasView.scale = scale
-  canvasView.offsetX = 12 + Math.max(0, (availableWidth - NET_WIDTH * scale) / 2)
-  canvasView.offsetY = 8 + Math.max(0, (availableHeight - NET_HEIGHT * scale) / 2)
-  layoutVersion.value += 1
-}
-
-async function syncViewport(): Promise<void> {
-  try {
-    const info = await logseq.App.getHostInfo()
-    const host = (info as any)?.viewport
-    const width = typeof host?.width === 'number' && host.width > 0 ? host.width : 1150
-    const height = typeof host?.height === 'number' && host.height > 0 ? host.height : 760
-    layoutViewport(width, height)
-  } catch {
-    canvasView.scale = 0.9
-    canvasView.offsetX = 20
-    canvasView.offsetY = 8
-    layoutVersion.value += 1
-  }
-}
-
-function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline'): unknown {
+function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline') {
   return ui.button({ label, variant, onPress })
 }
 
-function stat(label: string, value: string): unknown {
+function stat(label: string, value: string) {
   return ui.row({ main: 'space-between', cross: 'center' }, [
     ui.text({ content: label, size: 12, color: MUTED }),
     ui.text({ content: value, size: 12, weight: 650, color: INK }),
@@ -267,10 +238,7 @@ function stat(label: string, value: string): unknown {
 }
 
 void logseq.ready(async () => {
-  async function open(): Promise<void> {
-    await syncViewport()
-    await logseq.UI.setPopupVisible('main', true)
-  }
+  const open = async () => { pan = null; await board.open() }
 
   await logseq.App.registerToolbarItem(
     { key: 'rubiks-cube-game', label: "Open Rubik's Cube", icon: 'grid-3x3' },
@@ -283,7 +251,7 @@ void logseq.ready(async () => {
 
   await logseq.UI.popup({ key: 'main', title: "Rubik's Cube", width: 1, height: 1, chrome: 'frameless' }, () => {
     void positionVersion.value
-    void layoutVersion.value
+    const canvasView = board.current()
     const zoom = canvasView.scale
     const scaled = (value: number) => value * zoom
     const scaledPx = (value: number) => Math.max(1, Math.round(scaled(value)))
@@ -292,13 +260,7 @@ void logseq.ready(async () => {
     const lastMove = history.length ? history[history.length - 1] : null
     const lastFace = lastMove ? lastMove[0] as Face : null
     const children: unknown[] = [
-      ui.positioned({
-        key: 'viewport-probe',
-        x: 0,
-        y: 0,
-        measure: true,
-        child: ui.column({ widthViewport: 1, heightViewport: 1 }, []),
-      }),
+      board.probe,
       ui.positioned({
         key: 'net-surface',
         x: 0,
@@ -354,112 +316,51 @@ void logseq.ready(async () => {
     const latest = history.slice(-10)
     const latestText = latest.length ? latest.join(' ') : 'No turns yet.'
     const scrambleText = scrambleMoves.value.length ? scrambleMoves.value.join(' ') : 'No active scramble.'
-    const moveRows = [
-      ui.row({ gap: 6, flexWrap: true, cross: 'center' }, [
-        ui.text({ content: `Face: ${selectedTurnFace.value}`, size: 12, weight: 800, color: faceColors[selectedTurnFace.value] }),
-        labeledButton('Change', () => {
-          const index = FACES.indexOf(selectedTurnFace.value)
-          selectedTurnFace.value = FACES[(index + 1) % FACES.length]
-          positionVersion.value += 1
-        }, 'outline'),
-      ]),
-      ui.row({ gap: 6, flexWrap: true }, [
-        labeledButton('Clockwise', () => applyMove(moveToken(selectedTurnFace.value, '')), 'primary'),
-        labeledButton('Inverse', () => applyMove(moveToken(selectedTurnFace.value, "'")), 'outline'),
-        labeledButton('Half turn', () => applyMove(moveToken(selectedTurnFace.value, '2')), 'outline'),
-      ]),
-    ]
+    const facePicker = ui.row({ gap: 5, flexWrap: true }, FACES.map(face =>
+      labeledButton(face, () => { selectedTurnFace.value = face }, selectedTurnFace.value === face ? 'primary' : 'outline')
+    ))
 
     const closeButton = labeledButton('Close', () => void logseq.UI.setPopupVisible('main', false), 'outline')
-    const compactPanel = ui.column({ gap: 8, padding: 10, widthViewport: 1, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1 }, [
-      ui.row({ main: 'space-between', cross: 'center' }, [
-        ui.text({ content: "Rubik's Cube", size: 16, weight: 750, color: INK }),
-        ui.text({ content: cubeIsSolved() ? 'solved' : 'mixed', size: 11, weight: 700, color: cubeIsSolved() ? '#34d399' : ACCENT }),
-        closeButton,
-      ]),
-      ui.text({ content: status.value, size: 12, color: INK, lineHeight: 17 }),
-      ui.row({ gap: 6, flexWrap: true }, [
-        labeledButton('Scramble', scramble, 'primary'),
-        labeledButton('Undo', undo, 'outline'),
-        labeledButton('Reset', resetSolved, 'outline'),
-      ]),
-      ui.row({ gap: 6, flexWrap: true, cross: 'center' }, [
-        ui.text({ content: `Face: ${selectedTurnFace.value}`, size: 12, weight: 800, color: faceColors[selectedTurnFace.value] }),
-        labeledButton('Change', () => {
-          const index = FACES.indexOf(selectedTurnFace.value)
-          selectedTurnFace.value = FACES[(index + 1) % FACES.length]
-          positionVersion.value += 1
-        }, 'outline'),
-        labeledButton('Clockwise', () => applyMove(moveToken(selectedTurnFace.value, '')), 'primary'),
-        labeledButton('Inverse', () => applyMove(moveToken(selectedTurnFace.value, "'")), 'outline'),
-        labeledButton('Half', () => applyMove(moveToken(selectedTurnFace.value, '2')), 'outline'),
-      ]),
-      ui.row({ gap: 10, flexWrap: true }, [
-        ui.text({ content: `Turns ${history.length}`, size: 11, color: MUTED }),
-        ui.text({ content: `Last ${lastMove ?? '—'}`, size: 11, color: MUTED }),
-      ]),
-    ])
-
-    const panel = ui.column({ gap: 12, padding: 18, width: canvasView.panelWidth, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 18, shadow: true }, [
-      ui.row({ main: 'space-between', cross: 'center' }, [
+    const panel = ui.column({ gap: 10, padding: 12, width: canvasView.panelWidth, background: PANEL, borderColor: PANEL_LINE, borderWidth: 1, cornerRadius: 18, shadow: true }, [
+      ui.row({ main: 'space-between', cross: 'center', flexWrap: true }, [
         ui.text({ content: "Rubik's Cube", size: 20, weight: 750, color: INK }),
         ui.text({ content: cubeIsSolved() ? 'solved' : 'mixed', size: 11, weight: 700, color: cubeIsSolved() ? '#34d399' : ACCENT }),
         closeButton,
       ]),
       ui.text({ content: status.value, size: 13, color: cubeIsSolved() && history.length ? '#6ee7b7' : INK, lineHeight: 19 }),
-      ui.column({ gap: 7 }, [
-        stat('Turns', String(history.length)),
-        stat('Last turn', lastMove ?? '—'),
-        stat('State', cubeIsSolved() ? 'Solved' : 'Mixed'),
-      ]),
       ui.row({ gap: 8, flexWrap: true }, [
         labeledButton('Scramble', scramble, 'primary'),
         labeledButton('Undo', undo, 'outline'),
         labeledButton('Reset', resetSolved, 'outline'),
       ]),
-      ui.column({ gap: 7 }, [
-        ui.text({ content: 'FACE TURNS', size: 10, weight: 750, color: MUTED }),
-        ...moveRows,
+      facePicker,
+      ui.row({ gap: 6, flexWrap: true }, [
+        labeledButton('Clockwise', () => applyMove(selectedTurnFace.value), 'primary'),
+        labeledButton('Inverse', () => applyMove(moveToken(selectedTurnFace.value, "'"))),
+        labeledButton('Half turn', () => applyMove(moveToken(selectedTurnFace.value, '2'))),
       ]),
-      ...(canvasView.compact ? [] : [
-        ui.column({ gap: 6 }, [
-          ui.text({ content: 'SCRAMBLE', size: 10, weight: 750, color: MUTED }),
-          ui.text({ content: scrambleText, size: 11, color: INK, mono: true, lineHeight: 16 }),
-        ]),
-        ui.column({ gap: 6 }, [
-          ui.text({ content: 'LATEST TURNS', size: 10, weight: 750, color: MUTED }),
-          ui.text({ content: latestText, size: 11, color: INK, mono: true, lineHeight: 16 }),
-        ]),
-        ui.text({ content: 'Click a sticker for a clockwise turn, or use standard notation controls.', size: 11, color: MUTED, lineHeight: 16 }),
-      ]),
+      stat('Turns', String(history.length)),
+      stat('Last turn', lastMove ?? '—'),
+      ui.text({ content: 'Latest turns', size: 12, weight: 700, color: MUTED }),
+      ui.text({ content: latestText, size: 12, color: INK, mono: true, lineHeight: 17 }),
+      ui.text({ content: 'Scramble', size: 12, weight: 700, color: MUTED }),
+      ui.text({ content: scrambleText, size: 12, color: INK, mono: true, lineHeight: 17 }),
     ])
-
-    const activePanel = canvasView.compact ? compactPanel : panel
 
     return ui.overlay([
       ui.canvas({
         children,
         background: '#121416',
-        offsetX: canvasView.offsetX,
-        offsetY: canvasView.offsetY,
+        offsetX: pan?.offsetX ?? canvasView.offsetX,
+        offsetY: pan?.offsetY ?? canvasView.offsetY,
         scale: 1,
         panEnabled: true,
         onViewport: (args: unknown) => {
           const viewport = args as { offsetX?: number; offsetY?: number } | null
           if (!viewport || typeof viewport.offsetX !== 'number') return
-          canvasView.offsetX = viewport.offsetX
-          canvasView.offsetY = viewport.offsetY ?? canvasView.offsetY
+          pan = { offsetX: viewport.offsetX, offsetY: viewport.offsetY ?? canvasView.offsetY }
         },
-        onMeasure: (args: unknown) => {
-          const batch = args as { measurements?: Record<string, { width?: number; height?: number }> } | null
-          const probe = batch?.measurements?.['viewport-probe']
-          if (typeof probe?.width === 'number' && typeof probe.height === 'number' && probe.width > 0 && probe.height > 0
-            && (Math.abs(probe.width - measuredViewportWidth) > 1 || Math.abs(probe.height - measuredViewportHeight) > 1)) {
-            measuredViewportWidth = probe.width
-            measuredViewportHeight = probe.height
-            layoutViewport(probe.width, probe.height)
-          }
-        },
+        onMeasure: board.measure,
         onPointer: (args: unknown) => {
           const event = args as { type?: string; x?: number; y?: number } | null
           const face = pointerFace(args)
@@ -469,7 +370,7 @@ void logseq.ready(async () => {
               return
             }
             const screen = pointerScreen(event.x, event.y)
-            pointerStart = { face, screenX: screen.x, screenY: screen.y, offsetX: canvasView.offsetX, offsetY: canvasView.offsetY, mode: face ? 'turn' : 'pan' }
+            pointerStart = { face, screenX: screen.x, screenY: screen.y, offsetX: pan?.offsetX ?? canvasView.offsetX, offsetY: pan?.offsetY ?? canvasView.offsetY, mode: face ? 'turn' : 'pan' }
             return
           }
           if (event?.type === 'cancel') {
@@ -483,11 +384,11 @@ void logseq.ready(async () => {
           if (!start || start.mode !== 'turn' || !start.face || face !== start.face || typeof event.x !== 'number' || typeof event.y !== 'number') return
           const screen = pointerScreen(event.x, event.y)
           const distance = Math.hypot(screen.x - start.screenX, screen.y - start.screenY)
-          const panned = Math.hypot(canvasView.offsetX - start.offsetX, canvasView.offsetY - start.offsetY) > 0.5
+          const panned = Math.hypot((pan?.offsetX ?? canvasView.offsetX) - start.offsetX, (pan?.offsetY ?? canvasView.offsetY) - start.offsetY) > 0.5
           if (!panned && distance <= 8) applyMove(moveToken(start.face, ''))
         },
       }),
-      ui.align({ alignment: canvasView.compact ? 'bottom' : 'top-trailing', child: ui.column({ padding: canvasView.compact ? 6 : 18 }, [ui.scroll(activePanel)]) }),
+      canvasView.controls(panel),
     ])
   })
 })

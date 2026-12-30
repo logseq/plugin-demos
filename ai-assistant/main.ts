@@ -18,6 +18,7 @@ interface ChatMessage {
 
 interface BlockNode {
   uuid?: string
+  title?: string
   content?: string
   children?: BlockNode[]
 }
@@ -79,7 +80,7 @@ function plainMarkdown(text: string): string {
 
 function appendBlockText(block: BlockNode, depth: number, lines: string[], budget: { count: number }): void {
   if (budget.count >= 160) return
-  const content = String(block.content ?? '').trim()
+  const content = String(block.title ?? block.content ?? '').trim()
   if (content) {
     lines.push(`${'  '.repeat(Math.min(depth, 8))}- ${content}`)
     budget.count += 1
@@ -160,8 +161,10 @@ void logseq.ready(async () => {
   const messages = logseq.state<ChatMessage[]>([])
   const input = logseq.state('')
   const busy = logseq.state(false)
-  const contextLabel = logseq.state('Context: current page (not refreshed yet)')
-  let contextSnapshot: CapturedContext | null = null
+  const snapshot = logseq.state<CapturedContext | null>(null)
+  const reading = logseq.state(false)
+  const notice = logseq.state('')
+  const endToken = logseq.state(0)
   let nextMessageId = 1
 
   /* Keep the rendered transcript inside the bridge's 64 KiB tree envelope.
@@ -192,42 +195,29 @@ void logseq.ready(async () => {
     return id
   }
 
-  async function captureContext(): Promise<CapturedContext> {
-    let selected: BlockNode[] = []
-    try {
-      selected = (await logseq.Editor.getSelectedBlocks()) as BlockNode[]
-    } catch {
-      selected = []
-    }
-    if (selected.length > 0) {
-      const label = `${selected.length} selected block${selected.length === 1 ? '' : 's'}`
-      contextLabel.value = `Context: ${label}`
-      return { label, text: blocksText(selected) }
-    }
-
-    let title = 'current page'
-    let tree: BlockNode[] = []
-    try {
-      title = pageTitle(await logseq.Editor.getCurrentPage())
-    } catch {
-      title = 'current page'
-    }
-    try {
-      tree = (await logseq.Editor.getCurrentPageBlocksTree()) as BlockNode[]
-    } catch {
-      tree = []
-    }
-    const label = `current page: ${title}`
-    contextLabel.value = `Context: ${label}`
-    return { label, text: blocksText(tree) }
-  }
-
   async function refreshContextSnapshot(): Promise<void> {
+    if (reading.value) return
+    reading.value = true
+    notice.value = ''
+    snapshot.value = null
     try {
-      contextSnapshot = await captureContext()
+      // A failed selection read is not permission to send the whole page.
+      const selected = await logseq.Editor.getSelectedBlocks()
+      if (selected.length) {
+        snapshot.value = {
+          label: `${selected.length} selected block${selected.length === 1 ? '' : 's'}`,
+          text: blocksText(selected as BlockNode[]),
+        }
+      } else {
+        const page = await logseq.Editor.getCurrentPage()
+        if (!page) return
+        const tree = await logseq.Editor.getCurrentPageBlocksTree()
+        snapshot.value = { label: pageTitle(page), text: blocksText(tree as BlockNode[]) }
+      }
     } catch {
-      contextSnapshot = null
-      contextLabel.value = 'Context: unavailable'
+      notice.value = 'Context unavailable. Select blocks or open a page, then refresh.'
+    } finally {
+      reading.value = false
     }
   }
 
@@ -249,14 +239,31 @@ void logseq.ready(async () => {
   }
 
   async function ask(rawQuestion: string): Promise<void> {
-    const question = cap(rawQuestion.trim(), MAX_QUESTION_CHARS)
-    if (!question || busy.value) return
+    const question = rawQuestion.trim()
+    const context = snapshot.value
+    if (!question || busy.value || !context) return
+    if (byteLength(question) > MAX_QUESTION_CHARS) {
+      notice.value = 'Shorten the question to 4,000 UTF-8 bytes before sending.'
+      return
+    }
 
     const prior = messages.value
     input.value = ''
-    appendMessage('user', question)
+    notice.value = ''
+    endToken.value++
+    const questionId = appendMessage('user', question)
     const assistantId = appendMessage('assistant', '', { pending: true })
     busy.value = true
+
+    function finishWithError(text: string): void {
+      // Keep failed turns out of subsequent requests, including their prompts.
+      mutateMessage(questionId, message => ({ ...message, error: true }))
+      mutateMessage(assistantId, message => ({
+        ...message, text: message.text ? `${message.text}\n\n${text}` : text, error: true, pending: false,
+      }))
+      if (!input.value) input.value = rawQuestion
+      busy.value = false
+    }
 
     try {
       const settings = (await logseq.Settings.all()) as Record<string, unknown>
@@ -265,13 +272,6 @@ void logseq.ready(async () => {
       const baseUrl = settingString(settings, 'baseUrl', DEFAULT_BASE_URL).replace(/\/+$/, '')
       const model = settingString(settings, 'model', DEFAULT_MODEL)
       const systemPrompt = cap(settingString(settings, 'systemPrompt', DEFAULT_SYSTEM_PROMPT), 2000)
-      /* Submit uses the invocation-time snapshot. Selection is transient:
-         clicking or submitting the popup clears the live outliner selection,
-         so re-reading here would silently widen the question to the whole
-         page. Explicit Refresh or reopening the surface captures anew. */
-      const context = contextSnapshot ?? (await captureContext())
-      contextSnapshot = context
-
       const body = JSON.stringify({
         model,
         stream: true,
@@ -298,16 +298,6 @@ void logseq.ready(async () => {
       const appendDelta = (delta: string): void => {
         mutateMessage(assistantId, (message) => ({ ...message, text: message.text + delta }))
       }
-      const finishWithError = (text: string): void => {
-        mutateMessage(assistantId, (message) => ({
-          ...message,
-          text: message.text ? `${message.text}\n\n[stream failed: ${text}]` : text,
-          error: true,
-          pending: false,
-        }))
-        busy.value = false
-      }
-
       await logseq.Network.fetchStream(
         {
           url: `${baseUrl}/chat/completions`,
@@ -349,18 +339,11 @@ void logseq.ready(async () => {
               sawDone = sawDone || parsed.done
               sseBuffer = parsed.rest
             }
-            mutateMessage(assistantId, (message) => ({
-              ...message,
-              text:
-                message.text ||
-                (result.truncated
-                  ? 'The response was truncated by the host network budget before any text arrived.'
-                  : sawDone
-                    ? 'The model returned an empty response.'
-                    : 'The stream ended before the model completed its response.'),
-              error: result.truncated || (!message.text && !sawDone),
-              pending: false,
-            }))
+            if (result.truncated) return finishWithError('Response truncated by the host.')
+            if (!sawDone) return finishWithError('The connection closed before the answer was complete.')
+            if (!messages.value.find(message => message.id === assistantId)?.text)
+              return finishWithError('The model returned an empty response.')
+            mutateMessage(assistantId, message => ({ ...message, pending: false }))
             busy.value = false
           },
           onError: (error) => {
@@ -369,81 +352,53 @@ void logseq.ready(async () => {
         }
       )
     } catch (error) {
-      mutateMessage(assistantId, (message) => ({
-        ...message,
-        text: errorText(error),
-        error: true,
-        pending: false,
-      }))
-      busy.value = false
+      finishWithError(errorText(error))
     }
-  }
-
-  function visibleMessage(index: number): ChatMessage | null {
-    const visible = messages.value.slice(-MAX_VISIBLE_MESSAGES)
-    return visible[index] ?? null
-  }
-
-  function slotText(index: number, role: Role): string {
-    const message = visibleMessage(index)
-    if (!message || message.role !== role) return ''
-    const speaker = role === 'user' ? 'You' : 'AI'
-    const text = plainMarkdown(message.text)
-    const cursor = message.pending ? ' ▍' : ''
-    const prefix = message.error ? `${speaker} error` : speaker
-    return `${prefix} · ${text}${cursor}\n`
   }
 
   await logseq.UI.popup(
     { key: 'main', title: 'AI Assistant', width: 0.72, height: 0.78, chrome: 'framed' },
     () => {
-      /* Fixed positional slots keep the tree shape stable. Appending a chat
-         message and streaming into it therefore update text props in place
-         instead of remounting the popup and stealing focus from the input. */
-      const rows = Array.from({ length: MAX_VISIBLE_MESSAGES }, (_, index) =>
-        ui.row({ gap: 8 }, [
-          ui.text({ content: slotText(index, 'assistant'), size: 13, lineHeight: 19 }),
-          ui.spacer({ fraction: 1 }),
-          ui.text({ content: slotText(index, 'user'), size: 13, lineHeight: 19, align: 'end' }),
+      const rows = messages.value.slice(-MAX_VISIBLE_MESSAGES).map(message => {
+        const mine = message.role === 'user'
+        const align = mine ? 'end' : 'start'
+        return ui.column({ gap: 4 }, [
+          ui.text({ content: mine ? 'You' : message.error ? 'Incomplete answer' : 'Assistant', size: 12, weight: 600, align }),
+          ui.text({ content: plainMarkdown(message.text) || 'Thinking…', lineHeight: 21, size: 14, align }),
         ])
+      })
+      if (!rows.length) rows.push(
+        ui.text({ content: 'Ask about your notes', size: 17, weight: 600 }),
+        ui.text({ content: 'Send shares the captured notes and recent chat with your configured provider.', size: 13, lineHeight: 19 }),
       )
-      return ui.column({ gap: 8, padding: 4, grow: 1 }, [
-        ui.row({ gap: 8, cross: 'center' }, [
-          ui.text({ content: contextLabel, size: 12 }),
-          ui.spacer({ fraction: 1 }),
+      const submit = () => ask(input.value)
+      return ui.column({ gap: 10, padding: 8 }, [
+        ui.text({ content: reading.value ? 'Reading notes…' : snapshot.value?.label ?? 'Context unavailable', weight: 600 }),
+        ui.row({ gap: 6, flexWrap: true }, [
+          ui.button({ label: 'Refresh context', variant: 'outline', onPress: refreshContextSnapshot }),
           ui.button({
-            label: 'Refresh context',
-            variant: 'ghost',
+            label: 'Clear chat', variant: 'ghost',
             onPress: () => {
-              void refreshContextSnapshot()
+              if (busy.value) {
+                notice.value = 'Wait for the response before clearing the chat.'
+                return
+              }
+              messages.value = []
+              notice.value = ''
+              endToken.value++
             },
           }),
         ]),
-        ui.scroll(
-          ui.column({ gap: 0, padding: 2 }, rows),
-          { grow: 1 }
-        ),
-        ui.text({ content: busy.value ? 'Assistant is thinking…' : '', size: 12 }),
-        ui.row({ gap: 8, cross: 'end' }, [
-          ui.column({ grow: 1 }, [
-            ui.input({
-              value: input,
-              placeholder: 'Ask about the selected blocks or current page…',
-              onChange: (args) => {
-                input.value = String((args as { value?: unknown }).value ?? '')
-              },
-              onSubmit: () => {
-                void ask(input.value)
-              },
-            }),
-          ]),
-          ui.button({
-            label: 'Send',
-            variant: 'primary',
-            onPress: () => {
-              void ask(input.value)
-            },
-          }),
+        ui.divider(),
+        ui.viewport(ui.column({ gap: 16, padding: 6 }, rows), { anchor: 'end', resetToken: endToken.value }),
+        ui.input({
+          value: input, multiline: true, placeholder: 'Ask a question',
+          onChange: ({ value }) => { input.value = value; notice.value = '' },
+          onSubmit: submit,
+        }),
+        ui.row({ gap: 8, cross: 'center', main: 'space-between', flexWrap: true }, [
+          ui.text({ content: notice.value || (busy.value ? 'Receiving answer…' : 'Enter to send · Shift+Enter for a new line'), size: 12 }),
+          ui.button({ label: 'Send', variant: 'primary', actionKey: 'send', onPress: submit }),
         ]),
       ])
     }
@@ -472,5 +427,5 @@ void logseq.ready(async () => {
   /* Graph edges intentionally do not recapture context: the popup's
      snapshot semantics are what the user selected when opening it. The
      Refresh context button (or reopening the surface) captures anew. */
-  void refreshContextSnapshot()
+  await refreshContextSnapshot()
 })

@@ -1,4 +1,4 @@
-import { logseq, ui } from '@logseq/libs'
+import { logseq, ui, type UiInlineRun } from '@logseq/libs'
 
 /* Portable port of gidongkwon/logseq-plugin-tags (db graphs only).
    Parity scope: searchable tag list with usage counts, four sort
@@ -43,6 +43,8 @@ void logseq.ready(async () => {
 
   const tags = logseq.state<Array<{ name: string; count: number }>>([])
   const filter = logseq.state('')
+  const firstTag = logseq.state(0)
+  const pageSize = 32
   const sortType = logseq.state<SortType>('name-asc')
   const error = logseq.state('')
   /* expansion state: the original expands a row in place to reveal the
@@ -68,7 +70,7 @@ void logseq.ready(async () => {
      compact edge rows, then adopt the exact content-filtered count when
      that tag is expanded. */
   const expandedTag = logseq.state('')
-  const usagesByTag = logseq.state<Record<string, UsageEntry[]>>({})
+  const usagesByTag = logseq.state(new Map<string, UsageEntry[]>())
   const usagePages = logseq.state<Record<string, number>>({})
   const loadingTag = logseq.state('')
   /* Lazy entries are the portable resource contract: initial paint only
@@ -96,10 +98,10 @@ void logseq.ready(async () => {
   /* The original renders matching hashtags through a yellow <mark>. The
      portable rich-text run carries the same semantic distinction as a
      background-colored inline run rather than as markup injected into text. */
-  function highlightedUsageRuns(text: string, tag: string): unknown[] {
+  function highlightedUsageRuns(text: string, tag: string): UiInlineRun[] {
     const escaped = escapeRegExp(tag)
     const pattern = new RegExp(`#${escaped}|#\\[\\[${escaped}\\]\\]`, 'gi')
-    const runs: unknown[] = []
+    const runs: UiInlineRun[] = []
     let offset = 0
     for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
       if (match.index > offset) runs.push({ kind: 'text', text: text.slice(offset, match.index) })
@@ -118,7 +120,7 @@ void logseq.ready(async () => {
     }
     expandedTag.value = tag
     usagePages.value = { ...usagePages.value, [tag]: 0 }
-    if (!usagesByTag.value[tag]) void loadUsages(tag)
+    if (!usagesByTag.value.has(tag)) void loadUsages(tag)
   }
 
   async function reloadSettings(): Promise<void> {
@@ -207,7 +209,7 @@ void logseq.ready(async () => {
       }
 
       if (generation === usageGeneration) {
-        usagesByTag.value = { ...usagesByTag.value, [tag]: entries }
+        usagesByTag.value = new Map(usagesByTag.value).set(tag, entries)
         /* The initial count is assembled from compact reference edges and
            can include plain [[tag]] links that the original's content
            filter rejects. Once the expanded tag's real entries are loaded,
@@ -218,16 +220,16 @@ void logseq.ready(async () => {
         error.value = ''
       }
     } catch {
-      if (generation === usageGeneration) error.value = 'query failed'
+      if (generation === usageGeneration && expandedTag.value === tag) error.value = 'Could not load tag entries.'
     } finally {
-      if (loadingTag.value === tag) loadingTag.value = ''
+      if (generation === usageGeneration && loadingTag.value === tag) loadingTag.value = ''
     }
   }
 
   async function refresh(): Promise<void> {
+    const generation = ++usageGeneration
     try {
-      usageGeneration += 1
-      usagesByTag.value = {}
+      usagesByTag.value = new Map()
       usagePages.value = {}
       loadingTag.value = ''
 
@@ -236,10 +238,10 @@ void logseq.ready(async () => {
          message budget before the first paint. Count union membership by
          entity uuid; expansion replaces a tag's edge-derived count with
          the exact content-filtered count after its lazy query. */
-      const usageIds: Record<string, Record<string, boolean>> = {}
+      const usageIds: Record<string, Record<string, boolean>> = Object.create(null)
       const add = (tag: string, uuid: string): void => {
         if (!uuid) return
-        ;(usageIds[tag] ??= {})[uuid] = true
+        ;(usageIds[tag] ??= Object.create(null))[uuid] = true
       }
 
       const inlineRows = (await logseq.DB.q(
@@ -272,18 +274,21 @@ void logseq.ready(async () => {
         }
       }
 
+      if (generation !== usageGeneration) return
       tags.value = Object.entries(usageIds).map(([name, ids]) => ({
         name,
         count: Object.keys(ids).length,
       }))
       error.value = ''
+      if (expandedTag.value && usageIds[expandedTag.value]) await loadUsages(expandedTag.value)
+      else expandedTag.value = ''
     } catch {
-      error.value = 'query failed'
+      if (generation === usageGeneration) error.value = 'Could not refresh tags.'
     }
   }
 
   function sortedTags(): Array<{ name: string; count: number }> {
-    const needle = filter.value.toLowerCase()
+    const needle = filter.value.trim().replace(/^#/, '').toLowerCase()
     const filtered = tags.value.filter((t) => t.name.toLowerCase().includes(needle))
     const sorted = [...filtered]
     switch (sortType.value) {
@@ -308,34 +313,46 @@ void logseq.ready(async () => {
   })
 
   await logseq.UI.popup({ key: 'main', title: 'Tags' }, () => {
-    if (error.value) return ui.text({ content: error.value, size: 12 })
-
     const visible = sortedTags()
+    const lastPage = Math.max(0, Math.ceil(visible.length / pageSize) - 1)
+    const start = Math.min(firstTag.value, lastPage * pageSize)
+    const end = Math.min(visible.length, start + pageSize)
     return ui.column({ gap: 6 }, [
-      ui.input({
+      ui.searchField({
         value: filter,
         placeholder: 'Search tags',
-        onChange: (args) => {
-          filter.value = String((args as { value?: unknown }).value ?? '')
+        onChange: ({ value }) => {
+          firstTag.value = 0
+          filter.value = value
         },
       }),
-      ui.row({ gap: 4 },
+      ui.row({ gap: 4, flexWrap: true },
         SORT_LABELS.map((option) =>
           ui.button({
             label: option.label,
             variant: sortType.value === option.value ? 'primary' : 'ghost',
             onPress: () => {
+              firstTag.value = 0
               sortType.value = option.value
               void logseq.Settings.set('sortType', option.value)
             },
           })
         )
       ),
+      ...(error.value ? [ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+        ui.text({ content: error.value, size: 13 }),
+        ui.button({ label: 'Retry', variant: 'outline', onPress: refresh }),
+      ])] : []),
+      ...(lastPage > 0 ? [ui.row({ gap: 6, cross: 'center', flexWrap: true }, [
+        ...(start ? [ui.button({ label: 'Previous tags', variant: 'outline', onPress: () => { firstTag.value = start - pageSize } })] : []),
+        ui.text({ content: `${start + 1}–${end} of ${visible.length}`, size: 12, color: 'muted-foreground' }),
+        ...(end < visible.length ? [ui.button({ label: 'Next tags', variant: 'outline', onPress: () => { firstTag.value = end } })] : []),
+      ])] : []),
       visible.length === 0
         ? ui.text({ content: filter.value ? 'No matching tags' : 'No tags found', size: 12 })
         : ui.scroll(
             ui.column({ gap: 2 },
-              visible.slice(0, 200).map((tag) => {
+              visible.slice(start, end).map((tag) => {
                 const rows: unknown[] = [
                   ui.button({
                     label: `#${tag.name}`,
@@ -346,20 +363,20 @@ void logseq.ready(async () => {
                         ui.text({
                           content: expandedTag.value === tag.name ? '\u25be' : '\u25b8',
                           size: 12,
-                          color: '#868e96',
+                          color: 'muted-foreground',
                         }),
                         ui.text({ content: `#${tag.name}`, size: 14 }),
                         ui.spacer({ fraction: 1 }),
                         /* count badge: 12px on the original's elevation2
                            chip; the portable approximation is muted small
                            text aligned to the row's trailing edge */
-                        ui.text({ content: String(tag.count), size: 12, color: '#868e96' }),
+                        ui.text({ content: String(tag.count), size: 12, color: 'muted-foreground' }),
                       ]),
                     ],
                   }),
                 ]
                 if (expandedTag.value === tag.name) {
-                  const entries = usagesByTag.value[tag.name] ?? []
+                  const entries = usagesByTag.value.get(tag.name) ?? []
                   if (entries.length > 0) {
                     /* Paginate the rendered entries as well as their load
                        trigger. A single broad tag can legitimately have a
@@ -401,8 +418,8 @@ void logseq.ready(async () => {
                                   ]),
                               ui.richText({
                                 runs: [
-                                  ...(contextText ? [{ kind: 'text', text: contextText + ' — ' }] : []),
-                                  ...(highlightedUsageRuns(snippet, tag.name) as never[]),
+                                  ...(contextText ? [{ kind: 'text' as const, text: contextText + ' — ' }] : []),
+                                  ...highlightedUsageRuns(snippet, tag.name),
                                 ],
                               }),
                             ]),
@@ -435,7 +452,7 @@ void logseq.ready(async () => {
                         ui.text({
                           content: `${pageStart + 1}–${pageEnd} of ${entries.length}`,
                           size: 12,
-                          color: '#868e96',
+                          color: 'muted-foreground',
                         })
                       )
                       if (pageEnd < entries.length) {
@@ -449,12 +466,12 @@ void logseq.ready(async () => {
                           })
                         )
                       }
-                      rows.push(ui.row({ gap: 6, cross: 'center' }, pageControls as never[]))
+                      rows.push(ui.row({ gap: 6, cross: 'center', flexWrap: true }, pageControls as never[]))
                     }
                   } else if (loadingTag.value === tag.name) {
-                    rows.push(ui.text({ content: 'Loading usage entries…', size: 12, color: '#868e96' }))
+                    rows.push(ui.text({ content: 'Loading usage entries…', size: 12, color: 'muted-foreground' }))
                   } else {
-                    rows.push(ui.text({ content: 'No usage entries', size: 12, color: '#868e96' }))
+                    rows.push(ui.text({ content: 'No usage entries', size: 12, color: 'muted-foreground' }))
                   }
                 }
                 return ui.column({ gap: 2 }, rows as never[])
@@ -469,9 +486,7 @@ void logseq.ready(async () => {
 
   /* live parity behaviors: re-count when the graph changes, re-read
      sort preference when settings are written */
-  await logseq.App.onGraphChanged(() => {
-    void refresh()
-  })
+  await logseq.App.onGraphChanged(refresh)
   await logseq.App.onSettingsChanged(() => {
     void reloadSettings()
   })

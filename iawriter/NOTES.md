@@ -10,7 +10,7 @@ The body role uses the Duo regular asset and the code role uses the Mono regular
 
 ## Port accounting
 
-The merged light and dark token trees each contain 101 validator schema leaves. Three of those leaves are 12-step scales, so this is 98 scalar token leaves plus 36 scale steps (134 scalar values) per mode. The shared tree contributes 25 leaves. The port covers the complete neutral and neutralized accent ramps, all twelve accent-alpha washes, state/selection/block-highlight colors, neutral link/ref/tag treatment, editor/caret/mark/checkbox colors, property colors and typography, table colors, 18px/1.7 body typography, 30px title size, heading metrics, content widths, quiet radii, and the quiet property-pill variant.
+The port covers the complete neutral and neutralized accent ramps, all twelve accent-alpha washes, state/selection/block-highlight colors, neutral link/ref/tag treatment, editor/caret/mark/checkbox colors, property colors and typography, table colors, 18px/1.7 body typography, 30px title size, heading metrics, content widths, quiet radii, and the quiet property-pill variant.
 
 The dropped count below counts numbered source behaviors, not raw CSS declarations. Several are partially approximated by semantic tokens; the exact selector- or host-integration-level behavior is what is dropped.
 

@@ -1,4 +1,4 @@
-import { logseq, ui } from '@logseq/libs'
+import { logseq, ui, type UiTree, type UiPathCommand } from '@logseq/libs'
 import { flextree } from 'd3-flextree'
 import { linkHorizontal } from 'd3-shape'
 
@@ -14,9 +14,11 @@ import { linkHorizontal } from 'd3-shape'
 
 interface BlockNode {
   uuid?: string
+  title?: string
   content?: string
   children?: BlockNode[]
   collapsed?: boolean
+  'collapsed?'?: boolean
 }
 
 interface MapNode {
@@ -151,8 +153,9 @@ async function resolveBlockRefs(raw: string): Promise<string> {
   let result = raw
   for (const match of matches) {
     try {
-      const block = (await logseq.Editor.getBlock(match[1])) as { content?: string } | null
-      const replacement = block?.content ? stripContent(block.content) : '[MISSING BLOCK]'
+      const block = await logseq.Editor.getBlock(match[1])
+      const text = block?.title ?? block?.content
+      const replacement = text ? stripContent(text) : '[MISSING BLOCK]'
       result = result.split(match[0]).join(replacement)
     } catch {
       result = result.split(match[0]).join('[MISSING BLOCK]')
@@ -224,7 +227,7 @@ function stripContent(raw: string): string {
 /* original blockFilter: hidden blocks, front-matter, hr dividers and
    empty leaf blocks are excluded from the map */
 function blockVisible(block: BlockNode): boolean {
-  const content = block.content ?? ''
+  const content = block.title ?? block.content ?? ''
   const props = (block as { properties?: Record<string, unknown> }).properties
   /* DB graphs expose structured properties under namespaced keys whose
      exact shape varies — match any key carrying the markMapDisplay name */
@@ -243,7 +246,7 @@ function blockVisible(block: BlockNode): boolean {
 
 async function toMapNode(block: BlockNode, path = 'r'): Promise<MapNode | null> {
   if (!blockVisible(block)) return null
-  const resolved = await resolveBlockRefs(block.content ?? '')
+  const resolved = await resolveBlockRefs(block.title ?? block.content ?? '')
   const image = imageUrlOf(resolved)
   const inlineMath = mathOf(image.stripped)
   /* display-type=math blocks carry bare TeX in content rather than $$...
@@ -253,7 +256,7 @@ async function toMapNode(block: BlockNode, path = 'r'): Promise<MapNode | null> 
     ? { tex: image.stripped.trim(), stripped: '', display: true }
     : inlineMath
   const title = stripContent(math.stripped).replace(/^[#\s]+/, '').trim()
-  const collapsed = block.collapsed === true
+  const collapsed = (block['collapsed?'] ?? block.collapsed) === true
   const children: MapNode[] = []
   if (!collapsed && Array.isArray(block.children)) {
     for (let index = 0; index < block.children.length; index++) {
@@ -381,11 +384,11 @@ function layout(rootData: SizedNode): { nodes: PlacedNode[]; width: number; heig
 /* horizontal bezier connector — the same control-point geometry as
    d3-shape's linkHorizontal, generated here through the real package and
    parsed into the typed canvas commands (the format is fixed: M+C) */
-const horizontalLink = linkHorizontal<[number, number]>()
+const horizontalLink = linkHorizontal()
   .x((d) => d[0])
   .y((d) => d[1])
 
-function connector(sx: number, sy: number, tx: number, ty: number) {
+function connector(sx: number, sy: number, tx: number, ty: number): UiPathCommand[] {
   const path = String(horizontalLink({ source: [sx, sy], target: [tx, ty] }))
   const match = /^M([-\d.e]+),([-\d.e]+)C([-\d.e]+),([-\d.e]+),([-\d.e]+),([-\d.e]+),([-\d.e]+),([-\d.e]+)$/.exec(
     path
@@ -401,6 +404,8 @@ function connector(sx: number, sy: number, tx: number, ty: number) {
 void logseq.ready(async () => {
   const tree = logseq.state<MapNode | null>(null)
   const loading = logseq.state(false)
+  const loadFailed = logseq.state(false)
+  const exportError = logseq.state('')
   /* mindmap-side collapse toggles, keyed by block uuid — the original
      keeps this inside the map view (circle click at the node edge),
      independent of Logseq's own collapsed flags */
@@ -474,6 +479,7 @@ void logseq.ready(async () => {
      holds ancestor node keys and the pointer remembers which sibling of
      each parent is displayed; null means the original tree root. */
   const focusRootKey = logseq.state<string | null>(null)
+  const branchPage = logseq.state(0)
   let focusParentKeys: string[] = []
   let focusPointers: number[] = []
   let focusPointer = 0
@@ -539,6 +545,7 @@ void logseq.ready(async () => {
   }
 
   const resetTreeViewState = (): void => {
+    branchPage.value = 0
     focusRootKey.value = null
     focusParentKeys = []
     focusPointers = []
@@ -573,7 +580,7 @@ void logseq.ready(async () => {
   }
 
   const pageDisplayName = (page: Record<string, unknown> | null): string =>
-    String(page?.originalName ?? page?.name ?? 'page')
+    String(page?.title ?? page?.originalName ?? page?.name ?? 'page')
 
   /* original trigger logic: invoked while a block is being edited the
      map roots at that block's subtree (block mode); otherwise the whole
@@ -581,13 +588,14 @@ void logseq.ready(async () => {
      mode, matching the original's three view buttons. */
   async function refresh(): Promise<void> {
     loading.value = true
+    loadFailed.value = false
+    exportError.value = ''
     try {
       if (viewMode.value === 'auto') {
         const editing = (await logseq.Editor.getCurrentBlock()) as BlockNode | null
         if (editing?.uuid) {
-          const subtree = (await logseq.Editor.getBlockTree(editing.uuid)) as BlockNode | null
+          const subtree = (await logseq.Editor.getBlock(editing.uuid, { includeChildren: true })) as BlockNode | null
           setTree(subtree ? await toMapNode(subtree) : null)
-          loading.value = false
           return
         }
       }
@@ -597,45 +605,41 @@ void logseq.ready(async () => {
 
       if (viewMode.value === 'namespace') {
         const rootName = pageName.split('/')[0]
-        const allPages = (await logseq.Editor.getAllPages()) as Array<Record<string, unknown>> | null
+        const allPages = await logseq.Editor.getAllPages()
         const children: MapNode[] = []
-        const insert = (parts: string[], fullName: string): void => {
+        const insert = (parts: string[], uuid: string): void => {
           let level = children
           let prefix = rootName
-          for (const part of parts) {
+          for (const [index, part] of parts.entries()) {
             prefix = `${prefix}/${part}`
             let node = level.find((candidate) => candidate.title === part)
             if (!node) {
               node = plainNode(part, `ns-${prefix}`)
               level.push(node)
             }
-            if (prefix === fullName) {
-              const owner = (allPages ?? []).find((candidate) => String(candidate.originalName ?? candidate.name ?? '') === fullName)
-              if (owner?.uuid) node.uuid = String(owner.uuid)
-            }
+            if (index === parts.length - 1) node.uuid = uuid
             level = node.children
           }
-          void fullName
         }
-        for (const item of allPages ?? []) {
-          const originalName = String(item.originalName ?? item.name ?? '')
-          if (originalName.indexOf(`${rootName}/`) !== 0) continue
-          insert(originalName.substring(rootName.length + 1).split('/'), originalName)
+        for (const item of allPages) {
+          const title = item.title || item.name
+          if (!title.startsWith(rootName + '/')) continue
+          insert(title.substring(rootName.length + 1).split('/'), item.uuid)
         }
         setTree(plainNode(rootName, `ns-${rootName}`, children))
       } else if (viewMode.value === 'reference') {
         const identity = String(page?.uuid ?? page?.name ?? pageName)
         const references = (await logseq.Editor.getPageLinkedReferences(identity)) as Array<[Record<string, unknown>, unknown[]]> | null
         const children = (references ?? []).map(([refPage], index) =>
-          ({ ...plainNode(String(refPage.originalName ?? refPage.name ?? 'reference'), `ref-${String(refPage.uuid ?? index)}`), uuid: refPage.uuid ? String(refPage.uuid) : null }))
+          ({ ...plainNode(String(refPage.title ?? refPage.originalName ?? refPage.name ?? 'reference'), `ref-${String(refPage.uuid ?? index)}`), uuid: refPage.uuid ? String(refPage.uuid) : null }))
         setTree(plainNode(pageName, `ref-root-${pageName}`, children))
       } else {
         const blocks = viewMode.value === 'page' && page?.name
           ? ((await logseq.Editor.getPageBlocksTree(String(page.name))) as BlockNode[])
           : ((await logseq.Editor.getCurrentPageBlocksTree()) as BlockNode[])
         const roots: MapNode[] = []
-        for (const block of blocks ?? []) {
-          const mapped = await toMapNode(block)
+        for (const [index, block] of (blocks ?? []).entries()) {
+          const mapped = await toMapNode(block, String(index))
           if (mapped) roots.push(mapped)
         }
         if (roots.length === 0) setTree(null)
@@ -643,9 +647,11 @@ void logseq.ready(async () => {
         else setTree({ ...plainNode(pageName, 'virtual-root'), children: roots })
       }
     } catch {
+      loadFailed.value = true
       setTree(null)
+    } finally {
+      loading.value = false
     }
-    loading.value = false
   }
 
   const setViewMode = (mode: 'page' | 'namespace' | 'reference'): void => {
@@ -658,9 +664,19 @@ void logseq.ready(async () => {
        SDK drain also preserves fire-and-forget host continuations (the
        ui_probe regression covers that), but an awaited handler makes the
        open ordering explicit and surfaces failures in that invocation. */
+    const { viewport: size } = await logseq.App.getHostInfo()
+    if (size && typeof size === 'object' && 'width' in size && 'height' in size &&
+        typeof size.width === 'number' && typeof size.height === 'number' && size.width > 0 && size.height > 0) {
+      fitWidth = size.width
+      fitHeight = size.height
+    }
     await refresh()
-    /* autofit on open — the original's autofitEnabled default */
     fit()
+  }
+
+  const showMap = async (): Promise<void> => {
+    await logseq.UI.setPopupVisible('main', true)
+    await openMap()
   }
 
   /* the original mirrors the tournament icon horizontally
@@ -676,12 +692,12 @@ void logseq.ready(async () => {
      works reliably through it; toolbar clicks can race the blur */
   await logseq.App.registerShortcut(
     { key: 'mark-map-open', label: 'Open Markmap', binding: 'ctrl+alt+m' },
-    openMap
+    showMap
   )
 
   await logseq.App.registerCommandPalette(
     { key: 'mark-map-palette', label: 'Markmap: open mindmap mode' },
-    openMap
+    showMap
   )
 
   /* slash autocomplete entry — returns no editor mutation because the
@@ -689,7 +705,7 @@ void logseq.ready(async () => {
   await logseq.Commands.registerEditorCommand(
     { key: 'markmap', label: 'Markmap: open mindmap mode' },
     () => {
-      void openMap()
+      void showMap()
       return []
     }
   )
@@ -736,29 +752,26 @@ void logseq.ready(async () => {
     viewVersion.value += 1
   }
 
-  /* approximate autofit: the plugin never learns the canvas pixel size,
-     so fit targets the popup's typical content area with a margin */
-  const FIT_WIDTH = 720
-  const FIT_HEIGHT = 480
+  let fitWidth = 720
+  let fitHeight = 480
   let treeBounds = { width: 400, height: 200 }
   const fitScale = (): number =>
     Math.min(
       2,
-      Math.max(0.2, Math.min(FIT_WIDTH / treeBounds.width, FIT_HEIGHT / treeBounds.height))
+      Math.max(0.2, Math.min((fitWidth - 32) / treeBounds.width, (fitHeight - 32) / treeBounds.height))
     )
 
   const fit = (): void => {
     const scale = fitScale()
     viewport.scale = scale
-    viewport.offsetX = Math.max(8, (FIT_WIDTH - treeBounds.width * scale) / 2)
-    viewport.offsetY = Math.max(8, (FIT_HEIGHT - treeBounds.height * scale) / 2)
+    viewport.offsetX = Math.max(8, (fitWidth - treeBounds.width * scale) / 2)
+    viewport.offsetY = Math.max(8, (fitHeight - treeBounds.height * scale) / 2)
     viewVersion.value += 1
   }
 
   /* shift+space aligns the fitted map to the left/top edge; shift+g to
      the right/bottom edge. The reference chooses horizontal or vertical
-     alignment by the map aspect ratio; the portable viewport size is an
-     estimate, but the transform semantics are the same. */
+     alignment by the map aspect ratio. */
   const fitAligned = (edge: 'start' | 'end'): void => {
     const scale = fitScale()
     const wide = treeBounds.width >= treeBounds.height
@@ -766,13 +779,13 @@ void logseq.ready(async () => {
     if (wide) {
       viewport.offsetX = edge === 'start'
         ? 8
-        : Math.max(8, FIT_WIDTH - treeBounds.width * scale - 8)
-      viewport.offsetY = Math.max(8, (FIT_HEIGHT - treeBounds.height * scale) / 2)
+        : Math.max(8, fitWidth - treeBounds.width * scale - 8)
+      viewport.offsetY = Math.max(8, (fitHeight - treeBounds.height * scale) / 2)
     } else {
-      viewport.offsetX = Math.max(8, (FIT_WIDTH - treeBounds.width * scale) / 2)
+      viewport.offsetX = Math.max(8, (fitWidth - treeBounds.width * scale) / 2)
       viewport.offsetY = edge === 'start'
         ? 8
-        : Math.max(8, FIT_HEIGHT - treeBounds.height * scale - 8)
+        : Math.max(8, fitHeight - treeBounds.height * scale - 8)
     }
     viewVersion.value += 1
   }
@@ -846,6 +859,7 @@ void logseq.ready(async () => {
     focusPointers.push(focusPointer)
     focusPointer = 0
     const target = root.children[focusPointer]
+    branchPage.value = 0
     focusRootKey.value = target.key
     showAllWithin(target)
     totalLevel = Math.max(0, totalLevel - 1)
@@ -858,6 +872,7 @@ void logseq.ready(async () => {
     focusPointer = focusPointers.pop() ?? 0
     const parent = findNodeByKey(tree.value, parentKey)
     if (!parent) return
+    branchPage.value = 0
     focusRootKey.value = parent.key
     showAllWithin(parent)
     totalLevel += 1
@@ -872,12 +887,14 @@ void logseq.ready(async () => {
     const target = parent?.children[focusPointer + delta]
     if (!parent || !target) return
     focusPointer += delta
+    branchPage.value = 0
     focusRootKey.value = target.key
   }
 
   const focusReset = (): void => {
     const data = tree.value
     if (!data) return
+    branchPage.value = 0
     focusRootKey.value = null
     focusParentKeys = []
     focusPointers = []
@@ -910,7 +927,7 @@ void logseq.ready(async () => {
     return commands
   }
 
-  type StrokeCommand = { type: string; x?: number; y?: number }
+  type StrokeCommand = UiPathCommand
   /* geometric dashing: the paint vocabulary intentionally has no dash
      property, so dash patterns are decomposed into typed path segments */
   const polylineCommands = (points: Array<[number, number]>, style: PenStroke['lineStyle']): StrokeCommand[] => {
@@ -1231,11 +1248,35 @@ void logseq.ready(async () => {
     }
   })
 
+  async function exportMap(format: 'png' | 'svg'): Promise<void> {
+    // The host accepts 120 UTF-8 bytes, including the four-byte extension.
+    let remaining = 116
+    let name = ''
+    for (const char of (tree.value?.title ?? '').trim().replace(/[\\/]/g, '-')) {
+      const code = char.codePointAt(0)!
+      remaining -= code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4
+      if (remaining < 0) break
+      name += char
+    }
+    exportError.value = ''
+    try {
+      const filename = (name || 'markmap') + '.' + format
+      if (format === 'png') await logseq.UI.exportSurfacePng('main', filename)
+      else await logseq.UI.exportSurfaceSvg('main', filename)
+    } catch {
+      exportError.value = `Could not export ${format.toUpperCase()}. Try again from Map controls.`
+    }
+  }
+
   await logseq.UI.popup({ key: 'main', title: 'Markmap', width: 1, height: 1, chrome: 'frameless' }, () => {
     const data = tree.value
     if (!data) {
-      return ui.column({ gap: 8, padding: 12 }, [
-        ui.text({ content: loading.value ? 'Loading…' : 'No blocks on this page yet.', size: 13 }),
+      return ui.column({ gap: 12, padding: 20, heightViewport: 1, main: 'center', cross: 'center' }, [
+        ui.text({ content: loading.value ? 'Loading map…' : loadFailed.value ? 'Could not read this page.' : 'No blocks on this page yet.', size: 16, weight: 600 }),
+        ui.row({ gap: 8, flexWrap: true }, [
+          ...(!loading.value ? [ui.button({ label: loadFailed.value ? 'Retry' : 'Refresh', variant: 'primary', onPress: openMap })] : []),
+          ui.button({ label: 'Close', variant: 'outline', onPress: () => logseq.UI.setPopupVisible('main', false) }),
+        ]),
       ])
     }
     void viewVersion.value /* reactive dependency: plugin-driven viewport */
@@ -1246,34 +1287,36 @@ void logseq.ready(async () => {
        node keys in the original full tree, so sibling movement preserves
        whatever fold state the focused node already had. */
     const root = focusRootKey.value ? findNodeByKey(data, focusRootKey.value) ?? data : data
-    /* child counts come from the un-pruned tree: pruning empties
-       children, which would make the toggle circle vanish exactly when
-       the node is collapsed */
+    // Page the expanded outline in document order. Retain the path to each
+    // visible branch so its parent is clear even when it spans several pages.
     const childCounts = new Map<string, number>()
-    const countChildren = (node: MapNode): void => {
+    const order = new Map<MapNode, number>()
+    const indexNode = (node: MapNode): void => {
+      order.set(node, order.size)
       childCounts.set(node.key, node.children.length)
-      for (const child of node.children) countChildren(child)
+      if (!collapsedNow[node.key]) node.children.forEach(indexNode)
     }
-    countChildren(root)
+    indexNode(root)
+    const perPage = 16
+    const lastPage = Math.max(0, Math.ceil((order.size - 1) / perPage) - 1)
+    const page = Math.min(lastPage, branchPage.value)
+    const start = page * perPage + 1
     const prune = (node: MapNode): MapNode => ({
       ...node,
-      children:
-        collapsedNow[node.key]
-          ? []
-          : node.children.map(prune),
+      children: collapsedNow[node.key] ? [] : node.children.flatMap(child => {
+        const index = order.get(child)!
+        if (index >= start + perPage) return []
+        const branch = prune(child)
+        return index >= start || branch.children.length ? [branch] : []
+      }),
     })
     void measureVersion.value /* reactive dependency: real sizes arrive async */
     const sized = sizeTree(prune(root), 0, 0, measurements)
     const { nodes, width: layoutWidth, height } = layout(sized)
     treeBounds = { width: Math.max(80, layoutWidth), height: Math.max(60, height) }
-    const byData = new Map<SizedNode, PlacedNode>()
     const parentOf = new Map<SizedNode, PlacedNode>()
     for (const placed of nodes) {
-      byData.set(placed.node, placed)
-      for (const child of placed.node.children) {
-        const childPlaced = nodes.find((n) => n.node === child)
-        if (childPlaced) parentOf.set(child, placed)
-      }
+      for (const child of placed.node.children) parentOf.set(child, placed)
     }
 
     /* center the tree vertically in the canvas: positions shift by the
@@ -1448,12 +1491,13 @@ void logseq.ready(async () => {
     }
 
     const controlButton = (
+      label: string,
       content: string,
       onPress: () => void,
       color = theme.fg,
       size = 14,
     ) => ui.button({
-      label: '',
+      label,
       variant: 'ghost',
       children: [ui.text({ content, color, size })],
       onPress,
@@ -1462,9 +1506,9 @@ void logseq.ready(async () => {
     /* vertical bottom-right zoom controls in the reference order:
        plus, minus, fit. */
     const zoomControls = ui.column({ gap: 2, padding: 8 }, [
-      controlButton('+', () => zoomBy(1.25), theme.fg, 18),
-      controlButton('\u2212', () => zoomBy(1 / 1.25), theme.fg, 18),
-      controlButton('\u2922', () => fit(), theme.fg, 16),
+      controlButton('Zoom in', '+', () => zoomBy(1.25), theme.fg, 18),
+      controlButton('Zoom out', '\u2212', () => zoomBy(1 / 1.25), theme.fg, 18),
+      controlButton('Fit map', '\u2922', () => fit(), theme.fg, 16),
     ])
 
     /* circular 16px theme swatches, refresh on top and reset beneath,
@@ -1472,16 +1516,16 @@ void logseq.ready(async () => {
     const themeStrip = ui.hoverable({
       opacity: themeHovered.value ? 1 : 0,
       child: ui.column({ gap: 8, padding: 8 }, [
-        controlButton('\u27f3', () => randomTheme(), theme.fg, 14),
+        controlButton('Random theme', '\u27f3', () => randomTheme(), theme.fg, 14),
         ...THEMES.map((entry) =>
           ui.button({
-            label: '',
+            label: entry.key.replace('-', ' '),
             variant: 'ghost',
             children: [ui.circle({ diameter: 16, fill: entry.dot, stroke: entry.fg, strokeWidth: 0.5 })],
             onPress: () => pickTheme(entry.key),
           })
         ),
-        controlButton('\u2297', () => void resetTheme(), theme.fg, 14),
+        controlButton('Use Logseq theme', '\u2297', () => void resetTheme(), theme.fg, 14),
       ]),
       onHover: (args) => {
         const event = args as { hovered?: boolean }
@@ -1504,7 +1548,7 @@ void logseq.ready(async () => {
       }, [ui.text({ content: shortcut, color: theme.fg, size: 10, weight: 700, lineHeight: 12 })])
     const menuButton = (label: string, run: () => void, shortcut?: string) =>
       ui.button({
-        label: '',
+        label,
         variant: 'ghost',
         children: [ui.row({ gap: 8, padding: 0, cross: 'center' }, [
           ui.text({ content: label, color: theme.fg, size: 13, lineHeight: 18 }),
@@ -1522,12 +1566,12 @@ void logseq.ready(async () => {
       gap: 1,
       padding: 8,
       background: theme.bg,
-      borderColor: theme.fg,
+      borderColor: theme.dot,
       borderWidth: 1,
-      cornerRadius: 6,
+      cornerRadius: 10,
       shadow: true,
     }, [
-      ui.text({ content: 'Control Panel', color: theme.fg, size: 13, weight: 600, lineHeight: 18 }),
+      ui.text({ content: 'Map controls', color: theme.fg, size: 16, weight: 600, lineHeight: 22 }),
       ui.divider(),
       menuButton('Prev Page', () => void logseq.App.navigateBack(), 'mod+['),
       menuButton('Next Page', () => void logseq.App.navigateForward(), 'mod+]'),
@@ -1538,18 +1582,8 @@ void logseq.ready(async () => {
       ui.divider(),
       menuButton('Pen', () => { penActive.value = !penActive.value }, 'mod+p'),
       ui.divider(),
-      menuButton('Save as PNG', () => {
-        const page = (tree.value?.title || 'markmap').replace(/[\\/]/g, '-').substring(0, 80) || 'markmap'
-        void logseq.UI.exportSurfacePng('main', `${page}.png`).catch((error) => {
-          console.error('PNG export failed', error)
-        })
-      }),
-      menuButton('Save as SVG', () => {
-        const page = (tree.value?.title || 'markmap').replace(/[\\/]/g, '-').substring(0, 80) || 'markmap'
-        void logseq.UI.exportSurfaceSvg('main', `${page}.svg`).catch((error) => {
-          console.error('SVG export failed', error)
-        })
-      }),
+      menuButton('Save as PNG', () => void exportMap('png')),
+      menuButton('Save as SVG', () => void exportMap('svg')),
       ui.divider(),
       menuButton('Help', () => { helpVisible.value = !helpVisible.value }, '?'),
       ui.divider(),
@@ -1557,7 +1591,7 @@ void logseq.ready(async () => {
     ])
     const controlDock = ui.column({ gap: 4, padding: 8 }, [
       ...(controlMenuOpen.value ? [controlMenu] : []),
-      controlButton('\u2630', () => {
+      controlButton('Map controls', '\u2630', () => {
         controlMenuOpen.value = !controlMenuOpen.value
       }, theme.fg, 16),
     ])
@@ -1567,7 +1601,7 @@ void logseq.ready(async () => {
       ui.text({ content, color: theme.fg, size, lineHeight: size + 2 })
     const penControl = (
       id: string,
-      child: unknown,
+      child: UiTree,
       onPress: () => void,
       active = false,
       enabled = true,
@@ -1577,7 +1611,7 @@ void logseq.ready(async () => {
       return ui.hoverable({
         opacity: enabled ? 1 : 0.35,
         child: ui.button({
-          label: '',
+          label: id.replace(/-/g, ' '),
           variant: 'ghost',
           children: [ui.row({
             width: 32,
@@ -1619,8 +1653,9 @@ void logseq.ready(async () => {
     }, [
       ui.row({
         gap: 2,
-        padding: 0,
         padding: 8,
+        flexWrap: true,
+        main: 'center',
         cross: 'center',
       }, [
         penControl('undo', penGlyph('\u21a9'), undoPen, false, penUndoStack.length > 0),
@@ -1695,7 +1730,7 @@ void logseq.ready(async () => {
       offsetY: viewport.offsetY,
       scale: viewport.scale,
       onPointer: penPointer,
-      onWheel: (args) => {
+      onWheel: (args: unknown) => {
         const wheel = args as { x?: number; y?: number; deltaY?: number } | null
         if (!wheel || typeof wheel.deltaY !== 'number') return
         const oldScale = viewport.scale
@@ -1711,7 +1746,7 @@ void logseq.ready(async () => {
         viewport.offsetY = sy - wy * nextScale
         viewVersion.value += 1
       },
-      onMeasure: (args) => {
+      onMeasure: (args: unknown) => {
         const batch = args as { measurements?: Record<string, { width: number; height: number }> } | null
         if (!batch || typeof batch !== 'object' || !batch.measurements) return
         let changed = false
@@ -1736,7 +1771,7 @@ void logseq.ready(async () => {
         }
         if (changed) measureVersion.value += 1
       },
-      onViewport: (args) => {
+      onViewport: (args: unknown) => {
             const next = args as { offsetX?: number; offsetY?: number; scale?: number } | null
             if (next && typeof next.offsetX === 'number') {
               viewport.offsetX = next.offsetX
@@ -1768,7 +1803,7 @@ void logseq.ready(async () => {
           }),
         ]),
         ui.text({
-          content: 'Using shortcuts, you can fine-grained control the mindmap.',
+          content: 'Press ? to return to your map.',
           color: theme.fg,
           size: 12,
         }),
@@ -1788,6 +1823,23 @@ void logseq.ready(async () => {
       ui.align({ alignment: 'bottom-trailing', child: zoomControls }),
       ui.align({ alignment: 'leading', child: themeStrip }),
       ui.align({ alignment: 'bottom-leading', child: controlDock }),
+      ...(lastPage > 0 && !exportError.value ? [ui.align({ alignment: 'top', child: ui.row({
+        gap: 8, padding: 8, cross: 'center', background: theme.bg, cornerRadius: 8, flexWrap: true,
+      }, [
+        ...(page > 0 ? [ui.button({ label: 'Previous branches', variant: 'outline',
+          onPress: () => { branchPage.value = page - 1 },
+        })] : []),
+        ui.text({ content: `${page + 1} / ${lastPage + 1}`, color: theme.fg, size: 13 }),
+        ...(page < lastPage ? [ui.button({ label: 'Next branches', variant: 'outline',
+          onPress: () => { branchPage.value = page + 1 },
+        })] : []),
+      ]) })] : []),
+      ...(exportError.value ? [ui.align({ alignment: 'top', child: ui.row({
+        gap: 8, padding: 12, background: theme.bg, cornerRadius: 8, shadow: true, flexWrap: true,
+      }, [
+        ui.text({ content: exportError.value, color: theme.fg, size: 13 }),
+        ui.button({ label: 'Dismiss', variant: 'outline', onPress: () => { exportError.value = '' } }),
+      ]) })] : []),
       ...(penActive.value ? [ui.align({ alignment: 'bottom', child: penToolbar })] : []),
     ])
   })

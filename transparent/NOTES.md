@@ -4,7 +4,7 @@ Source: `vivanotica/logseq-transparent` at `cf9e5031a72248ae93a4ed9b04aed8dc9312
 
 ## Port accounting
 
-The merged light and dark token trees each contain 106 validator schema leaves. Two of those leaves are 12-step scales, so this is 104 scalar token leaves plus 24 scale steps (128 scalar values) per mode. The shared tree contributes 24 leaves. The most important ported values are the two neutral/neutralAlpha ramps, translucent surface roles, accent-derived interaction mixes, editor/table/property colors, title and heading tracking, content and sidebar widths, radii, scrollbar width, scene paint, material opacity/backdrops/shadows, and motion duration/entrance policy.
+The most important ported values are the two neutral/neutralAlpha ramps, translucent surface roles, accent-derived interaction mixes, editor/table/property colors, title and heading tracking, content and sidebar widths, radii, scrollbar width, scene paint, material opacity/backdrops/shadows, and motion duration/entrance policy.
 
 The dropped count below counts numbered source behaviors, not raw CSS declarations. Several are partially approximated by semantic tokens; the exact selector- or pseudo-element-level behavior is what is dropped.
 
@@ -37,7 +37,7 @@ Transparency is represented directly rather than emulated with opaque colors:
 13. The exact `cubic-bezier(.16,1,.3,1)` easing curve and the exact translate-plus-scale keyframe geometry. The bounded `emphasized` easing and `scale-fade` entrance are approximations.
 14. Browser scrollbar pseudo-element geometry, including the rounded padding-box thumb and border inset. Width and colors are represented.
 15. Variant-specific button treatment, especially the primary button's colored shadow and the different transparent/control backgrounds by location. The generic button/input materials cannot express those per-variant rules.
-16. Author-controlled high-contrast media overrides for stronger borders/text. This must be host accessibility policy rather than theme CSS; the ordinary contrast values remain ported.
+16. Author-controlled high-contrast media overrides for stronger borders/text. This must be host accessibility policy rather than theme CSS; the theme adjusts its default text, links and checkboxes against the shipped wallpaper stops and veil.
 17. DOM-specific transparency resets on intermediate containers. They should be unnecessary when the host owns material compositing, but there is no portable per-container selector equivalent.
 18. Property key weight 620. As in the iA Writer port, `typography.property.keyWeight` is validated as a bounded unitless number rather than a 100-900 font weight, so the source weight is omitted rather than reinterpreted.
 19. Sidebar item font weight 400. The validator exposes only `typography.sidebarItem.size`, with no weight field.

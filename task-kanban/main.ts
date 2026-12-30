@@ -1,4 +1,5 @@
-import { logseq, ui } from '@logseq/libs'
+import { queryRows } from '../shared/query-rows'
+import { logseq, ui, type UiTree } from '@logseq/libs'
 
 type Status = {
   entity: number
@@ -29,14 +30,8 @@ const STATUS_ORDER = [
   ['logseq.property/status.canceled', 'Canceled', '#6b7280'],
 ] as const
 
-const INK = '#111827'
-const MUTED = '#64748b'
-const FAINT = '#94a3b8'
-const LINE = '#e2e8f0'
-const PAPER = '#ffffff'
-const BOARD = '#f8fafc'
 const MAX_TASKS = 240
-const MAX_CARDS_PER_COLUMN = 10
+const MAX_VISIBLE_CARDS = 24
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
@@ -120,23 +115,22 @@ function dateLabel(ms: number): string {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-function emptyDraft(): string {
-  return ''
-}
-
 void logseq.ready(async () => {
   const tasks = logseq.state<Task[]>([])
   const statuses = logseq.state<Status[]>([])
   const loading = logseq.state(true)
   const statusMessage = logseq.state('Loading task statuses and cards…')
   const hideEmpty = logseq.state(true)
-  const draft = logseq.state(emptyDraft())
+  const filter = logseq.state('')
+  const draft = logseq.state('')
   const draftColumn = logseq.state('logseq.property/status.todo')
-  const movingUuid = logseq.state('')
   const creating = logseq.state(false)
+  const movingUuid = logseq.state('')
+  const pages = logseq.state<Record<string, number>>({})
+  const filterRevision = logseq.state(0)
   let loadGeneration = 0
 
-  const fallbackStatuses: Status[] = STATUS_ORDER.map(([ident, title, color], index) => ({
+  const fallbackStatuses: Status[] = STATUS_ORDER.map(([ident, title, color]) => ({
     entity: 0,
     ident,
     key: statusKey(ident),
@@ -177,7 +171,7 @@ void logseq.ready(async () => {
     })
   }
 
-  async function loadTasks(): Promise<void> {
+  async function loadTasks(success?: string): Promise<void> {
     const generation = ++loadGeneration
     loading.value = true
     try {
@@ -207,7 +201,7 @@ void logseq.ready(async () => {
           [?page :block/uuid ?pageUuid]
           [(get-else $ ?page :block/title "Untitled") ?pageTitle]
           [(get-else $ ?e :block/created-at 0) ?created]]`
-        const result = await logseq.DB.datascriptQuery(query, entities)
+        const result = await queryRows(query, entities, () => generation === loadGeneration)
         if (generation !== loadGeneration) return
         for (const row of collectRows(result, 9)) {
           const entity = numberValue(row[0])
@@ -231,169 +225,125 @@ void logseq.ready(async () => {
       parsed.sort((a, b) => b.createdAt - a.createdAt || b.entity - a.entity)
       statuses.value = nextStatuses
       tasks.value = parsed
-      statusMessage.value = parsed.length
+      statusMessage.value = success ?? (parsed.length
         ? `${parsed.length} newest task${parsed.length === 1 ? '' : 's'} on the board.`
-        : 'No DB tasks yet. Create one in a column to start the board.'
+        : 'Add a task to start your board.')
     } catch (error) {
       if (generation !== loadGeneration) return
-      statusMessage.value = error instanceof Error ? error.message : String(error)
+      statusMessage.value = `${success ?? 'Could not load the board.'} Refresh to try again. ${error instanceof Error ? error.message : String(error)}`
     } finally {
       if (generation === loadGeneration) loading.value = false
     }
   }
 
-  async function flushRender(): Promise<void> {
+  async function openEditor(uuid?: string) {
     try {
-      await logseq.UI.setPopupVisible('main', true)
-    } catch {
-      /* best-effort visual refresh only */
+      if (uuid) {
+        await logseq.App.navigate({ kind: 'block', uuid })
+      } else {
+        const today = new Date()
+        await logseq.App.navigate({ kind: 'journal', date: dateLabel(today.getTime()) })
+      }
+      await logseq.UI.setPopupVisible('main', false)
+    } catch (error) {
+      statusMessage.value = error instanceof Error ? error.message : String(error)
     }
   }
 
-  function statusFor(ident: string): Status {
-    return statuses.value.find((status) => status.ident === ident) ?? fallbackStatuses.find((status) => status.ident === ident) ?? fallbackStatuses[1]
-  }
-
-  function neighborStatus(ident: string, direction: -1 | 1): Status | null {
-    const order = STATUS_ORDER.map(([candidate]) => candidate)
-    const index = order.indexOf(ident as any)
-    if (index < 0) return null
-    const nextIdent = order[index + direction]
-    return nextIdent ? statusFor(nextIdent) : null
-  }
-
-  async function moveTask(task: Task, direction: -1 | 1): Promise<void> {
-    const next = neighborStatus(task.statusIdent, direction)
-    if (!next || movingUuid.value) return
-    if (!next.entity) {
-      statusMessage.value = `The ${next.title} status entity is unavailable in this graph.`
-      return
-    }
+  async function moveTask(task: Task, target: Status) {
+    if (movingUuid.value) return
     movingUuid.value = task.uuid
-    statusMessage.value = `Moving “${clip(task.title, 48)}” to ${next.title}…`
+    statusMessage.value = `Moving “${clip(task.title, 48)}” to ${target.title}…`
     try {
-      await logseq.Editor.upsertBlockProperty(task.uuid, 'logseq.property/status', next.entity, { entityId: true })
-      await loadTasks()
-      statusMessage.value = `Moved “${clip(task.title, 48)}” to ${next.title}.`
+      await logseq.Editor.upsertBlockProperty(task.uuid, 'logseq.property/status', target.entity, { entityId: true })
+      await loadTasks(`Moved “${clip(task.title, 48)}” to ${target.title}.`)
     } catch (error) {
       statusMessage.value = error instanceof Error ? error.message : String(error)
     } finally {
       movingUuid.value = ''
-      await flushRender()
     }
   }
 
-  async function ensureTaskTag(): Promise<any | null> {
-    try {
-      const existing = await logseq.Editor.getTagsByName('Task')
-      if (Array.isArray(existing) && existing.length) return existing[0]
-    } catch {
-      /* tag lookup below is the useful failure */
-    }
-    return null
-  }
-
-  async function createTask(status: Status): Promise<void> {
+  async function createTask(status: Status) {
+    if (creating.value) return
     const title = draft.value.replace(/\s+/g, ' ').trim()
-    if (!title || creating.value) return
-    if (!status.entity) {
-      statusMessage.value = `The ${status.title} status entity is unavailable in this graph.`
+    if (!title || !status.entity) {
+      statusMessage.value = title ? `The ${status.title} status is unavailable. Choose a different column.` : 'Type a task title first.'
       return
     }
     creating.value = true
-    statusMessage.value = `Creating “${clip(title, 48)}” in ${status.title}…`
-    let stage = 'read today page'
+    statusMessage.value = `Adding “${clip(title, 48)}” to ${status.title}…`
     try {
       const today = await logseq.Editor.getTodayPage()
-      if (!today?.uuid) throw new Error('Today\'s journal page is unavailable.')
-      stage = 'create block'
-      const created = await logseq.Editor.appendBlockInPage(today.uuid, title)
-      const uuid = typeof created === 'string' ? created : uuidText((created as any)?.uuid ?? created)
-      if (!uuid) throw new Error('The host did not return the new task UUID.')
-      stage = 'find task tag'
-      const taskTag = await ensureTaskTag()
-      if (!taskTag) throw new Error('The built-in Task tag is unavailable in this graph.')
-      stage = 'tag task'
-      await logseq.Editor.addBlockTag(uuid, taskTag.uuid ?? taskTag.id)
-      stage = 'assign status'
-      await logseq.Editor.upsertBlockProperty(uuid, 'logseq.property/status', status.entity, { entityId: true })
+      if (!today?.uuid) throw new Error("Open today's journal before adding tasks.")
+      await logseq.Editor.appendBlockInPage(today.uuid, title, {
+        properties: { 'logseq.property/status': status.entity },
+      })
       draft.value = ''
-      await loadTasks()
-      statusMessage.value = `Created “${clip(title, 48)}” in ${status.title}.`
+      pages.value = { ...pages.value, [status.ident]: 0 }
+      filter.value = ''
+      await loadTasks(`Added “${clip(title, 48)}” to ${status.title}.`)
     } catch (error) {
-      statusMessage.value = `${stage}: ${error instanceof Error ? error.message : String(error)}`
+      statusMessage.value = error instanceof Error ? error.message : String(error)
     } finally {
       creating.value = false
-      await flushRender()
     }
   }
 
-  function taskCard(task: Task): unknown {
-    const status = statusFor(task.statusIdent)
+  function taskCard(task: Task): UiTree {
+    const index = statuses.value.findIndex(status => status.ident === task.statusIdent)
+    const moves = [-1, 1].flatMap(direction => {
+      const next = statuses.value[index + direction]
+      if (index < 0 || !next?.entity) return []
+      return [ui.button({
+        label: direction < 0 ? `← ${next.title}` : `${next.title} →`,
+        variant: 'outline',
+        onPress: () => moveTask(task, next),
+      })]
+    })
     const chips = [
       task.deadline ? `Deadline ${dateLabel(task.deadline)}` : '',
       task.scheduled ? `Scheduled ${dateLabel(task.scheduled)}` : '',
     ].filter(Boolean)
-    return ui.column({ gap: 8, padding: 11, background: PAPER, borderColor: LINE, borderWidth: 1, cornerRadius: 12, width: 218 }, [
-      ui.row({ gap: 6, cross: 'center' }, [
-        ui.circle({ diameter: 8, fill: status.color }),
-        ui.text({ content: status.title, size: 11, weight: 650, color: status.color }),
-      ]),
-      ui.text({ content: clip(task.title, 110), size: 14, weight: 600, color: INK, lineHeight: 19 }),
-      ui.text({ content: task.pageTitle, size: 11, color: FAINT }),
-      ...(chips.length ? [ui.text({ content: chips.join(' · '), size: 11, color: MUTED, lineHeight: 16 })] : []),
+    return ui.column({ gap: 8, padding: 11, background: 'card', borderColor: 'border', borderWidth: 1, cornerRadius: 12, width: 218 }, [
+      ui.text({ content: clip(task.title, 110), size: 14, weight: 600, color: 'foreground', lineHeight: 19 }),
+      ui.text({ content: clip(task.pageTitle, 66), size: 12, color: 'muted-foreground' }),
+      ...(chips.length ? [ui.text({ content: chips.join(' · '), size: 11, color: 'muted-foreground', lineHeight: 16 })] : []),
       ui.row({ gap: 6, flexWrap: true }, [
-        ui.button({
-          label: '← Back',
-          variant: 'outline',
-          onPress: () => {
-            void moveTask(task, -1)
-          },
-        }),
-        ui.button({
-          label: 'Forward →',
-          variant: 'outline',
-          onPress: () => {
-            void moveTask(task, 1)
-          },
-        }),
-        ui.button({
-          label: 'Open',
-          variant: 'ghost',
-          onPress: () => {
-            void logseq.App.navigate({ kind: 'block', uuid: task.uuid })
-          },
-        }),
+        ...moves,
+        ui.button({ label: 'Open task', variant: 'ghost', onPress: () => openEditor(task.uuid) }),
       ]),
     ])
   }
 
-  function columnFor(status: Status, columnTasks: Task[]): unknown {
+  function columnFor(status: Status, columnTasks: Task[], pageSize: number): UiTree {
     const selected = draftColumn.value === status.ident
-    return ui.column({ gap: 8, padding: 9, background: BOARD, borderColor: selected ? status.color : LINE, borderWidth: 1, cornerRadius: 14, width: 242, shrink: 0 }, [
+    const last = Math.ceil(columnTasks.length / pageSize) - 1
+    const page = Math.max(0, Math.min(last, pages.value[status.ident] ?? 0))
+    const start = page * pageSize
+    const turn = (offset: number) => { pages.value = { ...pages.value, [status.ident]: page + offset } }
+    return ui.column({ gap: 8, padding: 9, background: 'secondary', borderColor: selected ? status.color : 'border', borderWidth: 1, cornerRadius: 14, width: 242, shrink: 0 }, [
       ui.row({ gap: 7, cross: 'center' }, [
         ui.circle({ diameter: 9, fill: status.color }),
-        ui.text({ content: status.title, size: 13, weight: 700, color: INK }),
-        ui.text({ content: `${columnTasks.length}`, size: 12, color: FAINT }),
+        ui.text({ content: status.title, size: 13, weight: 700, color: 'foreground' }),
+        ui.text({ content: `${columnTasks.length}`, size: 12, color: 'muted-foreground' }),
       ]),
-      ui.row({ gap: 6 }, [
-        ui.button({
-          label: '+ Add here',
-          variant: selected ? 'primary' : 'outline',
-          onPress: () => {
-            if (selected && draft.value.trim()) void createTask(status)
-            else draftColumn.value = status.ident
-          },
-        }),
-      ]),
+      ...(status.entity ? [ui.button({
+        label: selected ? '+ Add here' : 'Select for new tasks',
+        variant: selected ? 'outline' : 'ghost',
+        onPress: () => {
+          if (selected) return createTask(status)
+          draftColumn.value = status.ident
+        },
+      })] : []),
+      ...(last > 0 ? [ui.row({ gap: 6, cross: 'center', flexWrap: true }, [
+        ...(page > 0 ? [ui.button({ label: 'Newer', variant: 'ghost', onPress: () => turn(-1) })] : []),
+        ui.text({ content: `${page + 1} / ${last + 1}`, size: 12, color: 'muted-foreground' }),
+        ...(page < last ? [ui.button({ label: 'Older', variant: 'ghost', onPress: () => turn(1) })] : []),
+      ])] : []),
       ...(columnTasks.length
-        ? [
-            ...columnTasks.slice(0, MAX_CARDS_PER_COLUMN).map(taskCard),
-            ...(columnTasks.length > MAX_CARDS_PER_COLUMN
-              ? [ui.text({ content: `+${columnTasks.length - MAX_CARDS_PER_COLUMN} more`, size: 11, color: FAINT, align: 'center' })]
-              : []),
-          ]
-        : [ui.column({ padding: 14, cross: 'center' }, [ui.text({ content: 'No cards', size: 12, color: FAINT })])]),
+        ? columnTasks.slice(start, start + pageSize).map(taskCard)
+        : [ui.column({ padding: 14, cross: 'center' }, [ui.text({ content: 'No cards', size: 12, color: 'muted-foreground' })])]),
     ])
   }
 
@@ -401,32 +351,31 @@ void logseq.ready(async () => {
     { key: 'main', title: 'Task Kanban', width: 0.92, height: 0.86, chrome: 'framed' },
     () => {
       const visibleStatuses = statuses.value.length ? statuses.value : fallbackStatuses
-      const grouped = visibleStatuses.map((status) => ({ status, tasks: tasks.value.filter((task) => task.statusIdent === status.ident) }))
-      const columns = grouped.filter(({ status, tasks: columnTasks }) => !hideEmpty.value || columnTasks.length > 0 || draftColumn.value === status.ident)
-      const selectedStatus = visibleStatuses.find((status) => status.ident === draftColumn.value) ?? visibleStatuses[1]
+      const selected = visibleStatuses.find(status => status.ident === draftColumn.value)!
+      const query = filter.value.trim().toLowerCase()
+      const matches = tasks.value.filter(task => !query ||
+        task.title.toLowerCase().includes(query) || task.pageTitle.toLowerCase().includes(query))
+      const columns = visibleStatuses.map(status => ({
+        status, tasks: matches.filter(task => task.statusIdent === status.ident),
+      })).filter(column => !hideEmpty.value || column.tasks.length || (!query && selected === column.status))
+      const populated = columns.filter(column => column.tasks.length).length
+      const pageSize = Math.min(10, Math.floor(MAX_VISIBLE_CARDS / Math.max(1, populated)))
       return ui.column({ gap: 10, padding: 2 }, [
         ui.row({ gap: 8, cross: 'end', flexWrap: true }, [
           ui.column({ widthViewport: 0.34 }, [
-            ui.input({
-              value: draft,
-              placeholder: `New task in ${selectedStatus?.title ?? 'Todo'}…`,
-              onChange: (args: any) => {
-                draft.value = String(args?.value ?? '')
-              },
-              onSubmit: () => {
-                if (selectedStatus) void createTask(selectedStatus)
+            ui.searchField({
+              value: filter,
+              placeholder: 'Filter by task or page…',
+              onChange: ({ value }) => {
+                filter.value = value
+                filterRevision.value++
+                pages.value = {}
               },
             }),
           ]),
+          ui.button({ label: "Today's journal", variant: 'ghost', onPress: () => openEditor() }),
           ui.button({
-            label: `Add to ${selectedStatus?.title ?? 'Todo'}`,
-            variant: 'primary',
-            onPress: () => {
-              if (selectedStatus) void createTask(selectedStatus)
-            },
-          }),
-          ui.button({
-            label: 'Refresh',
+            label: loading.value ? 'Refreshing…' : 'Refresh',
             variant: 'outline',
             onPress: () => {
               void loadTasks()
@@ -440,36 +389,39 @@ void logseq.ready(async () => {
                 hideEmpty.value = !hideEmpty.value
               },
             }),
-            ui.text({ content: 'Hide empty columns', size: 12, color: MUTED }),
+            ui.text({ content: 'Hide empty columns', size: 12, color: 'muted-foreground' }),
           ]),
         ]),
-        ui.text({ content: statusMessage.value, size: 12, color: MUTED, lineHeight: 17 }),
-        ...(columns.length
-          ? [ui.scroll(ui.row({ gap: 10, padding: 2 }, columns.map(({ status, tasks: columnTasks }) => columnFor(status, columnTasks))), 'horizontal')]
-          : [
-              ui.column({ main: 'center', cross: 'center', gap: 8, paddingVertical: 58 }, [
-                ui.text({ content: 'No visible columns', size: 16, weight: 650, color: INK }),
-                ui.text({ content: 'Turn off “Hide empty columns” or create the first task.', size: 13, color: MUTED }),
-              ]),
-            ]),
+        ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+          ui.column({ widthViewport: 0.34 }, [ui.input({
+            value: draft,
+            placeholder: `New task in ${selected.title}…`,
+            onChange: ({ value }) => { draft.value = value },
+            onSubmit: () => createTask(selected),
+          })]),
+          ui.button({ label: creating.value ? 'Adding…' : `Add to ${selected.title}`, variant: 'primary', onPress: () => createTask(selected) }),
+        ]),
+        ui.text({ content: statusMessage.value, size: 12, color: 'muted-foreground', lineHeight: 17 }),
+        ui.viewport(columns.length
+          ? ui.scroll(ui.row({ gap: 10, padding: 2 }, columns.map(({ status, tasks: columnTasks }) => columnFor(status, columnTasks, pageSize))), 'horizontal')
+          : ui.column({ main: 'center', cross: 'center', gap: 8, paddingVertical: 58 }, [
+              ui.text({ content: query ? 'No matching tasks' : 'No visible columns', size: 16, weight: 650, color: 'foreground' }),
+              ui.text({ content: query ? 'Try a different task title or page name.' : 'Turn off “Hide empty columns” to see the workflow.', size: 13, color: 'muted-foreground' }),
+            ]), { anchor: 'start', resetToken: filterRevision.value }),
       ])
     }
   )
 
-  const loadBoard = () => {
-    void loadTasks()
-  }
-
   await logseq.App.registerToolbarItem(
     { key: 'task-kanban-open', label: 'Open task kanban', icon: 'layout-kanban' },
-    loadBoard
+    () => loadTasks()
   )
 
   await logseq.App.registerCommandPalette(
     { key: 'task-kanban-palette', label: 'Task Kanban: open board' },
     () => {
       void logseq.UI.setPopupVisible('main', true)
-      loadBoard()
+      return loadTasks()
     }
   )
 })

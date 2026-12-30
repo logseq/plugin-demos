@@ -2,9 +2,9 @@
 
 Reference plugins for the portable cross-platform plugin runtime
 (see the plugin system ADR in logseq/logseq, `refactor/lui` branch).
-Executable plugins here are single-artifact QuickJS plugins: they run in the
-native desktop app today, and the same artifact is designed to run in
-the web app (WASM runtime) and mobile without repackaging. Theme packages
+Each QuickJS plugin bundles its dependencies and SDK into a single ES module.
+Check the manifest before installing. Some plugins need native services,
+a local bridge or an external provider. Theme packages
 are data-only token documents and never create a QuickJS runtime.
 
 ## Native session clients
@@ -15,7 +15,7 @@ use Native-only process access and require explicit local approval.
 
 ## Layout
 
-One directory per plugin, each self-contained:
+Each plugin has its own package directory.
 
 ```
 <plugin>/
@@ -24,69 +24,100 @@ One directory per plugin, each self-contained:
   theme.json      — data-only token document for kind:"theme" packages
 ```
 
-Plugins use only the portable `logseq` SDK surface (`logseq.Editor`,
-`logseq.DB`, `logseq.UI`, `logseq.Commands`, `logseq.Settings`). No DOM,
-no CSS injection, no iframe APIs.
+QuickJS plugins use the portable `logseq` SDK. The two whiteboards use a
+separate [sandboxed webview](#webview-island-plugins).
 
 ## Authoring model
 
-Panels are reactive: create state with `logseq.state(initial)`, bind a
-panel once with `logseq.UI.panel({ key, title }, view)`, and build trees
-with the element constructors in `ui` (`ui.column`, `ui.text`,
-`ui.button`, ...). Any state write re-runs the view and pushes the
-update — there is no manual diffing, re-render call, or callback
-management:
+Register a pane once inside `logseq.ready`. Writing to a state reference
+reruns its view and sends the updated tree to the host.
 
 ```ts
-const count = logseq.state(0)
-await logseq.UI.panel({ key: 'main', title: 'Demo' }, () =>
-  ui.column({ gap: 8 }, [
-    ui.text(`Pressed ${count.value}`),
-    ui.button({ label: 'inc', onPress: () => { count.value += 1 } }),
-  ])
-)
+import { logseq, ui } from '@logseq/libs'
+
+void logseq.ready(async () => {
+  const count = logseq.state(0)
+  await logseq.UI.pane({ key: 'main', title: 'Demo' }, () =>
+    ui.column({ gap: 8 }, [
+      ui.text(`Pressed ${count.value}`),
+      ui.button({ label: 'Increment', onPress: () => { count.value += 1 } }),
+    ])
+  )
+})
 ```
 
 Props accept state refs directly (`ui.input({ value: name, ... })`).
 
 ## Building
 
-All plugins bundle with vite. The portable SDK lives in the logseq repo
-(`libs/src/LSPlugin.quickjs.ts`); set `LOGSEQ_LIBS` to that directory
-(default: a sibling `logseq` checkout). Once per clone:
+Use Node.js 24 and a sibling checkout of `logseq` on `refactor/lui`. The
+shared Vite configuration reads `../logseq/libs/src/LSPlugin.quickjs.ts`.
+Set `LOGSEQ_LIBS` to an absolute path to the `libs` directory to bundle
+against a different checkout. Type checking uses the sibling checkout.
 
-```
-npm install   # root — provides vite to all plugins
-```
-
-Per plugin:
-
-```
-cd <plugin> && npx vite build   # writes main.mjs in place
+```sh
+npm ci
+npm run typecheck
+npm run build
+npm test
 ```
 
-Installation in the native app: place `manifest.json` + the built
-`main.mjs` in the plugin package directory, or install from a URL
-serving both files.
+Tests import the built modules. Rebuild after SDK or source changes. For
+one plugin, run `npx vite build` in its directory. Install its `manifest.json`
+and `main.mjs` together. Theme packages ship their theme document and assets.
 
-## Plugins
+Use `HERDR_LIVE_TEST=1 npm test` to include the isolated Herdr Core test
+when `hc` is installed. The whiteboard tests require Chrome and Playwright
+installed here or in the sibling Logseq checkout.
 
-- [`waterfall`](waterfall/) — arrange native note cards in one to four columns using host measurements and a plugin-defined layout.
-- [Herdr](herdr-logseq/) — chat with Herdr Core sessions in a native split pane. Input is opt-in and conversations stay out of the graph.
-- [`herdr-agents`](herdr-agents/) — live `#Agent` blocks with nested children and Lead conversations through native comments.
-- `hello-panel` — exercises the full vertical slice: panel surface,
-  declarative tree with live updates, editor command, settings schema
-  with typed reads/writes.
-- `night-owl` — data-only adaptive light/dark port of the reference Night
-  Owl theme, expressed in the portable semantic token grammar.
-- `transparent` — data-only glassmorphism port with scene, alpha-color and
-  backdrop-material tokens.
-- `iawriter` — data-only typography-centered port with bundled iA Writer
-  font assets and license files.
-- [`intelligent-ui`](intelligent-ui/) — group simple query results locally by page or optionally by topic with ChatGPT.
-- `ai-assistant` — OpenAI-compatible streaming chat over explicitly captured
-  selected blocks or the current page, using the host-mediated network
-  capability.
+```sh
+./build-webview.sh
+npm run test:whiteboards
+```
+
+## Graph writes
+
+The updated SDK and host both need to be present for writes to existing
+graph properties. A plugin with `graph-write` can use a short key for a
+property it owns. A qualified key must name an existing property.
+Use the actual identifier returned by the graph for user-defined fields.
+The supported built-in fields use the `logseq.property/` prefix.
+
+| Field | Value |
+| --- | --- |
+| `status`, `priority` | The numeric ID of an existing choice in this graph |
+| `scheduled`, `deadline` | Unix time in milliseconds |
+| `description` | Text |
+| `assignee`, `page-tags` | Page IDs supplied to `upsertBlockProperty` with `{ entityId: true }` |
+
+Property definitions remain scoped to the calling plugin. System metadata,
+publishing controls and other plugins’ properties are protected. The host
+checks types and cardinality before applying a patch. See
+[Task Kanban](task-kanban/main.ts) for creating a task with its initial
+status in one operation.
+
+## Large graphs
+
+Knowledge Cosmos and Temporal Knowledge Universe sample up to 384 links
+and load metadata for up to 96 highly connected pages and 96 recent pages.
+Rescanning can produce a different selection. Task Kanban searches the
+newest 240 tasks. Calendar Agenda loads up to 300 dated tasks in the
+visible range and previews ten journal entries for the selected day.
+
+## Plugin guide
+
+| Area | Plugins and interactions |
+| --- | --- |
+| Scheduling | [Task Kanban](task-kanban/) searches and moves tasks between lanes. [Calendar Agenda](calendar-agenda/) schedules tasks on a selected day. [Journals Calendar](journals-calendar/) marks existing entries. |
+| Boards | [Kanban](kanban/) supports drag-and-drop boards and queries. [Waterfall](waterfall/) searches cards and adapts to the available layout API. [Image Waterfall](image-waterfall/) browses assets in pages of 24. |
+| Graphs | [Graph View](graph-view/) explores local and global connections. [Knowledge Cosmos](knowledge-cosmos/) highlights related pages. [Temporal Knowledge Universe](temporal-knowledge-universe/) filters the graph by time. |
+| Outlines | [Tags](tags/) browses tag usage. [Bullet Threading](bullet-threading/) toggles indentation guides. [Mark Map](mark-map/) pages wide outlines and exports the visible map. [Slide](slide/) presents the current outline with a paged overview. |
+| Research | [Web Clipper](web-clipper/) previews content before saving. [Link Preview](link-preview/) needs `graph-write` to insert a static card. [Zotero](zotero/) searches a local library and inserts citations. |
+| Sessions | [Agents](logseq-agents/), [Rex](rex-logseq/) and [Pi Roam](pi-roam-logseq/) keep separate session drafts. [Herdr](herdr-logseq/) connects to Herdr Core. [Herdr Agents](herdr-agents/) links agents to graph blocks. |
+| Assistance | [AI Assistant](ai-assistant/) sends selected context on submission. [Agent Steward](agent-steward/) shows proposals for review. [Intelligent UI](intelligent-ui/) groups query results by page locally. Its optional topic mode requires a ChatGPT-capable SDK and host. |
+| Tools | [Hello Panel](hello-panel/) demonstrates reactive panes. [Language REPL](language-repl/) uses a configured local executor. [Spotify Player](spotify-player/) controls an active device. |
+| Games | [Chess](chess-game/), [Gomoku](gomoku-game/) and [Rubik’s Cube](rubiks-cube-game/) move controls below the board on tall, narrow displays. |
+| Themes | [Night Owl](night-owl/), [iA Writer](iawriter/) and [Transparent](transparent/) include light and dark modes. |
 
 ## Webview-island plugins
 

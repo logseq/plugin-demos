@@ -8,7 +8,7 @@ const short = (text: string, limit: number) => {
 }
 const button = (label: string, action: () => void, variant: ButtonVariant = 'ghost', key = label) =>
   ui.button({ label, onPress: action, variant, actionKey: key })
-const row = (...nodes: UiTree[]) => ui.row({ gap: 6, main: 'space-between', cross: 'center' }, nodes)
+const row = (...nodes: UiTree[]) => ui.row({ gap: 6, main: 'space-between', cross: 'center', flexWrap: true }, nodes)
 const title = (content: string) => ui.text({ content, size: 15, weight: 600 })
 
 // Keep each view below the native message budget. Page by Unicode scalar so
@@ -70,7 +70,11 @@ function pane(instance: PaneInstance, providers: Registration[], dark: StateRef<
     active().show(shown)
   })
   instance.onClose(() => views.forEach((v) => v.close()))
-  return () => active().render()
+  return () => {
+    const current = active()
+    const other = views.find(view => view !== current && view.hasDraft())
+    return current.render(other?.name)
+  }
 }
 
 function client(
@@ -284,7 +288,7 @@ function client(
       link.value = ''
     } else if (target.value && phase.value === 'online') follow(target.value)
   }
-  function render() {
+  function render(otherDraft?: string) {
     const w = Math.max(240, Math.min(4096, frame.value.width))
     const h = Math.max(320, Math.min(4096, frame.value.height))
     const rail = w >= 560 && !collapsed.value ? Math.min(252, Math.round(w * 0.34)) : 0
@@ -326,12 +330,13 @@ function client(
                   : []),
                 button(phase.value === 'offline' ? 'Reconnect' : 'Connect', connect, 'primary'),
               ]),
-          ...(notice.value ? [note(notice.value)] : []),
+          note(notice.value || (otherDraft ? otherDraft + ' draft in this pane' : ''), Boolean(otherDraft && !notice.value)),
         ]),
       ])
     }
+    const query = filter.value.trim().toLowerCase()
     const matching = sessions.value.filter((s) =>
-      [s.title, s.subtitle, s.id].join(' ').toLowerCase().includes(filter.value.toLowerCase()),
+      [s.title, s.subtitle, s.id].join(' ').toLowerCase().includes(query),
     )
 
     const list = (size: number) => {
@@ -357,7 +362,8 @@ function client(
               const active = s.id === current?.id
               const preview = previews.get(s.id)
               const when = s.updatedAt || preview?.seen
-              const status = active ? 'Live' : s.status || (preview ? 'Viewed' : 'Available')
+              const hasDraft = !active && Boolean(drafts.get(s.id)?.value.trim())
+              const status = active ? 'Live' : hasDraft ? 'Draft' : s.status || (preview ? 'Viewed' : 'Available')
               const label = sessionName(s, limit, terminal)
               return ui.button({
                 label,
@@ -384,15 +390,22 @@ function client(
                           limit + 1,
                         ),
                       ),
-                      note(status + (when ? ' · ' + timeLabel(when) : ''), active),
+                      note(status + (when ? ' · ' + timeLabel(when) : ''), active || hasDraft),
                     ],
                   ),
                 ],
               })
             }),
-            ...(!items.length ? [note('No sessions found')] : []),
+            ...(!items.length && query
+              ? [
+                  note('No matching sessions'),
+                  button('Clear search', () => { filter.value = ''; listPage.value = 0 }, 'outline'),
+                ]
+              : []),
+            ...(!sessions.value.length && !query ? [note('Start a session, then refresh.')] : []),
             ...(matching.length > 12
               ? [
+                  note(`${offset + 1}–${offset + items.length} of ${matching.length}`),
                   row(
                     ...(offset
                       ? [
@@ -501,6 +514,7 @@ function client(
         )
       if (page.value)
         transcript.push(
+          note(reading !== live ? 'New output · History paused' : 'History paused', reading !== live),
           row(
             button('Newer', () => {
               if (page.value === 1) latest()
@@ -567,7 +581,8 @@ function client(
           sending.value
             ? 'Sending…'
             : notice.value ||
-                (terminal ? 'Enter runs input' : 'Enter sends') + ' · Shift+Enter for a new line',
+                (terminal ? 'Enter runs input' : 'Enter sends') + ' · Shift+Enter for a new line' +
+                (otherDraft ? ' · ' + otherDraft + ' draft in this pane' : ''),
         ),
       )
     }
@@ -577,6 +592,8 @@ function client(
     ])
   }
   return {
+    name: source.name,
+    hasDraft: () => Array.from(drafts.values()).some(draft => draft.value.trim()),
     render,
     show,
     busy: () => sending.value || phase.value === 'connecting',

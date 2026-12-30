@@ -3,9 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "for entry in */main.ts; do (cd \"$(dirname \"$entry\")\" && vite build) || exit 1; done",
+    "typecheck": "tsc -p .",
+    "test": "node --test */*.test.mjs pi-roam-logseq/test/*.test.ts && SESSION_BUNDLE=logseq-agents node --test rex-logseq/pane.test.mjs",
+    "test:whiteboards": "node --test shared/whiteboard.browser.mjs",
     "build:sessions": "for id in rex-logseq pi-roam-logseq logseq-agents; do (cd $id && ../node_modules/.bin/vite build) || exit 1; done && node --test shared/client.test.mjs rex-logseq/pane.test.mjs && SESSION_BUNDLE=logseq-agents node --test rex-logseq/pane.test.mjs"
   },
   "devDependencies": {
+    "@types/d3-flextree": "^2.1.4",
+    "@types/d3-shape": "^3.2.0",
+    "typescript": "^5.9.3",
     "vite": "^6.0.7"
   },
   "dependencies": {

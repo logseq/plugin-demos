@@ -17,8 +17,7 @@ type AssetItem = {
 
 type Density = 'cozy' | 'compact'
 
-const INITIAL_BATCH = 24
-const BATCH_SIZE = 24
+const PAGE_SIZE = 24
 const SCAN_PAGE_SIZE = 96
 const GAP = 12
 const CARD_PADDING = 6
@@ -30,8 +29,9 @@ const LINE = '#ddd8d0'
 const TEXT = '#24211c'
 const MUTED = '#716a5e'
 
-const opened = { value: false }
+const opened = logseq.state(false)
 let hostWidth = 1280
+let hostHeight = 800
 let scanAfter = 0
 let scanDone = false
 let totalAssetCount = 0
@@ -44,7 +44,7 @@ const error = logseq.state('')
 const items = logseq.state<AssetItem[]>([])
 const query = logseq.state('')
 const density = logseq.state<Density>('cozy')
-const visibleCount = logseq.state(INITIAL_BATCH)
+const offset = logseq.state(0)
 const detailIndex = logseq.state<number | null>(null)
 
 function uuidText(value: unknown): string {
@@ -136,6 +136,8 @@ async function loadAssets(reset = true, scanAll = false): Promise<void> {
   loading.value = true
   if (error.value) error.value = ''
   if (reset) {
+    detailIndex.value = null
+    offset.value = 0
     scanAfter = 0
     scanDone = false
     totalAssetCount = 0
@@ -153,7 +155,9 @@ async function loadAssets(reset = true, scanAll = false): Promise<void> {
       }
       scanDone = ids.length < SCAN_PAGE_SIZE
       if (!ids.length) break
-      scanAfter = Math.max(...ids)
+      const next = Math.max(...ids)
+      if (next <= scanAfter) throw new Error('The image scan stopped. Refresh to try again.')
+      scanAfter = next
       const result = await logseq.DB.datascriptQuery(`[:find ?e ?uuid ?type ?width ?height ?pageTitle ?blockTitle ?externalUrl ?pageUuid ?created
         :in $ [?e ...]
         :where
@@ -196,7 +200,7 @@ async function loadAssets(reset = true, scanAll = false): Promise<void> {
       }
       parsed.sort((a, b) => a.entity - b.entity)
       parsedAll.push(...parsed)
-      if (!scanAllPages) break
+      if (!scanAllPages && parsedAll.length > 0) break
     }
     items.value = reset ? parsedAll : [...items.value, ...parsedAll]
   } catch (err) {
@@ -218,7 +222,7 @@ function applyFilter(): void {
   if (draftQuery !== query.value) {
     query.value = draftQuery
     if (detailIndex.value !== null) detailIndex.value = null
-    if (visibleCount.value !== INITIAL_BATCH) visibleCount.value = INITIAL_BATCH
+    offset.value = 0
   }
   if (draftQuery.trim() && !scanDone) {
     if (loadInProgress) scanForFilterPending = true
@@ -236,10 +240,15 @@ function filteredItems(): AssetItem[] {
   )
 }
 
+function imageSize(item: AssetItem, maxWidth: number, maxHeight: number) {
+  const width = Math.min(maxWidth, maxHeight * item.aspect)
+  return { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(width / item.aspect)) }
+}
+
 function masonryLayout(list: AssetItem[]) {
-  const popupWidth = Math.max(520, Math.round(hostWidth * 0.92) - 56)
+  const popupWidth = Math.max(80, Math.floor(hostWidth * 0.92) - 56)
   const targetWidth = density.value === 'compact' ? 208 : 248
-  const count = Math.max(2, Math.min(5, Math.floor((popupWidth + GAP) / (targetWidth + GAP))))
+  const count = Math.max(1, Math.min(5, Math.floor((popupWidth + GAP) / (targetWidth + GAP))))
   const columnWidth = Math.floor((popupWidth - (count - 1) * GAP) / count)
   const columns: AssetItem[][] = Array.from({ length: count }, () => [])
   const heights = Array.from({ length: count }, () => 0)
@@ -250,7 +259,7 @@ function masonryLayout(list: AssetItem[]) {
       if (heights[column] < heights[best]) best = column
     }
     columns[best].push(item)
-    heights[best] += Math.round((columnWidth - CARD_PADDING * 2) / item.aspect) + CARD_TEXT_HEIGHT + CARD_PADDING * 2 + GAP
+    heights[best] += imageSize(item, columnWidth - CARD_PADDING * 2 - 32, 420).height + CARD_TEXT_HEIGHT + CARD_PADDING * 2 + GAP
   })
 
   return { count, columnWidth, columns }
@@ -267,45 +276,41 @@ function ellipsize(text: string, max = 30): string {
 }
 
 function imageCard(item: AssetItem, index: number, columnWidth: number) {
-  const imageWidth = Math.max(80, columnWidth - CARD_PADDING * 2)
-  return ui.column({
-    gap: 4,
-    padding: CARD_PADDING,
-    width: columnWidth,
-    background: CARD,
-    borderColor: LINE,
-    borderWidth: 1,
-    cornerRadius: 14,
-  }, [
-    ui.image({ url: item.url, alt: item.title, width: imageWidth, height: Math.max(72, Math.round(imageWidth / item.aspect)) }),
-    ui.button({
-      label: `${ellipsize(item.title, 18)} · ${fileSizeLabel(item)}`,
-      variant: 'ghost',
-      onPress: () => {
-        detailIndex.value = index
-      },
-    }),
-  ])
+  const size = imageSize(item, columnWidth - CARD_PADDING * 2 - 32, 420)
+  return ui.button({
+    label: item.title,
+    variant: 'ghost',
+    onPress: () => { detailIndex.value = index },
+    children: [ui.column({
+      gap: 5, cross: 'center', padding: CARD_PADDING, width: columnWidth - 32,
+      background: CARD, borderColor: LINE, borderWidth: 1, cornerRadius: 14,
+    }, [
+      ui.image({ url: item.url, alt: item.title, ...size }),
+      ui.text({ content: ellipsize(item.title, 20), size: 14, weight: 600, color: TEXT }),
+      ui.text({ content: fileSizeLabel(item), size: 12, color: MUTED }),
+    ])],
+  })
 }
 
 function detailOverlay(list: AssetItem[]) {
   const index = detailIndex.value
   if (index === null || !list[index]) return []
   const item = list[index]
-  const detailWidth = Math.min(724, Math.max(240, Math.round(520 * item.aspect)))
-  const detailHeight = Math.max(160, Math.round(detailWidth / item.aspect))
+  const width = Math.min(780, Math.max(100, Math.floor(hostWidth * 0.92) - 48))
+  const maxHeight = Math.min(520, Math.max(60, Math.floor(hostHeight * 0.88) - 238))
+  const size = imageSize(item, width - 40, maxHeight)
   const card = ui.column({
     gap: 12,
     padding: 18,
-    width: 780,
+    width,
     background: '#fffdf8',
     borderColor: LINE,
     borderWidth: 1,
     cornerRadius: 18,
     shadow: true,
   }, [
-    ui.row({ main: 'space-between', cross: 'center' }, [
-      ui.column({ gap: 2 }, [
+    ui.row({ main: 'space-between', cross: 'center', flexWrap: true, gap: 8 }, [
+      ui.column({ gap: 2, shrink: 1 }, [
         ui.text({ content: item.title, size: 18, weight: 750, color: TEXT, lineHeight: 22 }),
         ui.text({ content: `${item.pageTitle} · ${fileSizeLabel(item)}`, size: 12, color: MUTED, lineHeight: 16 }),
       ]),
@@ -313,17 +318,17 @@ function detailOverlay(list: AssetItem[]) {
     ]),
     ui.align({
       alignment: 'center',
-      child: ui.image({ url: item.url, alt: item.title, width: detailWidth, height: Math.min(520, detailHeight) }),
+      child: ui.image({ url: item.url, alt: item.title, ...size }),
     }),
-    ui.row({ main: 'space-between', cross: 'center' }, [
+    ui.row({ main: 'space-between', cross: 'center', flexWrap: true, gap: 8 }, [
       ui.text({ content: `${index + 1} of ${list.length}`, size: 11, color: MUTED }),
-      ui.row({ gap: 8 }, [
-        ui.button({ label: 'Previous', variant: 'outline', onPress: () => {
+      ui.row({ gap: 8, flexWrap: true }, [
+        ...(index > 0 ? [ui.button({ label: 'Previous', variant: 'outline', onPress: () => {
           detailIndex.value = Math.max(0, index - 1)
-        } }),
-        ui.button({ label: 'Next', variant: 'outline', onPress: () => {
+        } })] : []),
+        ...(index + 1 < list.length ? [ui.button({ label: 'Next', variant: 'outline', onPress: () => {
           detailIndex.value = Math.min(list.length - 1, index + 1)
-        } }),
+        } })] : []),
         ui.button({ label: 'Open page', variant: 'primary', onPress: () => {
           void logseq.App.navigate({ kind: 'page', uuid: item.pageUuid })
         } }),
@@ -359,21 +364,19 @@ function segmentedDensity() {
 }
 
 void logseq.ready(async () => {
-  try {
-    const host = await logseq.App.getHostInfo()
-    hostWidth = Math.max(800, Number((host as any)?.viewport?.width ?? 1280) || 1280)
-  } catch (_err) {}
-
   await logseq.UI.popup(
     { key: 'main', title: 'Image Waterfall', width: 0.92, height: 0.88, chrome: 'framed' },
     () => {
       if (!opened.value) return ui.column({}, [])
       const all = filteredItems()
-      const visible = all.slice(0, visibleCount.value)
+      const details = detailOverlay(all)
+      if (details.length) return ui.overlay(details)
+      const start = offset.value
+      const visible = all.slice(start, start + PAGE_SIZE)
       const layout = masonryLayout(visible)
       const galleryColumns = layout.columns.map((column) =>
         ui.column({ gap: GAP, width: layout.columnWidth }, column.map((item) => {
-          const originalIndex = all.indexOf(item)
+          const originalIndex = start + visible.indexOf(item)
           return imageCard(item, originalIndex, layout.columnWidth)
         }))
       )
@@ -389,67 +392,69 @@ void logseq.ready(async () => {
             ])
           : ui.scroll(ui.column({ gap: 16, padding: 18 }, [
               ui.row({ gap: GAP, cross: 'start' }, galleryColumns),
-              ...(all.length > visible.length || !scanDone ? [
-                ui.row({ main: 'center' }, [
-                  ui.button({
-                    label: 'Show more images',
-                    variant: 'outline',
-                    onPress: () => {
-                      void (async () => {
-                        if (visibleCount.value + BATCH_SIZE > items.value.length && !scanDone) await loadAssets(false)
-                        visibleCount.value += BATCH_SIZE
-                      })()
-                    },
-                  }),
-                ]),
-              ] : []),
+              ui.row({ main: 'center', cross: 'center', flexWrap: true, gap: 10 }, [
+                ...(start ? [ui.button({ label: 'Previous images', variant: 'outline',
+                  onPress: () => { offset.value = Math.max(0, start - PAGE_SIZE) },
+                })] : []),
+                ui.text({ content: `${start + 1}–${start + visible.length}`, size: 12, color: MUTED }),
+                ...(all.length > start + PAGE_SIZE || !scanDone ? [ui.button({
+                  label: 'Next images', variant: 'outline',
+                  onPress: async () => {
+                    if (start + PAGE_SIZE >= all.length && !scanDone) await loadAssets(false)
+                    if (start + PAGE_SIZE < filteredItems().length) offset.value = start + PAGE_SIZE
+                  },
+                })] : []),
+              ]),
             ]))
 
-      return ui.overlay([
-        ui.column({ gap: 0, background: SURFACE, widthViewport: 0.92, heightViewport: 0.88 }, [
-          ui.row({
-            main: 'space-between',
-            cross: 'center',
-            gap: 14,
-            paddingHorizontal: 18,
-            paddingVertical: 12,
-            background: '#fffdf8',
-            borderColor: LINE,
-            borderWidth: 1,
-          }, [
-            ui.column({ gap: 1 }, [
-              ui.text({ content: 'Image Waterfall', size: 17, weight: 750, color: TEXT, lineHeight: 21 }),
-              ui.text({ content: query.value ? `${all.length} of ${items.value.length} images` : totalAssetCount > items.value.length ? `${items.value.length} of ${totalAssetCount} images` : `${all.length} images`, size: 11, color: MUTED, lineHeight: 14 }),
-            ]),
-            ui.row({ gap: 10, cross: 'center' }, [
-              ui.column({ width: 280 }, [
-                ui.input({
-                  value: draftQuery,
-                  placeholder: 'Filter by title, page, or type…',
-                  onChange: (args: any) => {
-                    draftQuery = String(args?.value ?? '')
-                  },
-                  onSubmit: applyFilter,
-                }),
-              ]),
-              ui.button({ label: 'Apply', variant: 'primary', onPress: applyFilter }),
-              segmentedDensity(),
-              ui.button({ label: loading.value ? 'Refreshing…' : 'Refresh', variant: 'outline', onPress: () => { void loadAssets() } }),
-            ]),
+      return ui.column({ gap: 0, background: SURFACE, widthViewport: 0.92, heightViewport: 0.88 }, [
+        ui.row({
+          main: 'space-between',
+          cross: 'center',
+          gap: 10,
+          flexWrap: true,
+          paddingHorizontal: 18,
+          paddingVertical: 12,
+          background: '#fffdf8',
+          borderColor: LINE,
+          borderWidth: 1,
+        }, [
+          ui.column({ gap: 1 }, [
+            ui.text({ content: 'Image Waterfall', size: 17, weight: 750, color: TEXT, lineHeight: 21 }),
+            ui.text({ content: query.value ? `${all.length} of ${items.value.length} images` : totalAssetCount > items.value.length ? `${items.value.length} of ${totalAssetCount} images` : `${all.length} images`, size: 11, color: MUTED, lineHeight: 14 }),
           ]),
-          error.value
-            ? ui.column({ padding: 14 }, [ui.text({ content: error.value, color: '#b91c1c', size: 12 })])
-            : body,
+          ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+            ui.column({ width: Math.min(280, Math.max(100, Math.floor(hostWidth * 0.92) - 145)) }, [
+              ui.input({
+                value: draftQuery,
+                placeholder: 'Filter by title, page, or type…',
+                onChange: (args: any) => {
+                  draftQuery = String(args?.value ?? '')
+                },
+                onSubmit: applyFilter,
+              }),
+            ]),
+            ui.button({ label: 'Apply', variant: 'primary', onPress: applyFilter }),
+            segmentedDensity(),
+            ui.button({ label: loading.value ? 'Refreshing…' : 'Refresh', variant: 'outline', onPress: () => { void loadAssets() } }),
+          ]),
         ]),
-        ...detailOverlay(all),
+        error.value
+          ? ui.column({ padding: 14 }, [ui.text({ content: error.value, color: '#b91c1c', size: 12 })])
+          : body,
       ])
     }
   )
 
-  const openGallery = () => {
+  const openGallery = async () => {
+    const { viewport } = await logseq.App.getHostInfo()
+    if (viewport && typeof viewport === 'object' && !Array.isArray(viewport)) {
+      if ('width' in viewport && typeof viewport.width === 'number' && viewport.width > 0) hostWidth = viewport.width
+      if ('height' in viewport && typeof viewport.height === 'number' && viewport.height > 0) hostHeight = viewport.height
+    }
     opened.value = true
-    void logseq.UI.setPopupVisible('main', true)
-    void loadAssets()
+    await logseq.UI.setPopupVisible('main', true)
+    await loadAssets()
   }
 
   await logseq.App.registerToolbarItem(

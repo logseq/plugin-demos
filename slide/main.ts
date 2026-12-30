@@ -1,4 +1,4 @@
-import { logseq, ui } from '@logseq/libs'
+import { logseq, ui, type UiTree } from '@logseq/libs'
 
 /* A portable slide deck designed for the declarative host runtime.
 
@@ -12,6 +12,7 @@ import { logseq, ui } from '@logseq/libs'
 
 interface BlockNode {
   uuid?: string
+  title?: string
   content?: string
   children?: BlockNode[]
   collapsed?: boolean
@@ -154,14 +155,14 @@ function withoutHeadingMarker(line: string): string {
 }
 
 function titleOf(block: BlockNode, fallback: string): string {
-  const content = stripStructuralLines(String(block.content ?? ''))
+  const content = stripStructuralLines(String(block.content ?? block.title ?? ''))
   const first = content.split('\n').map((line) => line.trim()).find(Boolean) ?? ''
   const title = stripMarkup(withoutHeadingMarker(first))
   return title || fallback
 }
 
 function blockHidden(block: BlockNode): boolean {
-  const content = String(block.content ?? '').toLowerCase()
+  const content = String(block.content ?? block.title ?? '').toLowerCase()
   const props = block.properties ?? {}
   for (const key of Object.keys(props)) {
     const normalized = key.toLowerCase()
@@ -396,7 +397,7 @@ function linesToRenderBlocks(lines: string[], depth: number, output: RenderBlock
 
 function collectRenderBlocks(block: BlockNode, depth: number, output: RenderBlock[]): void {
   if (output.length >= MAX_RENDER_BLOCKS || blockHidden(block)) return
-  const content = stripStructuralLines(String(block.content ?? ''))
+  const content = stripStructuralLines(String(block.content ?? block.title ?? ''))
   if (displayTypeOf(block) === 'math') {
     const tex = content.trim()
     if (tex) output.push({ kind: 'math', tex, display: true, depth })
@@ -488,7 +489,9 @@ void logseq.ready(async () => {
     return THEMES[mode]
   }
 
+  let deckRoot: string | undefined
   async function loadDeck(rootBlockUuid?: string): Promise<void> {
+    deckRoot = rootBlockUuid
     loading.value = true
     error.value = ''
     overview.value = false
@@ -508,7 +511,7 @@ void logseq.ready(async () => {
       }
 
       const mapped: DeckSlide[] = []
-      if (!rootBlockUuid && includeTitleSlide.value) {
+      if (!rootBlockUuid && includeTitleSlide.value && roots.length > 0) {
         mapped.push({ key: 'cover', title, blocks: [], cover: true })
       }
       for (const root of roots) {
@@ -518,7 +521,7 @@ void logseq.ready(async () => {
       slides.value = mapped
       deckTitle.value = title
       index.value = 0
-      if (mapped.length === 0) error.value = 'No visible blocks are available for a deck.'
+      if (!mapped.some(slide => !slide.cover)) error.value = 'Add a visible block for each slide, then try again.'
     } catch (cause) {
       slides.value = []
       error.value = cause instanceof Error ? cause.message : String(cause)
@@ -553,14 +556,24 @@ void logseq.ready(async () => {
   void logseq.UI.onKey((event) => {
     if (event.ctrl || event.meta || event.alt) return
     const key = event.key
-    if (key === 'q') {
+    if (key === 'Escape') {
+      if (blackout.value) blackout.value = false
+      else if (help.value) help.value = false
+      else if (overview.value) overview.value = false
+      else closeDeck()
+    } else if (key === 'q') {
       closeDeck()
     } else if (key === 'b' || key === '.') {
       blackout.value = !blackout.value
+    } else if (blackout.value) {
+      return
     } else if (key === 'o') {
+      help.value = false
       overview.value = !overview.value
-    } else if (key === '?') {
+    } else if (key === '?' && !overview.value) {
       help.value = !help.value
+    } else if (help.value) {
+      return
     } else if (overview.value) {
       if (key === 'ArrowRight' || key === 'n' || key === ' ') next()
       else if (key === 'ArrowLeft' || key === 'p') previous()
@@ -576,7 +589,7 @@ void logseq.ready(async () => {
     }
   })
 
-  function renderTextBlock(block: Extract<RenderBlock, { kind: 'text' }>, activeTheme: Theme, bodySize: number): unknown {
+  function renderTextBlock(block: Extract<RenderBlock, { kind: 'text' }>, activeTheme: Theme, bodySize: number) {
     const headingSizes = [44, 38, 32, 28, 24, 22]
     const size = block.heading ? headingSizes[block.heading - 1] : bodySize
     const prefix = block.depth > 0 && !block.heading ? `${'  '.repeat(Math.min(block.depth, 3))}• ` : ''
@@ -589,7 +602,7 @@ void logseq.ready(async () => {
     })
   }
 
-  function renderBlock(block: RenderBlock, activeTheme: Theme, bodySize: number): unknown {
+  function renderBlock(block: RenderBlock, activeTheme: Theme, bodySize: number) {
     if (block.kind === 'text') return renderTextBlock(block, activeTheme, bodySize)
     if (block.kind === 'code') {
       return ui.column({
@@ -613,19 +626,17 @@ void logseq.ready(async () => {
     return ui.math({ tex: block.tex, display: block.display, color: activeTheme.foreground, fontSize: bodySize + 4 })
   }
 
-  function slideBody(slide: DeckSlide, activeTheme: Theme): unknown {
+  function slideBody(slide: DeckSlide, activeTheme: Theme) {
     const count = flattenCount(slide.blocks)
     const bodySize = (largeType.value ? 28 : 24) + (count <= 5 ? 4 : count <= 10 ? 0 : count <= 16 ? -3 : -6)
-    const content: unknown[] = []
+    const content: UiTree[] = []
 
     if (slide.cover) {
       content.push(ui.text({ content: slide.title, size: 58, weight: 750, color: activeTheme.foreground, align: 'center', lineHeight: 70 }))
       content.push(ui.text({ content: `${slides.value.length - 1} content slides`, size: 18, color: activeTheme.muted, align: 'center' }))
     } else {
       content.push(ui.text({ content: slide.title, size: 42, weight: 720, color: activeTheme.foreground, lineHeight: 52 }))
-      if (slide.blocks.length === 0) {
-        content.push(ui.text({ content: 'No nested content', size: bodySize, color: activeTheme.muted }))
-      } else {
+      if (slide.blocks.length) {
         for (const block of slide.blocks) content.push(renderBlock(block, activeTheme, bodySize))
         if (slide.blocks.length >= MAX_RENDER_BLOCKS) {
           content.push(ui.text({ content: '…', size: bodySize + 4, color: activeTheme.muted }))
@@ -636,7 +647,7 @@ void logseq.ready(async () => {
     return ui.column({ gap: slide.cover ? 18 : 16, widthViewport: 0.84, maxWidth: 980, cross: slide.cover ? 'center' : 'start', main: 'center' }, content)
   }
 
-  function progressRail(activeTheme: Theme): unknown {
+  function progressRail(activeTheme: Theme) {
     const total = Math.max(1, slides.value.length)
     const value = total <= 1 ? 1 : (index.value + 1) / total
     return ui.column({ gap: 4, widthViewport: 0.84 }, [
@@ -648,8 +659,11 @@ void logseq.ready(async () => {
     ])
   }
 
-  function overviewView(activeTheme: Theme): unknown {
-    const cards = slides.value.map((slide, cardIndex) => {
+  function overviewView(activeTheme: Theme) {
+    const pageSize = 12
+    const first = Math.floor(index.value / pageSize) * pageSize
+    const cards = slides.value.slice(first, first + pageSize).map((slide, offset) => {
+      const cardIndex = first + offset
       const selected = cardIndex === index.value
       return ui.button({
         label: `Open slide ${cardIndex + 1}: ${slide.title}`,
@@ -658,27 +672,32 @@ void logseq.ready(async () => {
           index.value = cardIndex
           overview.value = false
         },
-        children: [ui.column({ gap: 8, padding: 10, width: 220, height: 118, main: 'space-between' }, [
+        children: [ui.column({ gap: 8, padding: 10, width: 204, main: 'space-between' }, [
           ui.text({ content: String(cardIndex + 1).padStart(2, '0'), size: 12, weight: 700, color: selected ? '#ffffff' : activeTheme.accent }),
-          ui.text({ content: slide.title, size: 17, weight: 650, color: selected ? '#ffffff' : activeTheme.foreground, lineHeight: 23 }),
+          ui.text({ content: Array.from(slide.title).slice(0, 72).join(''), size: 17, weight: 650, color: selected ? '#ffffff' : activeTheme.foreground, lineHeight: 23 }),
           ui.text({ content: slide.cover ? 'Cover' : `${flattenCount(slide.blocks)} elements`, size: 11, color: selected ? '#e0edff' : activeTheme.muted }),
         ])],
       })
     })
 
     return ui.column({ gap: 18, padding: 28, widthViewport: 1, heightViewport: 1, background: activeTheme.background }, [
-      ui.row({ main: 'space-between', cross: 'center', widthViewport: 0.9 }, [
+      ui.row({ main: 'space-between', cross: 'center', gap: 8, flexWrap: true, widthViewport: 0.9 }, [
         ui.column({ gap: 2 }, [
           ui.text({ content: 'Slide overview', size: 26, weight: 720, color: activeTheme.foreground }),
           ui.text({ content: 'Choose a slide. Press O to return to the stage.', size: 13, color: activeTheme.muted }),
         ]),
         ui.button({ label: 'Back to stage', variant: 'outline', onPress: () => { overview.value = false } }),
       ]),
-      ui.scroll(ui.grid({ columns: 4, gap: 14, padding: 2 }, cards)),
+      ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
+        ...(first > 0 ? [ui.button({ label: 'Previous group', variant: 'outline', onPress: () => clampIndex(first - pageSize) })] : []),
+        ui.text({ content: `${first + 1}–${first + cards.length} of ${slides.value.length}`, size: 13, color: activeTheme.muted }),
+        ...(first + cards.length < slides.value.length ? [ui.button({ label: 'Next group', variant: 'outline', onPress: () => clampIndex(first + pageSize) })] : []),
+      ]),
+      ui.scroll(ui.row({ gap: 12, flexWrap: true, cross: 'start' }, cards)),
     ])
   }
 
-  function helpView(activeTheme: Theme): unknown {
+  function helpView(activeTheme: Theme) {
     const rows: Array<[string, string]> = [
       ['Space / → / N', 'Next slide'],
       ['← / P', 'Previous slide'],
@@ -688,7 +707,7 @@ void logseq.ready(async () => {
       ['Q', 'End presentation'],
       ['?', 'Toggle this help'],
     ]
-    return ui.column({ gap: 12, padding: 22, width: 430, background: activeTheme.panel, borderColor: activeTheme.subtle, borderWidth: 1, cornerRadius: 14, shadow: true }, [
+    return ui.column({ gap: 12, padding: 22, widthViewport: 0.9, maxWidth: 430, background: activeTheme.panel, borderColor: activeTheme.subtle, borderWidth: 1, cornerRadius: 14, shadow: true }, [
       ui.text({ content: 'Presentation controls', size: 21, weight: 720, color: activeTheme.foreground }),
       ...rows.map(([keys, action]) =>
         ui.row({ main: 'space-between', gap: 16 }, [
@@ -713,6 +732,7 @@ void logseq.ready(async () => {
       return ui.column({ widthViewport: 1, heightViewport: 1, background: activeTheme.background, main: 'center', cross: 'center', gap: 14 }, [
         ui.text({ content: 'Could not create the deck', size: 28, weight: 700, color: activeTheme.foreground }),
         ui.text({ content: error.value, size: 15, color: activeTheme.muted }),
+        ui.button({ label: 'Try again', variant: 'primary', onPress: () => openDeck(deckRoot) }),
         ui.button({ label: 'Close', variant: 'outline', onPress: closeDeck }),
       ])
     }
@@ -733,7 +753,7 @@ void logseq.ready(async () => {
       ? slideBody(slide, activeTheme)
       : ui.text({ content: 'This page has no slides.', size: 22, color: activeTheme.muted })
 
-    const controls = ui.row({ gap: 6, padding: 14 }, [
+    const controls = ui.row({ gap: 6, padding: 14, flexWrap: true }, [
       ui.button({ label: '←', variant: 'ghost', onPress: previous }),
       ui.button({ label: '→', variant: 'ghost', onPress: next }),
       ui.button({ label: 'Overview', variant: 'ghost', onPress: () => { overview.value = true } }),
@@ -752,7 +772,7 @@ void logseq.ready(async () => {
 
   await logseq.App.registerToolbarItem(
     { key: 'slide-present', label: 'Present page as slides', icon: 'presentation' },
-    () => void openDeck()
+    () => openDeck()
   )
 
   await logseq.App.registerShortcut(
@@ -767,8 +787,8 @@ void logseq.ready(async () => {
 
   await logseq.Commands.registerEditorCommand(
     { key: 'slide-present-page', label: 'Slides: present page' },
-    () => {
-      void openDeck(undefined, true)
+    async () => {
+      await openDeck(undefined, true)
       return []
     }
   )
@@ -777,7 +797,7 @@ void logseq.ready(async () => {
     { key: 'slide-present-block', label: 'Present block as slides' },
     (event) => {
       const uuid = typeof event?.blockUuid === 'string' ? event.blockUuid : undefined
-      void openDeck(uuid, true)
+      return openDeck(uuid, true)
     }
   )
 

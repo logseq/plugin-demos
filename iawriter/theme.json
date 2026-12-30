@@ -257,8 +257,8 @@
         },
         "text": {
           "primary": "#222222",
-          "secondary": "#6E6E6E",
-          "muted": "#9B9B9B",
+          "secondary": "#5B5B5B",
+          "muted": "#63686B",
           "title": "#222222",
           "sidebar": "#6E6E6E"
         },
@@ -267,20 +267,14 @@
           "secondary": "#EDEDED",
           "tertiary": "#2222220D",
           "guide": "#22222212",
-          "focus": "#283C504C"
+          "focus": "#53616B"
         },
         "accent": {
-          "primary": "#818C98",
-          "hover": {
-            "type": "ref",
-            "token": "scales.accent.10"
-          },
-          "active": {
-            "type": "ref",
-            "token": "scales.accent.11"
-          },
+          "primary": "#53616B",
+          "hover": "#3F484E",
+          "active": "#3F484E",
           "onAccent": "#FFFFFF",
-          "onActive": "#3F484E"
+          "onActive": "#FFFFFF"
         },
         "interaction": {
           "rest": "#283C500D",
@@ -289,7 +283,7 @@
           "selectionBackground": "#C5E4F4",
           "selectionText": "#222222",
           "blockHighlight": "#A9D7EF",
-          "focusRing": "#283C504C"
+          "focusRing": "#53616B"
         },
         "chrome": {
           "menuHover": "#ECECEC",
@@ -299,16 +293,16 @@
         },
         "editor": {
           "link": "#222222",
-          "linkHover": "#222222",
+          "linkHover": "#53616B",
           "linkRef": "#222222",
-          "linkRefHover": "#222222",
+          "linkRefHover": "#53616B",
           "blockRef": "#222222",
           "bracket": "#6E6E6E",
           "decoration": "#C2C2C2",
           "decorationHover": "#6E6E6E",
           "heading": "#222222",
-          "tagText": "#9B9B9B",
-          "tagHover": "#6E6E6E",
+          "tagText": "#63686B",
+          "tagHover": "#3F484E",
           "tagBackground": "#00000000",
           "tagBorder": "#00000000",
           "bullet": "#C2C2C2",
@@ -326,24 +320,25 @@
           "inlineCodeBackground": "#ECECEC",
           "markText": "#222222",
           "markBackground": "#FFF1A8",
-          "checkboxCheck": "#9B9B9B",
-          "checkboxBorder": "#C2C2C2",
-          "checkboxFill": {
-            "type": "ref",
-            "token": "colors.accent.active"
-          },
-          "caret": "#00C5FF",
+          "checkboxCheck": "#FFFFFF",
+          "checkboxBorder": "#63686B",
+          "checkboxFill": "#53616B",
+          "caret": "#007C9E",
           "codeCaretWidth": {
             "px": 2
-          }
+          },
+          "codeText": "#222222",
+          "codeBackground": "#EFEFEF",
+          "codeLineNumber": "#63686B",
+          "codeActiveLine": "#E6E6E6"
         },
         "property": {
-          "keyText": "#6E6E6E",
+          "keyText": "#63686B",
           "valueText": "#222222",
           "background": "#EFEFEF",
           "pageBackground": "#EFEFEF",
           "border": "#EDEDED",
-          "pillText": "#6E6E6E",
+          "pillText": "#63686B",
           "pillBackground": "#00000000",
           "pillBorder": "#00000000"
         },
@@ -411,8 +406,8 @@
         },
         "text": {
           "primary": "#D0D0D0",
-          "secondary": "#A0A0A0",
-          "muted": "#6E6E6E",
+          "secondary": "#A8A8A8",
+          "muted": "#93989C",
           "title": "#D0D0D0",
           "sidebar": "#A0A0A0"
         },
@@ -421,20 +416,14 @@
           "secondary": "#262626",
           "tertiary": "#E6E6E60D",
           "guide": "#E6E6E614",
-          "focus": "#B4C8D759"
+          "focus": "#AABAC5"
         },
         "accent": {
-          "primary": "#484C51",
-          "hover": {
-            "type": "ref",
-            "token": "scales.accent.10"
-          },
-          "active": {
-            "type": "ref",
-            "token": "scales.accent.11"
-          },
-          "onAccent": "#E6E6E6",
-          "onActive": "#C2CCD2"
+          "primary": "#AABAC5",
+          "hover": "#C2CCD2",
+          "active": "#C2CCD2",
+          "onAccent": "#1A1A1A",
+          "onActive": "#1A1A1A"
         },
         "interaction": {
           "rest": "#B4C8D70F",
@@ -443,7 +432,7 @@
           "selectionBackground": "#234E58",
           "selectionText": "#E6E6E6",
           "blockHighlight": "#1A3A42",
-          "focusRing": "#B4C8D759"
+          "focusRing": "#AABAC5"
         },
         "chrome": {
           "menuHover": "#262626",
@@ -453,16 +442,16 @@
         },
         "editor": {
           "link": "#D0D0D0",
-          "linkHover": "#D0D0D0",
+          "linkHover": "#AABAC5",
           "linkRef": "#D0D0D0",
-          "linkRefHover": "#D0D0D0",
+          "linkRefHover": "#AABAC5",
           "blockRef": "#D0D0D0",
           "bracket": "#A0A0A0",
           "decoration": "#555555",
           "decorationHover": "#A0A0A0",
           "heading": "#D0D0D0",
-          "tagText": "#6E6E6E",
-          "tagHover": "#A0A0A0",
+          "tagText": "#93989C",
+          "tagHover": "#C2CCD2",
           "tagBackground": "#00000000",
           "tagBorder": "#00000000",
           "bullet": "#555555",
@@ -480,16 +469,17 @@
           "inlineCodeBackground": "#262626",
           "markText": "#D0D0D0",
           "markBackground": "#5C5326",
-          "checkboxCheck": "#6E6E6E",
-          "checkboxBorder": "#555555",
-          "checkboxFill": {
-            "type": "ref",
-            "token": "colors.accent.active"
-          },
-          "caret": "#00C5FF",
+          "checkboxCheck": "#1A1A1A",
+          "checkboxBorder": "#93989C",
+          "checkboxFill": "#AABAC5",
+          "caret": "#42CCFF",
           "codeCaretWidth": {
             "px": 2
-          }
+          },
+          "codeText": "#D0D0D0",
+          "codeBackground": "#141414",
+          "codeLineNumber": "#93989C",
+          "codeActiveLine": "#262626"
         },
         "property": {
           "keyText": "#A0A0A0",

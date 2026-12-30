@@ -1,4 +1,4 @@
-import { logseq, ui } from '@logseq/libs'
+import { logseq, ui, type UiTree } from '@logseq/libs'
 
 /* A block-oriented notebook bridge. The portable runtime deliberately has no
    subprocess or WebAssembly API, so execution is delegated to an explicit
@@ -22,7 +22,6 @@ const TEXT = '#e2e8f0'
 const MUTED = '#94a3b8'
 const SURFACE = '#0f172a'
 const BORDER = '#334155'
-const ACCENT = '#2563eb'
 
 const examples: Record<Language, string> = {
   python: 'total = sum(range(1, 11))\nprint(f"sum 1..10 = {total}")\nprint({"language": "python", "rows": 3})',
@@ -108,6 +107,7 @@ void logseq.ready(async () => {
   const source = logseq.state('')
   const sourceLabel = logseq.state('No source loaded')
   const sourceUuid = logseq.state('')
+  let example = false
   const language = logseq.state<Language>('python')
   const output = logseq.state('')
   const outputOk = logseq.state(false)
@@ -145,7 +145,7 @@ void logseq.ready(async () => {
     return themeMode.value === 'dark' ? TEXT : '#1e293b'
   }
 
-  function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline', accessibilityLabel = label): unknown {
+  function labeledButton(label: string, onPress: () => void, variant: 'primary' | 'outline' | 'ghost' = 'outline', accessibilityLabel = label): UiTree {
     return ui.button({
       label: accessibilityLabel,
       variant,
@@ -175,7 +175,7 @@ void logseq.ready(async () => {
 
   function findCodeBlock(blocks: any[]): any | null {
     for (const block of blocks ?? []) {
-      const parsed = extraction(text(block?.content))
+      const parsed = extraction(text(block?.content ?? block?.title))
       if (parsed.language) return block
       const child = findCodeBlock(block?.children ?? [])
       if (child) return child
@@ -184,15 +184,16 @@ void logseq.ready(async () => {
   }
 
   async function loadCurrentBlock(): Promise<void> {
+    if (running.value) return
     try {
       let block = await logseq.Editor.getCurrentBlock() as any
       let fallbackUsed = false
-      if (!text(block?.content).trim()) {
+      if (!text(block?.content ?? block?.title).trim()) {
         const tree = await logseq.Editor.getCurrentPageBlocksTree() as any[]
         block = findCodeBlock(tree)
         fallbackUsed = true
       }
-      const content = text(block?.content).trim()
+      const content = text(block?.content ?? block?.title).trim()
       if (!content) {
         status.value = 'No focused or page code block was found. Add a fenced code block to the page, then reload.'
         return
@@ -203,6 +204,7 @@ void logseq.ready(async () => {
         return
       }
       clearResultState()
+      example = false
       source.value = parsed.code
       sourceUuid.value = text(block?.uuid)
       if (parsed.language) language.value = parsed.language
@@ -214,6 +216,8 @@ void logseq.ready(async () => {
   }
 
   function loadExample(): void {
+    if (running.value) return
+    example = true
     source.value = examples[language.value]
     sourceUuid.value = ''
     sourceLabel.value = `${language.value[0].toUpperCase()}${language.value.slice(1)} example`
@@ -242,6 +246,10 @@ void logseq.ready(async () => {
     status.value = `Running ${runLanguage}…`
     try {
       const { base, token } = await executorConfig()
+      if (!token) {
+        status.value = 'Set the shared token in plugin settings before running code.'
+        return
+      }
       const response = await logseq.Network.fetch({
         url: `${base}/execute`,
         method: 'POST',
@@ -286,21 +294,24 @@ void logseq.ready(async () => {
     }
   }
 
-  function languageButton(kind: Language, label: string): unknown {
+  function languageButton(kind: Language, label: string): UiTree {
     return labeledButton(label, () => {
+      if (language.value === kind || running.value) return
       language.value = kind
+      if (example) return loadExample()
+      clearResultState()
       status.value = `${label} selected.`
     }, language.value === kind ? 'primary' : 'outline', `Use ${label}`)
   }
 
-  function sourceCard(): unknown {
+  function sourceCard(): UiTree {
     return ui.column({ gap: 10, padding: 14, background: cardSurface(), borderColor: line(), borderWidth: 1, cornerRadius: 16 }, [
-      ui.row({ main: 'space-between', cross: 'center' }, [
-        ui.text({ content: 'SOURCE CELL', size: 10, weight: 750, color: soft() }),
+      ui.row({ main: 'space-between', cross: 'center', flexWrap: true }, [
+        ui.text({ content: 'Source', size: 14, weight: 650, color: soft() }),
         ui.text({ content: sourceLabel.value, size: 11, color: soft() }),
       ]),
       ui.column({ height: 126, padding: 12, background: codeSurface(), borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
-        ui.text({ content: source.value ? clip(source.value, 700) : 'No code loaded.', size: 12, color: source.value ? codeInk() : soft(), mono: true, lineHeight: 17 }),
+        ui.scroll(ui.text({ content: source.value || 'No code loaded.', size: 12, color: source.value ? codeInk() : soft(), mono: true, lineHeight: 17 })),
       ]),
       ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
         labeledButton('Load block', () => void loadCurrentBlock(), 'outline', 'Load current block'),
@@ -313,7 +324,7 @@ void logseq.ready(async () => {
     ])
   }
 
-  function outputCard(): unknown {
+  function outputCard(): UiTree {
     const dark = themeMode.value === 'dark'
     const statusColor = running.value
       ? dark ? '#93c5fd' : '#1d4ed8'
@@ -323,16 +334,16 @@ void logseq.ready(async () => {
           : danger()
         : soft()
     return ui.column({ gap: 10, padding: 14, background: cardSurface(), borderColor: line(), borderWidth: 1, cornerRadius: 16 }, [
-      ui.row({ main: 'space-between', cross: 'center' }, [
-        ui.text({ content: 'OUTPUT', size: 10, weight: 750, color: soft() }),
+      ui.row({ main: 'space-between', cross: 'center', flexWrap: true }, [
+        ui.text({ content: 'Output', size: 14, weight: 650, color: soft() }),
         ui.text({ content: running.value ? 'running' : hasOutput.value ? outputOk.value ? 'success' : 'error' : 'idle', size: 11, weight: 700, color: statusColor }),
       ]),
       ui.column({ height: 148, padding: 12, background: codeSurface(), borderColor: line(), borderWidth: 1, cornerRadius: 12 }, [
-        ui.text({ content: output.value || 'Run a snippet to see stdout, errors, exit status, and elapsed time here.', size: 12, color: output.value ? codeInk() : soft(), mono: true, lineHeight: 17 }),
+        ui.scroll(ui.text({ content: output.value || 'Run a snippet to see stdout, errors, exit status, and elapsed time here.', size: 12, color: output.value ? codeInk() : soft(), mono: true, lineHeight: 17 })),
       ]),
-      ui.row({ gap: 8, cross: 'center' }, [
-        labeledButton('Append result block', () => void appendOutput(), 'outline', 'Append result block'),
-      ]),
+      ...(hasOutput.value && outputOk.value && sourceUuid.value
+        ? [labeledButton('Append result block', () => void appendOutput())]
+        : []),
     ])
   }
 
@@ -348,12 +359,12 @@ void logseq.ready(async () => {
     if (mode) themeMode.value = mode
   })
 
-  await logseq.UI.popup({ key: 'main', title: 'Language REPL', width: 0.44, height: 0.68, chrome: 'framed' }, () => {
-    return ui.column({ gap: 12, padding: 4 }, [
+  await logseq.UI.popup({ key: 'main', title: 'Language REPL', width: 0.56, height: 0.84, chrome: 'framed' }, () => {
+    return ui.scroll(ui.column({ gap: 12, padding: 4 }, [
       ui.text({ content: status.value, size: 12, color: status.value.includes('unavailable') || status.value.includes('failed') ? danger() : soft(), lineHeight: 17 }),
       sourceCard(),
       ui.row({ main: 'space-between', cross: 'center', flexWrap: true }, [
-        ui.row({ gap: 8, cross: 'center' }, [
+        ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
           languageButton('python', 'Python'),
           languageButton('clojure', 'Clojure'),
           languageButton('ocaml', 'OCaml'),
@@ -362,12 +373,12 @@ void logseq.ready(async () => {
       ]),
       outputCard(),
       ui.text({
-        content: 'Runs through the configured local executor; start only one you trust.',
+        content: 'Only run code you trust. The local executor runs it on this computer.',
         size: 11,
         color: soft(),
         lineHeight: 16,
       }),
-    ])
+    ]))
   })
 
   async function open(): Promise<void> {
