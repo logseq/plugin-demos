@@ -127,6 +127,11 @@ single-file HTML apps running in a sandboxed iframe/native webview,
 talking to the host over the typed plugin protocol via
 `shared/logseq-webview-sdk.js`. Both store scene files in the graph
 `assets/whiteboards/` directory and can embed logseq page/block cards
-that navigate back into the host graph. Build with
-`./build-webview.sh`, then copy `*/dist/` into the app's
+that navigate back into the host graph. Each manifest declares its file
+extension in `assetTypes` and omits `create` to keep the slash menu unchanged.
+Open a board from Plugins or select an existing asset preview.
+
+Run `./build-webview.sh` to produce each package. For a native host with
+WebView support, install the contents of each `dist/` directory under
+`~/.logseq/plugins/<id>/`. For the web build, stage the same files under
 `static/plugins/<id>/`.
