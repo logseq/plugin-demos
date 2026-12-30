@@ -1,0 +1,40 @@
+{
+  "id": "knowledge-cosmos",
+  "name": "Knowledge Cosmos",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": [
+    "editor-command",
+    "editor-read",
+    "graph-read",
+    "db-query",
+    "network"
+  ],
+  "description": "An explorable knowledge-world museum where pages become landmarks, links become stargate roads, journals become history comets, and content-aware guides narrate selected ideas.",
+  "settings": [
+    {
+      "key": "baseUrl",
+      "type": "string",
+      "title": "OpenAI-compatible base URL",
+      "description": "Optional. Empty uses offline content-derived guide voices."
+    },
+    {
+      "key": "model",
+      "type": "string",
+      "title": "Model",
+      "default": "llama3.1"
+    },
+    {
+      "key": "apiKey",
+      "type": "string",
+      "title": "API key",
+      "description": "Optional API key for hosted OpenAI-compatible providers. Local Ollama normally leaves this empty."
+    }
+  ],
+  "network": {
+    "domains": [
+      "*"
+    ],
+    "privateNetwork": true
+  }
+}

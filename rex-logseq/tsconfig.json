@@ -1,0 +1,5 @@
+{
+  "extends": "../../logseq/libs/tsconfig.quickjs.json",
+  "compilerOptions": { "rootDir": "../.." },
+  "include": ["main.ts"]
+}

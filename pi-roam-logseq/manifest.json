@@ -1,0 +1,16 @@
+{
+  "id": "pi-roam-logseq",
+  "name": "Pi Roam",
+  "version": "1.0.0",
+  "main": "main.mjs",
+  "description": "Read and reply to conversations on a local Pi Roam server.",
+  "capabilities": [
+    "editor-command",
+    "local-services"
+  ],
+  "localServices": {
+    "commands": [
+      "pi-roam-client"
+    ]
+  }
+}

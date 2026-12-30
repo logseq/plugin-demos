@@ -7,6 +7,12 @@ native desktop app today, and the same artifact is designed to run in
 the web app (WASM runtime) and mobile without repackaging. Theme packages
 are data-only token documents and never create a QuickJS runtime.
 
+## Native session clients
+
+[Agents](logseq-agents/README.md) combines [Rex terminals](rex-logseq/README.md)
+and [Pi Roam conversations](pi-roam-logseq/README.md). These three bundles
+use Native-only process access and require explicit local approval.
+
 ## Layout
 
 One directory per plugin, each self-contained:
@@ -66,6 +72,7 @@ serving both files.
 ## Plugins
 
 - [`waterfall`](waterfall/) — arrange native note cards in one to four columns using host measurements and a plugin-defined layout.
+- [Herdr](herdr-logseq/) — chat with Herdr Core sessions in a native split pane. Input is opt-in and conversations stay out of the graph.
 - [`herdr-agents`](herdr-agents/) — live `#Agent` blocks with nested children and Lead conversations through native comments.
 - `hello-panel` — exercises the full vertical slice: panel surface,
   declarative tree with live updates, editor command, settings schema
@@ -76,6 +83,7 @@ serving both files.
   backdrop-material tokens.
 - `iawriter` — data-only typography-centered port with bundled iA Writer
   font assets and license files.
+- [`intelligent-ui`](intelligent-ui/) — group simple query results locally by page or optionally by topic with ChatGPT.
 - `ai-assistant` — OpenAI-compatible streaming chat over explicitly captured
   selected blocks or the current page, using the host-mediated network
   capability.

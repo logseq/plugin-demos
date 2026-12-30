@@ -1,0 +1,49 @@
+name: Herdr client
+on:
+  push:
+    branches: [master]
+    paths: ['herdr-logseq/**', 'shared/vite.quickjs.config.mjs', 'package*.json', '.github/workflows/herdr-logseq.yml']
+  pull_request:
+    paths: ['herdr-logseq/**', 'shared/vite.quickjs.config.mjs', 'package*.json', '.github/workflows/herdr-logseq.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: plugin-demos
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: logseq/logseq
+          ref: 41e4b0ff495b96f081680b5240942bb0a5d5f403
+          path: logseq
+          sparse-checkout: libs
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: plugin-demos
+      - name: Check types, build and exercise the bundled client
+        working-directory: plugin-demos/herdr-logseq
+        run: |
+          npx --yes --package=typescript@5.9.3 tsc -p .
+          ../node_modules/.bin/vite build
+          node --test ./*.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: herdr-logseq
+          if-no-files-found: error
+          path: |
+            plugin-demos/herdr-logseq/manifest.json
+            plugin-demos/herdr-logseq/main.mjs
+            plugin-demos/herdr-logseq/bridge.mjs
+            plugin-demos/herdr-logseq/core.mjs
+            plugin-demos/herdr-logseq/rpc.mjs
+            plugin-demos/herdr-logseq/README.md

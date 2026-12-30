@@ -1,0 +1,39 @@
+{
+  "id": "agent-steward",
+  "name": "Agent Steward",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": [
+    "editor-command",
+    "editor-read",
+    "graph-read",
+    "db-query",
+    "graph-write",
+    "network"
+  ],
+  "network": {
+    "domains": ["*"],
+    "privateNetwork": true
+  },
+  "description": "A review-first multi-agent knowledge steward for graph hygiene, journal insight, and entity maintenance.",
+  "settings": [
+    {
+      "key": "baseUrl",
+      "type": "string",
+      "title": "OpenAI-compatible base URL",
+      "default": "http://127.0.0.1:11434/v1"
+    },
+    {
+      "key": "model",
+      "type": "string",
+      "title": "Model",
+      "default": "llama3.1"
+    },
+    {
+      "key": "apiKey",
+      "type": "string",
+      "title": "API key",
+      "description": "Optional API key for hosted OpenAI-compatible providers. Local Ollama normally leaves this empty."
+    }
+  ]
+}

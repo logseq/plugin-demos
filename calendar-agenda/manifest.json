@@ -1,0 +1,8 @@
+{
+  "id": "calendar-agenda",
+  "name": "Calendar Agenda",
+  "version": "0.1.0",
+  "main": "main.mjs",
+  "capabilities": ["editor-command", "editor-read", "graph-read", "db-query", "graph-write"],
+  "description": "A month calendar and day agenda for DB tasks, deadlines, schedules, and journals."
+}
