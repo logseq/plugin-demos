@@ -50,22 +50,36 @@ const TITLE_CHUNK_SIZE = 240
 const FIT_WIDTH = 1120
 const FIT_HEIGHT = 680
 const UUID_PATTERN = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/
-const EDGE_COLOR = '#33415566'
-const EDGE_ACTIVE = '#7dd3fc'
-const NODE_COLOR = '#22d3ee'
-const NODE_NEIGHBOR = '#c4b5fd'
-const NODE_CENTER = '#fbbf24'
-const NODE_HUB = '#f472b6'
-const TEXT_COLOR = '#e2e8f0'
-const MUTED_COLOR = '#94a3b8'
-const BACKGROUND = '#020617'
-const GLASS = '#0f172acc'
-const GLASS_LINE = '#33415580'
-const CONTROL_SURFACE = '#f8fafced'
-const CONTROL_LINE = '#cbd5e1'
-const CONTROL_TEXT = '#0f172a'
-const CONTROL_MUTED = '#64748b'
-const CONTROL_INSET = '#e2e8f0'
+const JOURNAL_TITLE_PATTERN = /^(?:\d{4}[-_/]\d{2}[-_/]\d{2}|\d{4}年\d{1,2}月\d{1,2}日|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?,\s+\d{4})$/i
+const DEFAULT_LINK_DISTANCE = 0.35
+
+function isJournalTitle(title: string): boolean {
+  return JOURNAL_TITLE_PATTERN.test(title.trim())
+}
+
+function linkDistanceScale(normalized: number): number {
+  const clamped = Math.max(0, Math.min(1, normalized))
+  return 0.65 + clamped * 1.0
+}
+const EDGE_COLOR = 'border'
+const EDGE_ACTIVE = 'primary'
+const NODE_REGULAR = '#3b82f6'
+const NODE_NEIGHBOR = '#10b981'
+const NODE_CENTER = '#f59e0b'
+const NODE_HUB = '#8b5cf6'
+const NODE_ACTIVE = '#0ea5e9'
+const NODE_DIMMED = 'border'
+const NODE_STROKE = 'background'
+const NODE_ACTIVE_STROKE = 'foreground'
+const CANVAS_BG = 'background'
+const SURFACE_BG = 'card'
+const INSET_BG = 'secondary'
+const BORDER_COLOR = 'border'
+const TEXT_COLOR = 'foreground'
+const MUTED_COLOR = 'muted-foreground'
+const ACCENT_COLOR = 'primary'
+const ERROR_COLOR = 'destructive'
+const MAX_DETAIL_NEIGHBORS = 5
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value : ''
@@ -98,8 +112,40 @@ function edgeKey(a: string, b: string): string {
   return a < b ? `${a}->${b}` : `${b}->${a}`
 }
 
-function layoutGraph(ids: string[], degrees: Record<string, number>, edges: GraphEdge[], centerId: string): GraphNode[] {
+function layoutGraph(
+  ids: string[],
+  degrees: Record<string, number>,
+  edges: GraphEdge[],
+  centerId: string,
+  options: { gridLayout?: boolean; distanceScale?: number } = {},
+): GraphNode[] {
   const count = ids.length
+  const distanceScale = options.distanceScale ?? 1
+  const sorted = [...ids].sort((a, b) => (degrees[b] ?? 0) - (degrees[a] ?? 0) || a.localeCompare(b))
+
+  if (options.gridLayout) {
+    const ordered = centerId && ids.includes(centerId)
+      ? [centerId, ...sorted.filter((id) => id !== centerId)]
+      : sorted
+    const cols = Math.max(1, Math.ceil(Math.sqrt(count)))
+    const rows = Math.max(1, Math.ceil(count / cols))
+    const spacing = Math.round(96 * distanceScale)
+    const originX = -((cols - 1) * spacing) / 2
+    const originY = -((rows - 1) * spacing) / 2
+    return ordered.map((id, index) => {
+      const col = index % cols
+      const row = Math.floor(index / cols)
+      return {
+        id,
+        title: id,
+        degree: degrees[id] ?? 0,
+        x: originX + col * spacing,
+        y: originY + row * spacing,
+        radius: 5 + Math.min(11, Math.sqrt(degrees[id] ?? 0) * 2.3) + (id === centerId ? 2 : 0),
+      }
+    })
+  }
+
   const random = randomFactory(hashSeed(ids.join('|')))
   const indexById = new Map<string, number>()
   ids.forEach((id, index) => indexById.set(id, index))
@@ -109,7 +155,6 @@ function layoutGraph(ids: string[], degrees: Record<string, number>, edges: Grap
      force simulation. High-degree anchors receive stable sectors; their
      neighbors cluster around those sectors, which keeps relationship structure
      legible and makes even a 10k-page scan open immediately after capping. */
-  const sorted = [...ids].sort((a, b) => (degrees[b] ?? 0) - (degrees[a] ?? 0) || a.localeCompare(b))
   const center = centerId && indexById.has(centerId) ? centerId : ''
   const hubCount = Math.max(2, Math.min(10, Math.round(Math.sqrt(Math.max(1, count)))))
   const hubs = sorted.filter((id) => id !== center).slice(0, hubCount)
@@ -127,8 +172,8 @@ function layoutGraph(ids: string[], degrees: Record<string, number>, edges: Grap
     adjacency.get(edge.target)!.push(edge.source)
   }
 
-  const innerRadius = 150 + Math.sqrt(count) * 10
-  const outerRadius = 285 + Math.sqrt(count) * 15
+  const innerRadius = (165 + Math.sqrt(count) * 12) * distanceScale
+  const outerRadius = (310 + Math.sqrt(count) * 18) * distanceScale
   return ids.map((id, index) => {
     let x = 0
     let y = 0
@@ -149,9 +194,9 @@ function layoutGraph(ids: string[], degrees: Record<string, number>, edges: Grap
           }
         }
         const sector = anchor ? anchorAngle.get(anchor) ?? 0 : Math.PI * 2 * ((index * 0.61803398875) % 1)
-        const jitter = (random() - 0.5) * (anchor ? 0.42 : 0.18)
-        const radialJitter = (random() - 0.5) * 72
-        const degreeLift = Math.min(46, Math.sqrt(Math.max(0, degrees[id] ?? 0)) * 9)
+        const jitter = (random() - 0.5) * (anchor ? 0.44 : 0.2)
+        const radialJitter = (random() - 0.5) * 80 * distanceScale
+        const degreeLift = Math.min(50, Math.sqrt(Math.max(0, degrees[id] ?? 0)) * 9) * distanceScale
         const radius = outerRadius + radialJitter - degreeLift
         const angle = sector + jitter
         x = Math.cos(angle) * radius
@@ -164,32 +209,31 @@ function layoutGraph(ids: string[], degrees: Record<string, number>, edges: Grap
       degree: degrees[id] ?? 0,
       x,
       y,
-      radius: 5 + Math.min(10, Math.sqrt(degrees[id] ?? 0) * 2.2),
+      radius: 5 + Math.min(11, Math.sqrt(degrees[id] ?? 0) * 2.3) + (id === center ? 2 : 0),
     }
   })
 }
 
 function segmentButton(label: string, active: boolean, onPress: () => void) {
-  return ui.button({ label, variant: active ? 'primary' : 'outline', onPress })
-}
-
-function segmentedControl(children: ReturnType<typeof segmentButton>[]) {
-  return ui.row({
-    gap: 2,
-    padding: 2,
-    cross: 'center',
-    background: CONTROL_INSET,
-    borderColor: CONTROL_LINE,
-    borderWidth: 1,
-    cornerRadius: 10,
-  }, children)
+  return ui.button({ label, variant: active ? 'primary' : 'ghost', onPress })
 }
 
 function controlDivider() {
-  return ui.row({ width: 1, height: 22, background: CONTROL_LINE }, [])
+  return ui.row({ width: 1, height: 18, background: BORDER_COLOR }, [])
 }
 
-function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode: 'local' | 'global', depth: 1 | 2, query: string, globalDegrees?: Map<string, number>, scannedNodes = 0, pinnedSelection?: Set<string>): GraphModel {
+function buildModel(
+  rows: RawEdge[],
+  centerId: string,
+  centerTitle: string,
+  mode: 'local' | 'global',
+  depth: 1 | 2,
+  query: string,
+  globalDegrees?: Map<string, number>,
+  scannedNodes = 0,
+  pinnedSelection?: Set<string>,
+  options: { showJournals?: boolean; gridLayout?: boolean; distanceScale?: number } = {},
+): GraphModel {
   const titles: Record<string, string> = {}
   const degrees: Record<string, number> = {}
   const unique = new Map<string, GraphEdge>()
@@ -241,6 +285,14 @@ function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode
     }
   } else {
     for (const id of Object.keys(titles)) candidateIds.add(id)
+  }
+
+  const showJournals = options.showJournals !== false
+  if (!showJournals) {
+    for (const id of [...candidateIds]) {
+      if (mode === 'local' && id === centerId) continue
+      if (isJournalTitle(titles[id] ?? '')) candidateIds.delete(id)
+    }
   }
 
   const needle = query.trim().toLowerCase()
@@ -311,7 +363,10 @@ function buildModel(rows: RawEdge[], centerId: string, centerTitle: string, mode
     visibleEdges = visibleEdges.slice(0, MAX_EDGES)
   }
 
-  const nodes = layoutGraph(selected, degrees, visibleEdges, centerId)
+  const nodes = layoutGraph(selected, degrees, visibleEdges, centerId, {
+    gridLayout: options.gridLayout,
+    distanceScale: options.distanceScale,
+  })
   for (const node of nodes) {
     node.title = titles[node.id] ?? node.id
     node.distance = distances.get(node.id)
@@ -336,9 +391,41 @@ void logseq.ready(async () => {
   const mode = logseq.state<'local' | 'global'>('local')
   const depth = logseq.state<1 | 2>(1)
   const query = logseq.state('')
+  const showJournals = logseq.state(false)
+  const gridLayout = logseq.state(false)
+  const linkDistance = logseq.state(DEFAULT_LINK_DISTANCE)
   const controlsOpen = logseq.state(false)
+  const fallbackNotice = logseq.state('')
+  const pinnedCenter = logseq.state<{ id: string; title: string } | null>(null)
   let refreshPending = false
-  const hovered = logseq.state<string | null>(null)
+  let pendingAutoFallback = false
+  let cachedGraphModel: GraphModel | null = null
+  let cachedAdjacency = new Map<string, Set<string>>()
+  let cachedNodeById = new Map<string, GraphNode>()
+  let cachedSortedNodeIds: string[] = []
+
+  function graphIndexFor(data: GraphModel) {
+    if (cachedGraphModel === data) {
+      return { adjacency: cachedAdjacency, nodeById: cachedNodeById, sortedNodeIds: cachedSortedNodeIds }
+    }
+    const adjacency = new Map<string, Set<string>>()
+    const nodeById = new Map<string, GraphNode>()
+    for (const node of data.nodes) nodeById.set(node.id, node)
+    for (const edge of data.edges) {
+      if (!adjacency.has(edge.source)) adjacency.set(edge.source, new Set())
+      if (!adjacency.has(edge.target)) adjacency.set(edge.target, new Set())
+      adjacency.get(edge.source)!.add(edge.target)
+      adjacency.get(edge.target)!.add(edge.source)
+    }
+    const sortedNodeIds = [...data.nodes]
+      .sort((a, b) => b.degree - a.degree || a.title.localeCompare(b.title))
+      .map((node) => node.id)
+    cachedGraphModel = data
+    cachedAdjacency = adjacency
+    cachedNodeById = nodeById
+    cachedSortedNodeIds = sortedNodeIds
+    return { adjacency, nodeById, sortedNodeIds }
+  }
   const selectedNode = logseq.state<string | null>(null)
   const zoomBucket = logseq.state(1)
   const viewVersion = logseq.state(0)
@@ -884,31 +971,70 @@ void logseq.ready(async () => {
     return { rows: material.rows, degrees, scannedNodes: endpointFrequency.size }
   }
 
-  async function refresh(): Promise<void> {
+  async function refresh(options: { allowAutoFallback?: boolean } = {}): Promise<void> {
     if (loading.value) {
       refreshPending = true
+      pendingAutoFallback = pendingAutoFallback || Boolean(options.allowAutoFallback)
       return
     }
-    const scope = mode.value
+    let scope = mode.value
     const hops = depth.value
     const filter = query.value.trim()
+    const allowAutoFallback = Boolean(options.allowAutoFallback)
     loading.value = true
     error.value = ''
     try {
-      let current = (await logseq.Editor.getCurrentPage()) as any
-      const containerId = current?.page?.id
-      if (containerId !== undefined && containerId !== null) {
-        current = (await logseq.Editor.getPage(containerId)) as any
+      let centerId = pinnedCenter.value?.id ?? ''
+      let centerTitle = pinnedCenter.value?.title ?? ''
+      if (!centerId) {
+        let current = (await logseq.Editor.getCurrentPage()) as any
+        const containerId = current?.page?.id
+        if (containerId !== undefined && containerId !== null) {
+          current = (await logseq.Editor.getPage(containerId)) as any
+        }
+        centerId = text(current?.uuid) || text(current?.name) || text(current?.title)
+        centerTitle = text(current?.title) || text(current?.originalName) || text(current?.name) || 'Current page'
       }
-      const centerId = text(current?.uuid) || text(current?.name) || text(current?.title)
-      const centerTitle = text(current?.title) || text(current?.originalName) || text(current?.name) || 'Current page'
       const centerEntity = await resolvePageEntityId(centerId)
-      const global = scope === 'global' ? await globalEdgeRows(centerEntity, filter) : null
-      const local = !global && centerEntity !== null ? await localEdgeRows(centerId, hops, centerEntity) : null
+      let global = scope === 'global' ? await globalEdgeRows(centerEntity, filter) : null
+      let local = !global && centerEntity !== null ? await localEdgeRows(centerId, hops, centerEntity) : null
+
+      /* Smart initial view: when opening in local mode on a page with 0
+         connected neighbors (e.g. a fresh journal page or empty workspace),
+         automatically fall back to global mode with a subtle status hint so
+         the user never stares at a lonely dot in an empty void. */
+      if (scope === 'local' && allowAutoFallback && !filter && (!local || local.rows.length === 0)) {
+        const fallbackGlobal = await globalEdgeRows(centerEntity, '')
+        if (fallbackGlobal.rows.length > 0) {
+          scope = 'global'
+          mode.value = 'global'
+          global = fallbackGlobal
+          local = null
+          fallbackNotice.value = centerId
+            ? 'No links on current page · showing global graph'
+            : 'No active page · showing global graph'
+        } else {
+          fallbackNotice.value = ''
+        }
+      } else if (!allowAutoFallback || scope === 'local') {
+        fallbackNotice.value = ''
+      }
+
       let edges = global ? global.rows : local?.rows ?? []
       const chosenCenter = centerId || edges[0]?.[1] || ''
-      const build = (rows: RawEdge[], pinnedSelection?: Set<string>) => buildModel(rows, chosenCenter, centerTitle, scope, hops, filter, global?.degrees, global?.scannedNodes ?? 0, pinnedSelection)
+      const layoutOptions = (includeJournals = showJournals.value) => ({
+        showJournals: includeJournals,
+        gridLayout: gridLayout.value,
+        distanceScale: linkDistanceScale(linkDistance.value),
+      })
+      const build = (rows: RawEdge[], pinnedSelection?: Set<string>, includeJournals = showJournals.value) =>
+        buildModel(rows, chosenCenter, centerTitle, scope, hops, filter, global?.degrees, global?.scannedNodes ?? 0, pinnedSelection, layoutOptions(includeJournals))
       let nextModel = build(edges)
+      if (!showJournals.value && !filter && nextModel.nodes.length === 0 && edges.length > 0) {
+        showJournals.value = true
+        nextModel = build(edges, undefined, true)
+        if (!fallbackNotice.value) fallbackNotice.value = 'Only journal links found · showing journals'
+      }
 
       /* Shell links among second-hop pages depend on the filtered visual
          selection, so query them only after the first model pass has chosen
@@ -932,7 +1058,7 @@ void logseq.ready(async () => {
       }
       if (refreshPending) return
       model.value = nextModel
-      selectedNode.value = chosenCenter || null
+      selectedNode.value = null
       await syncHostViewport()
       fit(false)
     } catch (cause) {
@@ -940,8 +1066,10 @@ void logseq.ready(async () => {
     } finally {
       loading.value = false
       if (refreshPending) {
+        const nextFallback = pendingAutoFallback
         refreshPending = false
-        await refresh()
+        pendingAutoFallback = false
+        await refresh({ allowAutoFallback: nextFallback })
       }
     }
   }
@@ -949,6 +1077,32 @@ void logseq.ready(async () => {
   function clearFilter(): Promise<void> {
     query.value = ''
     return refresh()
+  }
+
+  function relayoutCurrent(): void {
+    const data = model.value
+    if (!data || data.nodes.length === 0) return
+    const degrees: Record<string, number> = {}
+    const titles = new Map<string, string>()
+    const distances = new Map<string, number | undefined>()
+    for (const node of data.nodes) {
+      degrees[node.id] = node.degree
+      titles.set(node.id, node.title)
+      distances.set(node.id, node.distance)
+    }
+    const relaid = layoutGraph(
+      data.nodes.map((node) => node.id),
+      degrees,
+      data.edges,
+      data.centerId,
+      { gridLayout: gridLayout.value, distanceScale: linkDistanceScale(linkDistance.value) },
+    )
+    for (const node of relaid) {
+      node.title = titles.get(node.id) ?? node.id
+      node.distance = distances.get(node.id)
+    }
+    model.value = { ...data, nodes: relaid }
+    fit(true)
   }
 
   function fit(notify = true): void {
@@ -965,13 +1119,36 @@ void logseq.ready(async () => {
       maxY = Math.max(maxY, node.y)
     }
     const width = Math.max(120, maxX - minX + 260)
-    const height = Math.max(120, maxY - minY + 200)
+    const height = Math.max(120, maxY - minY + 220)
     const scale = Math.max(0.25, Math.min(1.8, Math.min(hostViewport.width / width, hostViewport.height / height)))
     viewport.scale = scale
     viewport.offsetX = (hostViewport.width - (minX + maxX) * scale) / 2
     viewport.offsetY = (hostViewport.height - (minY + maxY) * scale) / 2
     zoomBucket.value = viewport.scale >= 1.15 ? 2 : viewport.scale >= 0.7 ? 1 : 0
     if (notify) viewVersion.value += 1
+  }
+
+  function zoomBy(factor: number): void {
+    const oldScale = viewport.scale
+    const nextScale = Math.min(3.2, Math.max(0.25, oldScale * factor))
+    if (Math.abs(nextScale - oldScale) < 0.0001) return
+    const cx = hostViewport.width / 2
+    const cy = hostViewport.height / 2
+    const wx = (cx - viewport.offsetX) / oldScale
+    const wy = (cy - viewport.offsetY) / oldScale
+    viewport.scale = nextScale
+    viewport.offsetX = cx - wx * nextScale
+    viewport.offsetY = cy - wy * nextScale
+    const bucket = nextScale >= 1.15 ? 2 : nextScale >= 0.7 ? 1 : 0
+    if (zoomBucket.value !== bucket) zoomBucket.value = bucket
+    viewVersion.value += 1
+  }
+
+  function focusNode(node: GraphNode): void {
+    selectedNode.value = node.id
+    viewport.offsetX = hostViewport.width / 2 - node.x * viewport.scale
+    viewport.offsetY = hostViewport.height / 2 - node.y * viewport.scale
+    viewVersion.value += 1
   }
 
   function nodeAt(x: number, y: number): GraphNode | null {
@@ -999,8 +1176,10 @@ void logseq.ready(async () => {
       return
     }
     if (event.type === 'move') {
-      const next = hit?.id ?? null
-      if (hovered.value !== next) hovered.value = next
+      /* Avoid re-rendering the entire declarative canvas tree on pointer hover:
+         structural updates remount native canvas children and cause severe jank
+         while panning or sweeping the cursor across dense graphs. Click selects
+         a node and highlights its neighborhood cleanly. */
       return
     }
     if (event.type === 'up' && pointerDown) {
@@ -1013,9 +1192,7 @@ void logseq.ready(async () => {
         const now = Date.now()
         if (lastClick?.id === target && now - lastClick.at < 450) {
           lastClick = null
-          void logseq.UI.setPopupVisible('main', false).then(() =>
-            logseq.App.navigate({ kind: 'page', uuid: target })
-          )
+          void logseq.App.navigate({ kind: 'page', uuid: target })
         } else {
           lastClick = { id: target, at: now }
         }
@@ -1045,34 +1222,75 @@ void logseq.ready(async () => {
     else viewVersion.value += 1
   }
 
-  await logseq.UI.popup({ key: 'main', title: 'Graph View', width: 1, height: 1, chrome: 'frameless' }, () => {
+  await logseq.UI.pane({ key: 'main', title: 'Graph View', agentOpen: true }, () => {
     void viewVersion.value
     const data = model.value
-    if (!data && !loading.value && !error.value) return ui.column({ background: BACKGROUND, heightViewport: 1 }, [])
-    const panelWidth = Math.min(360, Math.max(120, Math.floor(hostViewport.width) - 32))
-    if (!data && loading.value) {
+    const narrow = hostViewport.width < 560
+    const maxOverlayWidth = Math.max(120, Math.floor(hostViewport.width) - 24)
+    const panelWidth = Math.min(340, maxOverlayWidth)
+
+    if (!data && !loading.value && !error.value) {
       return ui.overlay([
-        ui.column({ background: BACKGROUND, heightViewport: 1 }, []),
-        ui.align({ alignment: 'center', child: ui.column({ gap: 8, padding: 18, width: 300, cross: 'center', background: GLASS, borderColor: GLASS_LINE, borderWidth: 1, cornerRadius: 16, shadow: true }, [
-          ui.text({ content: 'Scanning relationships…', size: 15, weight: 700, color: TEXT_COLOR, align: 'center' }),
-          ui.text({ content: 'Large graphs open progressively.', size: 12, color: MUTED_COLOR, align: 'center', lineHeight: 16 }),
-        ]) }),
+        ui.column({ background: CANVAS_BG, heightViewport: 1 }, []),
+        ui.align({
+          alignment: 'center',
+          child: ui.column({
+            gap: 10,
+            padding: 20,
+            width: Math.min(320, maxOverlayWidth),
+            cross: 'center',
+            background: SURFACE_BG,
+            borderColor: BORDER_COLOR,
+            borderWidth: 1,
+            cornerRadius: 14,
+            shadow: true,
+          }, [
+            ui.text({ content: 'Graph View', size: 16, weight: 700, color: TEXT_COLOR, align: 'center' }),
+            ui.text({ content: 'Explore page connections in your Logseq graph.', size: 12, color: MUTED_COLOR, align: 'center', lineHeight: 17 }),
+            ui.button({ label: 'Load graph', variant: 'primary', onPress: () => void refresh({ allowAutoFallback: true }) }),
+          ]),
+        }),
       ])
     }
+
+    if (!data && loading.value) {
+      return ui.overlay([
+        ui.column({ background: CANVAS_BG, heightViewport: 1 }, []),
+        ui.align({
+          alignment: 'center',
+          child: ui.column({
+            gap: 8,
+            padding: 18,
+            width: Math.min(300, maxOverlayWidth),
+            cross: 'center',
+            background: SURFACE_BG,
+            borderColor: BORDER_COLOR,
+            borderWidth: 1,
+            cornerRadius: 14,
+            shadow: true,
+          }, [
+            ui.text({ content: 'Scanning relationships…', size: 15, weight: 700, color: TEXT_COLOR, align: 'center' }),
+            ui.text({ content: 'Large graphs open progressively.', size: 12, color: MUTED_COLOR, align: 'center', lineHeight: 16 }),
+          ]),
+        }),
+      ])
+    }
+
     const children: unknown[] = []
-    const adjacency = new Map<string, Set<string>>()
-    if (data) {
-      for (const edge of data.edges) {
-        if (!adjacency.has(edge.source)) adjacency.set(edge.source, new Set())
-        if (!adjacency.has(edge.target)) adjacency.set(edge.target, new Set())
-        adjacency.get(edge.source)!.add(edge.target)
-        adjacency.get(edge.target)!.add(edge.source)
-      }
-      const nodeById = new Map(data.nodes.map((node) => [node.id, node]))
+    const index = data ? graphIndexFor(data) : null
+    const adjacency = index?.adjacency ?? new Map<string, Set<string>>()
+    const nodeById = index?.nodeById ?? new Map<string, GraphNode>()
+
+    if (data && index) {
       const normalCommands: Array<{ type: 'move' | 'line'; x: number; y: number }> = []
       const activeCommands: Array<{ type: 'move' | 'line'; x: number; y: number }> = []
       let batchIndex = 0
-      const flushCommands = (commands: Array<{ type: 'move' | 'line'; x: number; y: number }>, stroke: string, strokeWidth: number, prefix: string) => {
+      const flushCommands = (
+        commands: Array<{ type: 'move' | 'line'; x: number; y: number }>,
+        stroke: string,
+        strokeWidth: number,
+        prefix: string,
+      ) => {
         if (!commands.length) return
         children.push(ui.path({
           key: `${prefix}-batch-${batchIndex}`,
@@ -1087,12 +1305,12 @@ void logseq.ready(async () => {
       }
       const flushNormalEdges = () => flushCommands(normalCommands, EDGE_COLOR, 1, 'edge')
       const flushActiveEdges = () => flushCommands(activeCommands, EDGE_ACTIVE, 2, 'active-edge')
-      const active = hovered.value
+
+      const active = selectedNode.value
       const activeNeighbors = active ? adjacency.get(active) ?? new Set<string>() : new Set<string>()
-      const hubLabelIds = new Set([...data.nodes]
-        .sort((a, b) => b.degree - a.degree || a.title.localeCompare(b.title))
-        .slice(0, zoomBucket.value >= 2 ? MAX_ACTIVE_LABELS : 10)
-        .map((node) => node.id))
+      const labelLimit = zoomBucket.value >= 2 ? MAX_ACTIVE_LABELS : 10
+      const hubLabelIds = new Set(index.sortedNodeIds.slice(0, labelLimit))
+
       for (const edge of data.edges) {
         const source = nodeById.get(edge.source)
         const target = nodeById.get(edge.target)
@@ -1114,30 +1332,95 @@ void logseq.ready(async () => {
       }
       flushNormalEdges()
       flushActiveEdges()
-      // Keep the hovered neighborhood readable without sending duplicate
-      // labels for every hub in a dense graph.
-      const labelIds = new Set([data.centerId, active, selectedNode.value].filter(Boolean))
-      for (const id of [...activeNeighbors, ...hubLabelIds]) {
-        if (labelIds.size >= (zoomBucket.value >= 2 ? MAX_ACTIVE_LABELS : 10)) break
-        labelIds.add(id)
+
+      /* Choose labels with priority (center, hovered, selected first; then
+         active neighbors and hubs) and skip colliding secondary labels so
+         dense regions remain crisp and legible. */
+      const centerNode = nodeById.get(data.centerId)
+      let centroidX = centerNode?.x ?? 0
+      if (!centerNode && data.nodes.length > 0) {
+        centroidX = data.nodes.reduce((sum, node) => sum + node.x, 0) / data.nodes.length
       }
+
+      const priorityLabelIds = [data.centerId, active, selectedNode.value].filter(
+        (id): id is string => Boolean(id && nodeById.has(id)),
+      )
+      const secondaryLabelIds = [
+        ...[...activeNeighbors].sort((a, b) => (nodeById.get(b)?.degree ?? 0) - (nodeById.get(a)?.degree ?? 0)),
+        ...hubLabelIds,
+      ].filter((id) => !priorityLabelIds.includes(id))
+
+      type LabelPlacement = { x: number; y: number; width: number; height: number; text: string }
+      const labelPlacements = new Map<string, LabelPlacement>()
+      const placedBoxes: Array<{ x1: number; y1: number; x2: number; y2: number }> = []
+      const labelHeight = 22
+
+      const computePlacement = (node: GraphNode): LabelPlacement => {
+        const isCenter = node.id === data.centerId
+        const label = clipTitle(node.title, 24)
+        const estimatedWidth = Math.max(40, Array.from(label).length * 7 + 16)
+        const placeLeft = !isCenter && node.x < centroidX
+        const x = isCenter
+          ? node.x - estimatedWidth / 2
+          : placeLeft
+            ? node.x - node.radius - 10 - estimatedWidth
+            : node.x + node.radius + 10
+        const y = isCenter ? node.y + node.radius + 10 : node.y - labelHeight / 2
+        return { x, y, width: estimatedWidth, height: labelHeight, text: label }
+      }
+
+      const overlaps = (placement: LabelPlacement): boolean => {
+        const pad = 4
+        const x1 = placement.x - pad
+        const y1 = placement.y - pad
+        const x2 = placement.x + placement.width + pad
+        const y2 = placement.y + placement.height + pad
+        return placedBoxes.some((box) => x1 < box.x2 && x2 > box.x1 && y1 < box.y2 && y2 > box.y1)
+      }
+
+      for (const id of priorityLabelIds) {
+        if (labelPlacements.has(id)) continue
+        const node = nodeById.get(id)
+        if (!node) continue
+        const placement = computePlacement(node)
+        labelPlacements.set(id, placement)
+        placedBoxes.push({ x1: placement.x, y1: placement.y, x2: placement.x + placement.width, y2: placement.y + placement.height })
+      }
+      for (const id of secondaryLabelIds) {
+        if (labelPlacements.size >= labelLimit) break
+        if (labelPlacements.has(id)) continue
+        const node = nodeById.get(id)
+        if (!node) continue
+        const placement = computePlacement(node)
+        if (overlaps(placement)) continue
+        labelPlacements.set(id, placement)
+        placedBoxes.push({ x1: placement.x, y1: placement.y, x2: placement.x + placement.width, y2: placement.y + placement.height })
+      }
+
       for (const node of data.nodes) {
         const isCenter = node.id === data.centerId
         const isActive = node.id === active || node.id === selectedNode.value
         const isNeighbor = active !== null && activeNeighbors.has(node.id)
         const dimmed = active !== null && !isActive && !isNeighbor
         const isHub = hubLabelIds.has(node.id)
-        const showLabel = labelIds.has(node.id)
-        const fill = isCenter ? NODE_CENTER : isActive ? EDGE_ACTIVE : isNeighbor ? NODE_NEIGHBOR : isHub ? NODE_HUB : NODE_COLOR
-        const labelColor = dimmed ? '#64748b' : TEXT_COLOR
-        const diameter = Math.max(3, Math.round(node.radius * 2))
-        if (isCenter || isActive || isHub) {
-          const halo = diameter + (isActive ? 12 : 8)
+        const fill = isCenter
+          ? NODE_CENTER
+          : isActive
+            ? NODE_ACTIVE
+            : isNeighbor
+              ? NODE_NEIGHBOR
+              : isHub
+                ? NODE_HUB
+                : NODE_REGULAR
+        const diameter = Math.max(6, Math.round(node.radius * 2))
+
+        if (!dimmed && (isCenter || isActive)) {
+          const halo = diameter + (isActive ? 14 : 9)
           children.push(ui.positioned({
             key: `halo-${node.id}`,
             x: node.x - halo / 2,
             y: node.y - halo / 2,
-            child: ui.circle({ diameter: halo, fill: `${fill}22`, stroke: `${fill}44`, strokeWidth: 1 }),
+            child: ui.circle({ diameter: halo, fill: `${fill}24`, stroke: `${fill}55`, strokeWidth: 1 }),
           }))
         }
         children.push(ui.positioned({
@@ -1146,134 +1429,270 @@ void logseq.ready(async () => {
           y: node.y - diameter / 2,
           child: ui.circle({
             diameter,
-            fill: dimmed ? '#475569' : fill,
-            stroke: isActive ? '#f8fafc' : '#020617',
-            strokeWidth: isActive ? 2 : 1,
+            fill: dimmed ? NODE_DIMMED : fill,
+            stroke: isActive ? NODE_ACTIVE_STROKE : NODE_STROKE,
+            strokeWidth: isActive ? 2 : 1.5,
           }),
         }))
-        if (showLabel) {
-          const label = clipTitle(node.title, 24)
-          const estimatedWidth = Math.max(34, Array.from(label).length * 7 + 14)
-          const centerNode = data.nodes.find((candidate) => candidate.id === data.centerId)
-          const placeLeft = centerNode ? node.x > centerNode.x : false
+
+        const placement = labelPlacements.get(node.id)
+        if (placement) {
           children.push(ui.positioned({
             key: `label-${node.id}`,
-            x: isCenter ? node.x - estimatedWidth / 2 : placeLeft ? node.x - node.radius - 10 - estimatedWidth : node.x + node.radius + 10,
-            y: isCenter ? node.y + node.radius + 10 : node.y - 11,
+            x: placement.x,
+            y: placement.y,
             child: ui.row({
               paddingHorizontal: 7,
-              paddingVertical: 3,
-              background: isActive ? '#0f172af2' : '#020617cc',
-              borderColor: isActive ? `${EDGE_ACTIVE}88` : '#33415555',
+              paddingVertical: 2,
+              background: SURFACE_BG,
+              borderColor: isActive ? ACCENT_COLOR : BORDER_COLOR,
               borderWidth: 1,
-              cornerRadius: 8,
-            }, [ui.text({ content: label, size: isCenter ? 13 : 11, weight: isCenter || isActive ? 700 : 500, color: labelColor, lineHeight: 15 })]),
+              cornerRadius: 6,
+            }, [
+              ui.text({
+                content: placement.text,
+                size: isCenter ? 12 : 11,
+                weight: isCenter || isActive ? 700 : 500,
+                color: dimmed ? MUTED_COLOR : TEXT_COLOR,
+                lineHeight: 15,
+              }),
+            ]),
           }))
         }
       }
     }
 
     const selected = data?.nodes.find((node) => node.id === selectedNode.value) ?? null
-    const selectedNeighbors = selected ? adjacency.get(selected.id)?.size ?? 0 : 0
-    const statusText = error.value || (data
-      ? `${data.nodes.length} shown · ${data.edges.length} links · ${data.totalNodes} connected pages scanned${data.truncated ? ' · ranked cap' : ''}`
-      : loading.value ? 'Scanning graph relationships…' : 'Open from a page to explore its local graph.')
+    const selectedNeighborIds = selected ? [...(adjacency.get(selected.id) ?? [])] : []
+    const selectedNeighborNodes = selectedNeighborIds
+      .map((id) => nodeById.get(id))
+      .filter((node): node is GraphNode => Boolean(node))
+      .sort((a, b) => b.degree - a.degree || a.title.localeCompare(b.title))
 
-    const controlsPanel = ui.column({
-      gap: 8,
-      padding: 12,
-      width: panelWidth,
-      background: CONTROL_SURFACE,
-      borderColor: CONTROL_LINE,
-      borderWidth: 1,
-      cornerRadius: 14,
-      shadow: true,
-    }, [
-      ui.column({ gap: 2 }, [
-        ui.text({ content: 'Graph controls', size: 15, weight: 700, color: CONTROL_TEXT, lineHeight: 19 }),
-        ui.text({ content: mode.value === 'local' ? 'Entity neighborhood' : 'Ranked graph constellation', size: 11, color: CONTROL_MUTED, lineHeight: 14 }),
-      ]),
-      ui.row({ gap: 8, cross: 'center', flexWrap: true }, [
-        segmentedControl([
-          segmentButton('Local', mode.value === 'local', () => {
-            if (mode.value !== 'local') {
-              mode.value = 'local'
-              void refresh()
-            }
-          }),
-          segmentButton('Global', mode.value === 'global', () => {
-            if (mode.value !== 'global') {
-              mode.value = 'global'
-              void refresh()
-            }
-          }),
-        ]),
-        ...(mode.value === 'local' ? [segmentedControl([
-          segmentButton('1 hop', depth.value === 1, () => {
-            if (depth.value !== 1) {
-              depth.value = 1
-              void refresh()
-            }
-          }),
-          segmentButton('2 hops', depth.value === 2, () => {
-            if (depth.value !== 2) {
-              depth.value = 2
-              void refresh()
-            }
-          }),
-        ])] : []),
-      ]),
-      ui.row({ gap: 6, cross: 'center' }, [
-        ui.input({
-          value: query.value,
-          placeholder: 'Filter visible titles…',
-          onChange: (args: any) => {
-            query.value = String(args?.value ?? '')
-          },
-          onSubmit: () => void refresh(),
-        }),
-        ui.button({ label: loading.value ? 'Loading…' : 'Apply', variant: 'primary', onPress: () => void refresh() }),
-      ]),
-      ui.row({ gap: 6, cross: 'center', flexWrap: true }, [
-        ...(data?.nodes.length && data.query ? [ui.button({ label: 'Clear filter', variant: 'outline', onPress: clearFilter })] : []),
-        ui.button({ label: 'Fit', variant: 'outline', onPress: () => void syncHostViewport().then(() => fit()) }),
-      ]),
-      ui.text({ content: statusText, size: 11, color: error.value ? '#dc2626' : CONTROL_MUTED, lineHeight: 15 }),
-    ])
+    const switchMode = (nextMode: 'local' | 'global') => {
+      if (mode.value === nextMode) return
+      mode.value = nextMode
+      if (nextMode === 'global') pinnedCenter.value = null
+      fallbackNotice.value = ''
+      void refresh({ allowAutoFallback: false })
+    }
 
-    const chromeControls = ui.row({
-      gap: 4,
-      padding: 4,
-      cross: 'center',
-      background: CONTROL_SURFACE,
-      borderColor: CONTROL_LINE,
-      borderWidth: 1,
-      cornerRadius: 12,
-      shadow: true,
-    }, [
-      ui.button({
-        label: controlsOpen.value ? 'Hide graph controls' : 'Show graph controls',
-        icon: 'settings',
-        variant: controlsOpen.value ? 'primary' : 'outline',
-        onPress: () => {
-          controlsOpen.value = !controlsOpen.value
-        },
-      }),
-      controlDivider(),
-      ui.button({
-        label: 'Close graph view',
-        icon: 'x',
-        variant: 'outline',
-        onPress: () => void logseq.UI.setPopupVisible('main', false),
-      }),
-    ])
+    const switchDepth = (nextDepth: 1 | 2) => {
+      if (depth.value === nextDepth) return
+      depth.value = nextDepth
+      void refresh({ allowAutoFallback: false })
+    }
 
-    const controlOverlay = ui.align({
-      alignment: 'top-trailing',
-      child: ui.column({ padding: 16, gap: 8, cross: 'end' }, controlsOpen.value ? [chromeControls, controlsPanel] : [chromeControls]),
+    const modeButtons = [
+      segmentButton('Local', mode.value === 'local', () => switchMode('local')),
+      segmentButton('Global', mode.value === 'global', () => switchMode('global')),
+    ]
+
+    const depthButtons = [
+      segmentButton('1 hop', depth.value === 1, () => switchDepth(1)),
+      segmentButton('2 hops', depth.value === 2, () => switchDepth(2)),
+    ]
+
+    const searchInput = ui.searchField({
+      value: query.value,
+      placeholder: 'Filter pages…',
+      onChange: (args: any) => {
+        query.value = String(args?.value ?? '')
+      },
+      onSubmit: () => void refresh({ allowAutoFallback: false }),
     })
 
-    const legendRow = (dot: string, label: string) => ui.row({ gap: 7, cross: 'center' }, [
+    const zoomButtons = [
+      ui.button({ label: '−', variant: 'ghost', onPress: () => zoomBy(0.8) }),
+      ui.button({ label: '+', variant: 'ghost', onPress: () => zoomBy(1.25) }),
+      ui.button({ label: 'Fit', variant: 'ghost', onPress: () => void syncHostViewport().then(() => fit()) }),
+    ]
+
+    const refreshButton = ui.button({
+      label: loading.value ? '…' : '↻',
+      variant: 'ghost',
+      onPress: () => {
+        firstHopSnapshot = null
+        void refresh({ allowAutoFallback: false })
+      },
+    })
+
+    const statusSummary = error.value || (data
+      ? `${data.nodes.length} nodes · ${data.edges.length} links${data.truncated ? ' · ranked' : ''} · ${Math.round(viewport.scale * 100)}%`
+      : loading.value ? 'Scanning graph…' : '')
+
+    const noticeBanner = fallbackNotice.value ? ui.row({
+      gap: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      cross: 'center',
+      background: SURFACE_BG,
+      borderColor: BORDER_COLOR,
+      borderWidth: 1,
+      cornerRadius: 10,
+      shadow: true,
+      maxWidth: maxOverlayWidth,
+    }, [
+      ui.text({ content: fallbackNotice.value, size: 11, color: MUTED_COLOR, lineHeight: 15 }),
+      ui.button({ label: '✕', variant: 'ghost', onPress: () => { fallbackNotice.value = '' } }),
+    ]) : null
+
+    const displaySettingsContent = [
+      ui.checkbox({
+        checked: showJournals.value,
+        label: 'Show journals',
+        onToggle: (args: any) => {
+          showJournals.value = Boolean(args?.checked ?? !showJournals.value)
+          void refresh({ allowAutoFallback: false })
+        },
+      }),
+      ui.row({ gap: 6, cross: 'center', main: 'space-between' }, [
+        ui.text({ content: 'Layout', size: 11, weight: 600, color: MUTED_COLOR, lineHeight: 14 }),
+        ui.row({ gap: 4, cross: 'center' }, [
+          segmentButton('Radial', !gridLayout.value, () => {
+            if (!gridLayout.value) return
+            gridLayout.value = false
+            relayoutCurrent()
+          }),
+          segmentButton('Grid', gridLayout.value, () => {
+            if (gridLayout.value) return
+            gridLayout.value = true
+            relayoutCurrent()
+          }),
+        ]),
+      ]),
+      ui.column({ gap: 4 }, [
+        ui.row({ main: 'space-between', cross: 'center' }, [
+          ui.text({ content: 'Link distance', size: 11, weight: 600, color: MUTED_COLOR, lineHeight: 14 }),
+          ui.text({ content: `${Math.round(linkDistanceScale(linkDistance.value) * 100)}%`, size: 11, color: MUTED_COLOR, lineHeight: 14 }),
+        ]),
+        ui.slider({
+          value: linkDistance.value,
+          label: 'Link distance',
+          onChange: (args: any) => {
+            const next = typeof args?.value === 'number' ? args.value : Number(args?.value)
+            if (Number.isFinite(next)) {
+              linkDistance.value = Math.max(0, Math.min(1, next))
+              relayoutCurrent()
+            }
+          },
+        }),
+      ]),
+    ]
+
+    const toolbarOverlay = narrow
+      ? ui.align({
+          alignment: 'top-trailing',
+          child: ui.column({ padding: 12, gap: 8, cross: 'end', maxWidth: maxOverlayWidth }, [
+            ui.row({
+              gap: 4,
+              paddingHorizontal: 6,
+              paddingVertical: 4,
+              cross: 'center',
+              background: SURFACE_BG,
+              borderColor: BORDER_COLOR,
+              borderWidth: 1,
+              cornerRadius: 10,
+              shadow: true,
+            }, [
+              ...modeButtons,
+              controlDivider(),
+              ui.button({
+                label: controlsOpen.value ? 'Hide controls' : 'Show controls',
+                variant: controlsOpen.value ? 'primary' : 'ghost',
+                onPress: () => { controlsOpen.value = !controlsOpen.value },
+              }),
+            ]),
+            ...(controlsOpen.value ? [
+              ui.column({
+                gap: 8,
+                padding: 10,
+                width: panelWidth,
+                background: SURFACE_BG,
+                borderColor: BORDER_COLOR,
+                borderWidth: 1,
+                cornerRadius: 12,
+                shadow: true,
+              }, [
+                ...(mode.value === 'local' ? [ui.row({ gap: 4, cross: 'center' }, depthButtons)] : []),
+                ui.row({ gap: 6, cross: 'center' }, [
+                  searchInput,
+                  ui.button({ label: loading.value ? 'Loading…' : 'Apply', variant: 'primary', onPress: () => void refresh({ allowAutoFallback: false }) }),
+                ]),
+                ui.divider(),
+                ...displaySettingsContent,
+                ui.divider(),
+                ui.row({ gap: 4, cross: 'center', flexWrap: true }, [
+                  ...(data?.query ? [ui.button({ label: 'Clear filter', variant: 'outline', onPress: clearFilter })] : []),
+                  ...zoomButtons,
+                  refreshButton,
+                ]),
+                ...(statusSummary ? [ui.text({ content: statusSummary, size: 11, color: error.value ? ERROR_COLOR : MUTED_COLOR, lineHeight: 15 })] : []),
+              ]),
+            ] : []),
+            ...(noticeBanner ? [noticeBanner] : []),
+          ]),
+        })
+      : ui.align({
+          alignment: 'top-leading',
+          child: ui.column({ padding: 12, gap: 8, cross: 'start', maxWidth: maxOverlayWidth }, [
+            ui.row({ gap: 8, cross: 'center', flexWrap: true, maxWidth: maxOverlayWidth }, [
+              ui.row({
+                gap: 4,
+                paddingHorizontal: 6,
+                paddingVertical: 4,
+                cross: 'center',
+                background: SURFACE_BG,
+                borderColor: BORDER_COLOR,
+                borderWidth: 1,
+                cornerRadius: 10,
+                shadow: true,
+              }, [
+                ...modeButtons,
+                ...(mode.value === 'local' ? [controlDivider(), ...depthButtons] : []),
+                controlDivider(),
+                ...zoomButtons,
+                refreshButton,
+                controlDivider(),
+                ui.button({
+                  label: 'Display',
+                  variant: controlsOpen.value ? 'primary' : 'ghost',
+                  onPress: () => { controlsOpen.value = !controlsOpen.value },
+                }),
+              ]),
+              ui.row({
+                gap: 6,
+                paddingHorizontal: 6,
+                paddingVertical: 4,
+                cross: 'center',
+                background: SURFACE_BG,
+                borderColor: BORDER_COLOR,
+                borderWidth: 1,
+                cornerRadius: 10,
+                shadow: true,
+              }, [
+                searchInput,
+                ui.button({ label: loading.value ? 'Loading…' : 'Apply', variant: 'primary', onPress: () => void refresh({ allowAutoFallback: false }) }),
+                ...(data?.query ? [ui.button({ label: 'Clear filter', variant: 'ghost', onPress: clearFilter })] : []),
+              ]),
+            ]),
+            ...(controlsOpen.value ? [
+              ui.column({
+                gap: 8,
+                padding: 12,
+                width: Math.min(260, maxOverlayWidth),
+                background: SURFACE_BG,
+                borderColor: BORDER_COLOR,
+                borderWidth: 1,
+                cornerRadius: 12,
+                shadow: true,
+              }, displaySettingsContent),
+            ] : []),
+            ...(noticeBanner ? [noticeBanner] : []),
+          ]),
+        })
+
+    const legendDot = (dot: string, label: string) => ui.row({ gap: 5, cross: 'center' }, [
       ui.circle({ diameter: 8, fill: dot }),
       ui.text({ content: label, size: 11, color: MUTED_COLOR, lineHeight: 14 }),
     ])
@@ -1281,59 +1700,156 @@ void logseq.ready(async () => {
     const detailCard = selected ? ui.column({
       gap: 8,
       padding: 12,
-      width: Math.min(292, panelWidth),
-      background: GLASS,
-      borderColor: `${EDGE_ACTIVE}66`,
-      borderWidth: 1,
-      cornerRadius: 14,
-      shadow: true,
-    }, [
-      ui.column({ gap: 3 }, [
-        ui.text({ content: clipTitle(selected.title, 38), size: 15, weight: 700, color: TEXT_COLOR, lineHeight: 19 }),
-        ui.text({ content: `${selected.degree} references · ${selectedNeighbors} visible neighbors`, size: 11, color: MUTED_COLOR, lineHeight: 14 }),
-      ]),
-      ui.row({ gap: 6, flexWrap: true }, [
-        ui.button({ label: 'Open page', variant: 'primary', onPress: () => void logseq.UI.setPopupVisible('main', false).then(() =>
-          logseq.App.navigate({ kind: 'page', uuid: selected.id })
-        ) }),
-        ui.button({ label: 'Clear', variant: 'outline', onPress: () => { selectedNode.value = null } }),
-      ]),
-      ui.text({ content: 'Click another entity to inspect it. Double-click opens it directly.', size: 10, color: '#64748b', lineHeight: 13 }),
-    ]) : ui.column({
-      gap: 7,
-      padding: 11,
-      background: '#02061799',
-      borderColor: '#33415544',
+      width: Math.min(300, panelWidth),
+      background: SURFACE_BG,
+      borderColor: ACCENT_COLOR,
       borderWidth: 1,
       cornerRadius: 12,
+      shadow: true,
     }, [
-      legendRow(NODE_CENTER, 'Current page'),
-      legendRow(NODE_HUB, 'Highly connected hub'),
-      legendRow(NODE_NEIGHBOR, 'Neighbor of focus'),
-      ui.text({ content: 'Drag to pan · wheel to zoom · click an entity', size: 10, color: '#64748b', lineHeight: 13 }),
+      ui.row({ main: 'space-between', cross: 'center', gap: 6 }, [
+        ui.text({ content: clipTitle(selected.title, 34), size: 14, weight: 700, color: TEXT_COLOR, lineHeight: 18 }),
+        ui.button({ label: '✕', variant: 'ghost', onPress: () => { selectedNode.value = null } }),
+      ]),
+      ui.text({
+        content: `${selected.degree} references · ${selectedNeighborNodes.length} visible neighbors` +
+          (typeof selected.distance === 'number' && data?.mode === 'local'
+            ? selected.distance === 0 ? ' · center' : ` · ${selected.distance} hop${selected.distance > 1 ? 's' : ''}`
+            : ''),
+        size: 11,
+        color: MUTED_COLOR,
+        lineHeight: 14,
+      }),
+      ui.row({ gap: 6, flexWrap: true }, [
+        ui.button({
+          label: 'Open page',
+          variant: 'primary',
+          onPress: () => void logseq.App.navigate({ kind: 'page', uuid: selected.id }),
+        }),
+        ...(data && (data.mode === 'global' || selected.id !== data.centerId) ? [
+          ui.button({
+            label: 'Local graph',
+            variant: 'outline',
+            onPress: () => {
+              pinnedCenter.value = { id: selected.id, title: selected.title }
+              mode.value = 'local'
+              fallbackNotice.value = ''
+              void refresh({ allowAutoFallback: false })
+            },
+          }),
+        ] : []),
+      ]),
+      ...(selectedNeighborNodes.length > 0 ? [
+        ui.divider(),
+        ui.text({ content: 'Connected pages', size: 11, weight: 600, color: MUTED_COLOR, lineHeight: 14 }),
+        ui.column({ gap: 2 }, [
+          ...selectedNeighborNodes.slice(0, MAX_DETAIL_NEIGHBORS).map((neighbor) =>
+            ui.button({
+              label: clipTitle(neighbor.title, 28),
+              variant: 'ghost',
+              onPress: () => focusNode(neighbor),
+            }),
+          ),
+          ...(selectedNeighborNodes.length > MAX_DETAIL_NEIGHBORS ? [
+            ui.text({
+              content: `+${selectedNeighborNodes.length - MAX_DETAIL_NEIGHBORS} more connected`,
+              size: 10,
+              color: MUTED_COLOR,
+              lineHeight: 14,
+            }),
+          ] : []),
+        ]),
+      ] : []),
+    ]) : ui.column({
+      gap: 6,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      background: SURFACE_BG,
+      borderColor: BORDER_COLOR,
+      borderWidth: 1,
+      cornerRadius: 10,
+      shadow: true,
+    }, [
+      ui.row({ gap: 10, cross: 'center', flexWrap: true }, [
+        legendDot(NODE_CENTER, 'Current'),
+        legendDot(NODE_HUB, 'Hub'),
+        legendDot(NODE_NEIGHBOR, 'Neighbor'),
+      ]),
+      ui.text({ content: 'Drag to pan · scroll to zoom · click a node', size: 10, color: MUTED_COLOR, lineHeight: 13 }),
     ])
 
     if (!data || data.nodes.length === 0) {
       return ui.overlay([
-        ui.column({ background: BACKGROUND, heightViewport: 1 }, []),
-        ui.align({ alignment: 'center', child: ui.column({ gap: 8, padding: 18, width: panelWidth, cross: 'center', background: GLASS, borderColor: GLASS_LINE, borderWidth: 1, cornerRadius: 16, shadow: true }, [
-          ui.text({ content: error.value ? 'Could not load the graph' : data?.query ? 'No matching pages' : 'No connected pages', size: 16, weight: 700, color: TEXT_COLOR, align: 'center' }),
-          ui.text({ content: error.value || (data?.query ? 'Try another title or clear the filter.' : 'Link two pages in Logseq to see how they connect.'), size: 13, color: error.value ? '#fca5a5' : MUTED_COLOR, align: 'center', lineHeight: 18 }),
-          ...(error.value ? [ui.button({ label: 'Retry', variant: 'primary', onPress: refresh })]
-            : data?.query ? [ui.button({ label: 'Clear filter', variant: 'primary', onPress: clearFilter })]
-            : mode.value === 'local' ? [ui.button({ label: 'Explore global graph', variant: 'primary', onPress: () => {
-              mode.value = 'global'
-              return refresh()
-            } })] : []),
-        ]) }),
-        controlOverlay,
+        ui.column({ background: CANVAS_BG, heightViewport: 1 }, []),
+        ui.align({
+          alignment: 'center',
+          child: ui.column({
+            gap: 8,
+            padding: 18,
+            width: panelWidth,
+            cross: 'center',
+            background: SURFACE_BG,
+            borderColor: BORDER_COLOR,
+            borderWidth: 1,
+            cornerRadius: 14,
+            shadow: true,
+          }, [
+            ui.text({
+              content: error.value ? 'Could not load the graph' : data?.query ? 'No matching pages' : 'No connected pages',
+              size: 15,
+              weight: 700,
+              color: TEXT_COLOR,
+              align: 'center',
+            }),
+            ui.text({
+              content: error.value || (data?.query ? 'Try another title or clear the filter.' : 'Link two pages in Logseq to see how they connect.'),
+              size: 12,
+              color: error.value ? ERROR_COLOR : MUTED_COLOR,
+              align: 'center',
+              lineHeight: 17,
+            }),
+            ...(error.value
+              ? [ui.button({ label: 'Retry', variant: 'primary', onPress: () => void refresh({ allowAutoFallback: false }) })]
+              : data?.query
+                ? [ui.button({ label: 'Clear filter', variant: 'primary', onPress: clearFilter })]
+                : mode.value === 'local'
+                  ? [ui.button({
+                      label: 'Explore global graph',
+                      variant: 'primary',
+                      onPress: () => {
+                        mode.value = 'global'
+                        fallbackNotice.value = ''
+                        return refresh({ allowAutoFallback: false })
+                      },
+                    })]
+                  : []),
+          ]),
+        }),
+        toolbarOverlay,
       ])
     }
+
+    const statusPill = !narrow && statusSummary ? ui.align({
+      alignment: 'bottom-trailing',
+      child: ui.column({ padding: 12 }, [
+        ui.row({
+          paddingHorizontal: 10,
+          paddingVertical: 6,
+          background: SURFACE_BG,
+          borderColor: BORDER_COLOR,
+          borderWidth: 1,
+          cornerRadius: 10,
+          shadow: true,
+        }, [
+          ui.text({ content: statusSummary, size: 11, color: error.value ? ERROR_COLOR : MUTED_COLOR, lineHeight: 14 }),
+        ]),
+      ]),
+    }) : null
 
     return ui.overlay([
       ui.canvas({
         children,
-        background: BACKGROUND,
+        background: CANVAS_BG,
         offsetX: viewport.offsetX,
         offsetY: viewport.offsetY,
         scale: viewport.scale,
@@ -1350,14 +1866,36 @@ void logseq.ready(async () => {
           if (zoomBucket.value !== bucket) zoomBucket.value = bucket
         },
       }),
-      controlOverlay,
-      ui.align({ alignment: 'bottom-leading', child: ui.column({ padding: 16 }, [detailCard]) }),
+      toolbarOverlay,
+      ui.align({ alignment: 'bottom-leading', child: ui.column({ padding: 12 }, [detailCard]) }),
+      ...(statusPill ? [statusPill] : []),
     ])
   })
 
   async function openGraph(): Promise<void> {
-    await logseq.UI.setPopupVisible('main', true)
-    await refresh()
+    pinnedCenter.value = null
+    mode.value = 'local'
+    try {
+      const snap = await logseq.Workspace.snapshot()
+      let existingPaneId: string | null = null
+      for (const tab of snap.tabs ?? []) {
+        for (const pane of tab.panes ?? []) {
+          if (pane.title === 'Graph View' || pane.id.includes('graph-view')) {
+            existingPaneId = pane.id
+            break
+          }
+        }
+        if (existingPaneId) break
+      }
+      if (existingPaneId) {
+        await logseq.Workspace.focusPane(existingPaneId)
+      } else {
+        await logseq.Workspace.openPane('main')
+      }
+    } catch {
+      /* Older hosts or minimal test harnesses without Workspace commands. */
+    }
+    await refresh({ allowAutoFallback: true })
   }
 
   await logseq.App.registerToolbarItem(
@@ -1377,6 +1915,7 @@ void logseq.ready(async () => {
   })
   logseq.App.onGraphChanged(() => {
     firstHopSnapshot = null
-    if (model.value) void refresh()
+    pinnedCenter.value = null
+    if (model.value) void refresh({ allowAutoFallback: true })
   })
 })
