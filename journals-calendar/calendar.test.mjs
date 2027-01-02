@@ -67,7 +67,7 @@ test('failed query retries cleanly, grid cells are equal-width, and month/year p
   await app.press('previous year')
   await app.press(`March ${year - 1}`)
   assert.ok(
-    app.nodes().some(n => n.content === `March ${year - 1} ▾`),
+    app.nodes().some(n => n.content === `March ${year - 1}`),
     'selecting a month in the picker should switch the calendar heading',
   )
 })

@@ -358,7 +358,7 @@ void logseq.ready(async () => {
             onPress: () => { pickerMode.value = 'calendar' },
             children: [
               ui.text({
-                content: `${pickerYear.value} ▴`,
+                content: String(pickerYear.value),
                 size: 14,
                 weight: 600,
                 align: 'center',
@@ -511,7 +511,7 @@ void logseq.ready(async () => {
             onPress: openPicker,
             children: [
               ui.text({
-                content: `${MONTH_NAMES[month.value - 1]} ${year.value} ▾`,
+                content: `${MONTH_NAMES[month.value - 1]} ${year.value}`,
                 size: 14,
                 weight: 600,
                 align: 'center',
