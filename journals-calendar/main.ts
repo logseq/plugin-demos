@@ -25,9 +25,9 @@ import { getActiveJournalDay, queryJournalDaysInRange, queryYearMonthCounts } fr
 const DOT_COLOR = '#ed7722'
 const CELL_W = 36
 const CELL_H = 34
-const HEADER_H = 22
+const HEADER_H = 20
 const GRID_GAP = 2
-const OUTER_PAD = 8
+const OUTER_PAD = 2
 
 type PickerMode = 'calendar' | 'month-year'
 
@@ -208,26 +208,26 @@ void logseq.ready(async () => {
 
     const badgeProps = isToday
       ? {
-          width: 26,
-          height: 26,
-          cornerRadius: 13,
+          width: 24,
+          height: 24,
+          cornerRadius: 12,
           main: 'center' as const,
           cross: 'center' as const,
           background: 'primary' as const,
         }
       : isSelected
         ? {
-            width: 26,
-            height: 26,
-            cornerRadius: 13,
+            width: 24,
+            height: 24,
+            cornerRadius: 12,
             main: 'center' as const,
             cross: 'center' as const,
             borderColor: 'primary' as const,
             borderWidth: 1,
           }
         : {
-            width: 26,
-            height: 26,
+            width: 24,
+            height: 24,
             main: 'center' as const,
             cross: 'center' as const,
           }
@@ -245,12 +245,12 @@ void logseq.ready(async () => {
         actionKey: `day:${cell.dayKey}`,
         onPress: () => openCellJournal(cell),
         children: [
-          ui.column({ cross: 'center', gap: 2, width: 28, height: 32 }, [
+          ui.column({ cross: 'center', gap: 1, width: 28, height: 32 }, [
             ui.row(badgeProps, [
               ui.text({
                 content: String(cell.day),
                 size: 13,
-                lineHeight: 26,
+                lineHeight: 24,
                 color: textColor,
                 weight: isToday || isSelected ? 600 : 500,
                 align: 'center',
@@ -259,10 +259,9 @@ void logseq.ready(async () => {
             ui.row({ width: 28, height: 4, main: 'center', cross: 'center' }, [
               ...(hasJournal && cell.inMonth
                 ? [ui.row({ width: 4, height: 4, cornerRadius: 2, background: DOT_COLOR }, [])]
-                : hasJournal
-                  ? [ui.row({ width: 4, height: 4, cornerRadius: 2, background: 'muted-foreground' }, [])]
-                  : []),
+                : []),
             ]),
+            ui.spacer(3),
           ]),
         ],
       }),
@@ -284,45 +283,49 @@ void logseq.ready(async () => {
       const count = counts[m] ?? 0
       const caption = count > 0 ? `${count}` : ''
 
-      return ui.row({ width: tileW, height: 42, main: 'center', cross: 'center' }, [
+      return ui.row({ width: tileW, height: 40, main: 'center', cross: 'center' }, [
         ui.button({
           label: `${MONTH_NAMES[idx]} ${pickerYear.value}`,
           variant: isSelected ? 'primary' : isCurrent ? 'outline' : 'ghost',
           actionKey: `pick:${pickerYear.value}-${m}`,
           onPress: () => selectYearMonth(pickerYear.value, m),
           children: [
-            ui.column({ cross: 'center', gap: 2, width: tileW - 8 }, [
+            ui.column({ cross: 'center', gap: 1, width: tileW - 10, height: 32 }, [
               ui.text({
                 content: label,
                 size: 13,
+                lineHeight: 18,
                 weight: isSelected || isCurrent ? 600 : 500,
                 color: isSelected ? 'primary-foreground' : undefined,
                 align: 'center',
               }),
-              caption
-                ? ui.row({ gap: 4, main: 'center', cross: 'center' }, [
-                    ui.row({
-                      width: 4,
-                      height: 4,
-                      cornerRadius: 2,
-                      background: isSelected ? 'primary-foreground' : DOT_COLOR,
-                    }, []),
-                    ui.text({
-                      content: caption,
-                      size: 10,
-                      color: isSelected ? 'primary-foreground' : 'muted-foreground',
-                      align: 'center',
-                    }),
-                  ])
-                : ui.spacer(12),
+              ui.row({ height: 12, gap: 4, main: 'center', cross: 'center' }, [
+                ...(caption
+                  ? [
+                      ui.row({
+                        width: 4,
+                        height: 4,
+                        cornerRadius: 2,
+                        background: isSelected ? 'primary-foreground' : DOT_COLOR,
+                      }, []),
+                      ui.text({
+                        content: caption,
+                        size: 10,
+                        lineHeight: 12,
+                        color: isSelected ? 'primary-foreground' : 'muted-foreground',
+                        align: 'center',
+                      }),
+                    ]
+                  : []),
+              ]),
             ]),
           ],
         }),
       ])
     })
 
-    return ui.column({ gap: 8, padding: OUTER_PAD, width: popupWidth }, [
-      ui.row({ cross: 'center', gap: 4, height: 30 }, [
+    return ui.column({ gap: 6, padding: OUTER_PAD, width: popupWidth }, [
+      ui.row({ cross: 'center', main: 'space-between', height: 28 }, [
         ui.button({
           label: 'previous year',
           icon: 'chevron-left',
@@ -333,7 +336,6 @@ void logseq.ready(async () => {
             void refreshYearCounts(pickerYear.value)
           },
         }),
-        ui.spacer({ fraction: 1 }),
         ui.button({
           label: String(pickerYear.value),
           variant: 'ghost',
@@ -348,7 +350,6 @@ void logseq.ready(async () => {
             }),
           ],
         }),
-        ui.spacer({ fraction: 1 }),
         ui.button({
           label: 'next year',
           icon: 'chevron-right',
@@ -361,7 +362,7 @@ void logseq.ready(async () => {
         }),
       ]),
       ui.grid({ columns: 3, gap: 6 }, tiles),
-      ui.row({ main: 'space-between', cross: 'center', gap: 6 }, [
+      ui.row({ main: 'space-between', cross: 'center', height: 28 }, [
         ui.button({
           label: 'Back',
           variant: 'ghost',
@@ -370,7 +371,7 @@ void logseq.ready(async () => {
         }),
         ui.button({
           label: 'Today',
-          variant: 'outline',
+          variant: 'ghost',
           actionKey: 'picker:today',
           onPress: () => jumpToToday(false),
         }),
@@ -428,11 +429,11 @@ void logseq.ready(async () => {
     }
 
     const footer: UiTree = failed.value
-      ? ui.row({ gap: 8, cross: 'center', main: 'space-between' }, [
+      ? ui.row({ gap: 8, cross: 'center', main: 'space-between', height: 28 }, [
           ui.text({ content: 'Could not load journals.', size: 12 }),
           ui.button({ label: 'Retry', variant: 'outline', actionKey: 'cal:retry', onPress: refresh }),
         ])
-      : ui.row({ gap: 8, cross: 'center', main: 'space-between' }, [
+      : ui.row({ gap: 8, cross: 'center', main: 'space-between', height: 28 }, [
           ui.row({ gap: 6, cross: 'center' }, [
             ui.row({ width: 5, height: 5, cornerRadius: 3, background: DOT_COLOR }, []),
             ui.text({
@@ -445,13 +446,13 @@ void logseq.ready(async () => {
           ]),
           ui.button({
             label: 'Today',
-            variant: 'outline',
+            variant: 'ghost',
             actionKey: 'cal:today',
             onPress: () => jumpToToday(true),
           }),
         ])
 
-    return ui.column({ gap: 8, padding: OUTER_PAD, width: popupWidth }, [
+    return ui.column({ gap: 6, padding: OUTER_PAD, width: popupWidth }, [
       ui.row({ cross: 'center', main: 'space-between', height: 28 }, [
         ui.button({
           label: 'previous month',
@@ -483,7 +484,6 @@ void logseq.ready(async () => {
         }),
       ]),
       ui.grid({ columns, gap: GRID_GAP }, cells),
-      ui.divider(),
       footer,
     ])
   })

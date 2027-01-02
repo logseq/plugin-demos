@@ -62,15 +62,15 @@ function p(e) {
     const u = Array.isArray(s), f = Object.getPrototypeOf(s);
     (u ? f !== Array.prototype : f !== Object.prototype && f !== null) && i("Invalid_request"), r.add(s);
     try {
-      const y = Object.getOwnPropertyDescriptors(s);
-      if (Reflect.ownKeys(y).some((I) => typeof I != "string") && i("Invalid_request"), u)
-        return s.length > 4096 && i("Resource_limit"), Object.keys(y).length !== s.length + 1 && i("Invalid_request"), Array.from({ length: s.length }, (I, _) => {
-          const S = y[String(_)];
+      const d = Object.getOwnPropertyDescriptors(s);
+      if (Reflect.ownKeys(d).some((I) => typeof I != "string") && i("Invalid_request"), u)
+        return s.length > 4096 && i("Resource_limit"), Object.keys(d).length !== s.length + 1 && i("Invalid_request"), Array.from({ length: s.length }, (I, _) => {
+          const S = d[String(_)];
           return (!S || !("value" in S)) && i("Invalid_request"), a(S.value, c + 1);
         });
       const m = /* @__PURE__ */ Object.create(null);
-      for (const I of Object.keys(y)) {
-        const _ = y[I];
+      for (const I of Object.keys(d)) {
+        const _ = d[I];
         "value" in _ || i("Invalid_request"), _.value !== void 0 && (m[o(I)] = a(_.value, c + 1));
       }
       return m;
@@ -375,8 +375,8 @@ async function _e(e, t, n, r, o) {
       if (u === void 0 || c === "actionKey" && e.type === "button") continue;
       let f = [...n, c];
       if (c === "onPress") {
-        const y = e.actionKey;
-        f = typeof y == "string" ? [n[0], "button", y] : [n[0], "press", String(++it)];
+        const d = e.actionKey;
+        f = typeof d == "string" ? [n[0], "button", d] : [n[0], "press", String(++it)];
       }
       s[c] = await _e(u, t + 1, f, r, o);
     }
@@ -402,14 +402,14 @@ async function Te(e, t, n = !1, r = !1) {
       We = void 0;
     }
     const u = typeof c?.then == "function", f = await _e(await c, 0, [e], o, a);
-    if (await l((y) => y.setUiTree(e, f)), !("actions" in o)) mt(e, o);
+    if (await l((d) => d.setUiTree(e, f)), !("actions" in o)) mt(e, o);
     else if (!n) {
-      const y = M.get(e);
-      y && (y.pane = o);
+      const d = M.get(e);
+      d && (d.pane = o);
     }
     if (n) {
-      const y = "actions" in o ? o : void 0;
-      M.set(e, { build: t, reads: u ? null : a, pane: y }), Pe !== s && (u || [...a].some((m) => V.get(m) > s)) && (ee.add(e), Le());
+      const d = "actions" in o ? o : void 0;
+      M.set(e, { build: t, reads: u ? null : a, pane: d }), Pe !== s && (u || [...a].some((m) => V.get(m) > s)) && (ee.add(e), Le());
     }
   } catch (c) {
     if (!("actions" in o)) Kt(e, o);
@@ -510,13 +510,13 @@ function st(e, t) {
     }
   }
   const r = /* @__PURE__ */ new Set(), o = t.items.map((u, f) => {
-    const y = e + ".items[" + f + "]";
+    const d = e + ".items[" + f + "]";
     if (!u || typeof u.id != "string" || !u.id || q(u.id) > 256 || r.has(u.id))
-      throw new TypeError(y + ".id must be a unique nonempty string of at most 256 bytes");
+      throw new TypeError(d + ".id must be a unique nonempty string of at most 256 bytes");
     const { id: m, label: I, icon: _ } = u;
-    if (typeof I != "string" || !I) throw new TypeError(y + ".label must be a nonempty string");
+    if (typeof I != "string" || !I) throw new TypeError(d + ".label must be a nonempty string");
     if (_ !== void 0 && (typeof _ != "string" || !/^[a-z0-9-]{1,64}$/.test(_)))
-      throw new TypeError(y + ".icon must be a lowercase app icon name such as book-2");
+      throw new TypeError(d + ".icon must be a lowercase app icon name such as book-2");
     return r.add(m), { id: m, label: I, icon: _ };
   }), { onSelect: a, onClose: s, onReorder: c } = t;
   return b(e, {
@@ -527,7 +527,7 @@ function st(e, t) {
     onReorder: c && (({ id: u, targetId: f }) => c(u, f))
   });
 }
-const d = j({
+const y = j({
   /** Use for a flashcard question and answer, or details of a selected result.
    * A single action is emphasized. Multiple actions share a two-column grid. */
   actionCard(e) {
@@ -536,16 +536,16 @@ const d = j({
     if (typeof t != "string" || !t) throw new TypeError("actionCard.title must be a nonempty string");
     if (n !== void 0 && typeof n != "string") throw new TypeError("actionCard.body must be a string");
     if (!Array.isArray(r)) throw new TypeError("actionCard.actions must be an array");
-    const o = [d.text({ content: t, weight: 600 })];
-    if (n && o.push(d.text(n)), r.length) {
+    const o = [y.text({ content: t, weight: 600 })];
+    if (n && o.push(y.text(n)), r.length) {
       const a = r.map(({ label: s, variant: c, onPress: u }, f) => {
         if (typeof s != "string" || !s || typeof u != "function")
           throw new TypeError("actionCard.actions[" + f + "] requires a label and an onPress function");
-        return d.button({ label: s, onPress: u, variant: c ?? (r.length === 1 ? "accent" : "default") });
+        return y.button({ label: s, onPress: u, variant: c ?? (r.length === 1 ? "accent" : "default") });
       });
-      o.push(a.length === 1 ? a[0] : d.grid({ columns: 2, gap: 6 }, a));
+      o.push(a.length === 1 ? a[0] : y.grid({ columns: 2, gap: 6 }, a));
     }
-    return d.column({ gap: 12, padding: 8 }, o);
+    return y.column({ gap: 12, padding: 8 }, o);
   },
   shortcutDock(e) {
     return st("shortcut-dock", e);
@@ -558,7 +558,7 @@ const d = j({
   sidebar(e) {
     if (k(e, ["search", "shortcuts", "content"]), !e.content) throw new TypeError("sidebar.content requires a UI node");
     const t = [e.search, e.shortcuts, e.content].filter((n) => n !== void 0);
-    return d.scroll(d.column({ paddingHorizontal: 12, paddingVertical: 10, gap: 12 }, t));
+    return y.scroll(y.column({ paddingHorizontal: 12, paddingVertical: 10, gap: 12 }, t));
   },
   text(e) {
     return typeof e == "string" ? b("text", { content: e }) : (k(e, ["content", "size", "weight", "lineHeight", "color", "mono", "align"]), b("text", e));
@@ -835,10 +835,10 @@ function ct(e) {
     const c = Object.entries(n.headers);
     c.length > 32 && i("Resource_limit");
     const u = /* @__PURE__ */ new Set();
-    for (const [f, y] of c) {
-      (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(f) || q(f) > 64 || typeof y != "string" || /[\u0000-\u001f\u007f]/.test(y)) && i("Invalid_request"), q(y) > 2048 && i("Resource_limit");
+    for (const [f, d] of c) {
+      (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(f) || q(f) > 64 || typeof d != "string" || /[\u0000-\u001f\u007f]/.test(d)) && i("Invalid_request"), q(d) > 2048 && i("Resource_limit");
       const m = f.toLowerCase();
-      (Gt.has(m) || u.has(m)) && i("Invalid_request"), u.add(m), a[f] = y;
+      (Gt.has(m) || u.has(m)) && i("Invalid_request"), u.add(m), a[f] = d;
     }
   }
   n.body !== void 0 && (typeof n.body != "string" && i("Invalid_request"), q(n.body) > 24 * 1024 && i("Resource_limit"));
@@ -908,15 +908,15 @@ async function tn(e, t) {
     for (const f of u)
       try {
         await f();
-      } catch (y) {
-        B("error", [y]);
+      } catch (d) {
+        B("error", [d]);
       }
     u.clear();
   }, c = await He(async (u) => {
     (!u || typeof u != "object" || Array.isArray(u) || typeof u.key != "string" || !/^:[0-9]+$/.test(u.key)) && i("Invalid_request");
-    const f = u.key, y = a.get(f);
+    const f = u.key, d = a.get(f);
     if (r && typeof u.action == "number") {
-      y && M.has(f) && (o && u.action === 0 ? y.update(!0, u.args) : await M.get(f)?.pane?.actions.get(u.action)?.(u.args));
+      d && M.has(f) && (o && u.action === 0 ? d.update(!0, u.args) : await M.get(f)?.pane?.actions.get(u.action)?.(u.args));
       return;
     }
     typeof u.opened != "boolean" && i("Invalid_request");
@@ -924,19 +924,19 @@ async function tn(e, t) {
       M.delete(f), ee.delete(f), r || mt(f, /* @__PURE__ */ new Map());
     };
     if (!u.opened) {
-      m(), a.delete(f), y && await s(y.handlers);
+      m(), a.delete(f), d && await s(d.handlers);
       return;
     }
     if (typeof u.visible == "boolean") {
-      if (!y) return;
+      if (!d) return;
       if (!u.visible) {
-        m(), y.update(!1);
+        m(), d.update(!1);
         return;
       }
-    } else y && M.has(f) && i("Invalid_request");
-    const _ = y?.handlers ?? /* @__PURE__ */ new Set();
+    } else d && M.has(f) && i("Invalid_request");
+    const _ = d?.handlers ?? /* @__PURE__ */ new Set();
     try {
-      let S = y;
+      let S = d;
       if (S)
         S.update(!0);
       else {
@@ -971,7 +971,7 @@ async function tn(e, t) {
       }
       await Te(f, S.build, !0, r), a.set(f, S);
     } catch (S) {
-      throw y || await s(_), S;
+      throw d || await s(_), S;
     }
   });
   try {
@@ -1000,29 +1000,29 @@ let nn = 0;
 const ve = /* @__PURE__ */ new Set();
 async function rn(e, t) {
   const { query: n, limit: r = 64 } = e, o = p(e.inputs ?? []);
-  (!n || typeof n != "string" || !Array.isArray(o) || !Number.isInteger(r) || r < 1 || r > 128 || typeof t != "function") && i("Invalid_request"), await Oe("query", async (y) => {
+  (!n || typeof n != "string" || !Array.isArray(o) || !Number.isInteger(r) || r < 1 || r > 128 || typeof t != "function") && i("Invalid_request"), await Oe("query", async (d) => {
     for (const m of [...ve])
       if (ve.has(m))
         try {
-          await m(y.reset === !0);
+          await m(d.reset === !0);
         } catch (I) {
           B("error", [I]);
         }
   });
   const a = ++nn;
   let s = 0, c = !1;
-  const u = async (y) => {
-    const m = await l((_) => _.queryWindow([a, y ? 0 : s, r, n, o]));
+  const u = async (d) => {
+    const m = await l((_) => _.queryWindow([a, d ? 0 : s, r, n, o]));
     if (c || m === null) return;
     const I = m;
     await t(I), s = I.revision;
   }, f = async () => {
-    c || (c = !0, ve.delete(u), await l((y) => y.queryWindow([a])));
+    c || (c = !0, ve.delete(u), await l((d) => d.queryWindow([a])));
   };
   try {
     return await u(!0), ve.add(u), f;
-  } catch (y) {
-    throw await f(), y;
+  } catch (d) {
+    throw await f(), d;
   }
 }
 async function L(e, t, n = "") {
@@ -1207,7 +1207,7 @@ const w = j({
       (!a || typeof a != "object" || Array.isArray(a)) && i("Invalid_request");
       const { properties: s = {}, ...c } = a, u = fe(s), f = xe(c);
       return l(
-        (y) => y.createBlockWithProperties(r, o, f, u)
+        (d) => d.createBlockWithProperties(r, o, f, u)
       );
     },
     getCurrentPageBlocksTree() {
@@ -1364,7 +1364,7 @@ const w = j({
     querySimple: Nt
   }),
   state: Ft,
-  ui: d,
+  ui: y,
   useSettingsSchema(e) {
     if (!X) return Promise.reject(new D("Unsupported"));
     (!Array.isArray(e) || e.length > 64) && i("Invalid_request");
@@ -1761,12 +1761,12 @@ function gn(e, t, n, r) {
   for (let I = 0; I < 7; I += 1)
     o.push(an[(n + I) % 7]);
   const a = new Date(e, t - 1, 1), s = new Date(e, t, 0).getDate(), c = (a.getDay() - n + 7) % 7, u = Math.ceil((c + s) / 7) * 7, f = [];
-  let y = Number.POSITIVE_INFINITY, m = 0;
+  let d = Number.POSITIVE_INFINITY, m = 0;
   for (let I = 0; I < u; I += 7) {
     const _ = [];
     for (let A = 0; A < 7; A += 1) {
       const F = I + A - c, T = new Date(e, t - 1, 1 + F), O = T.getFullYear(), H = T.getMonth() + 1, J = T.getDate(), R = je(O, H, J);
-      R < y && (y = R), R > m && (m = R), _.push({
+      R < d && (d = R), R > m && (m = R), _.push({
         year: O,
         month: H,
         day: J,
@@ -1781,7 +1781,7 @@ function gn(e, t, n, r) {
       cells: _
     });
   }
-  return { weekdays: o, rows: f, minDayKey: y, maxDayKey: m };
+  return { weekdays: o, rows: f, minDayKey: d, maxDayKey: m };
 }
 function hn(e, t, n) {
   const r = je(t, n, 1), o = je(t, n, 31);
@@ -1823,7 +1823,7 @@ async function Re() {
   }
   return null;
 }
-const Ue = "#ed7722", ce = 36, dt = 34, yt = 22, gt = 2, ke = 8;
+const Ue = "#ed7722", ce = 36, dt = 34, yt = 20, gt = 2, ke = 2;
 w.ready(async () => {
   await w.useSettingsSchema([
     {
@@ -1877,7 +1877,7 @@ w.ready(async () => {
       default: !0
     }
   ]);
-  const e = /* @__PURE__ */ new Date(), t = w.state(e.getFullYear()), n = w.state(e.getMonth() + 1), r = w.state("calendar"), o = w.state(e.getFullYear()), a = w.state({}), s = w.state({}), c = w.state(null), u = w.state(!1), f = w.state({}), y = w.state(!1);
+  const e = /* @__PURE__ */ new Date(), t = w.state(e.getFullYear()), n = w.state(e.getMonth() + 1), r = w.state("calendar"), o = w.state(e.getFullYear()), a = w.state({}), s = w.state({}), c = w.state(null), u = w.state(!1), f = w.state({}), d = w.state(!1);
   let m = 0, I = 0;
   async function _() {
     f.value = await w.Settings.all();
@@ -1891,7 +1891,7 @@ w.ready(async () => {
   }
   async function A() {
     const h = ++m;
-    u.value = !0, y.value = !1;
+    u.value = !0, d.value = !1;
     const v = S();
     try {
       const [C, x] = await Promise.all([
@@ -1900,7 +1900,7 @@ w.ready(async () => {
       ]);
       h === m && (s.value = C, c.value = x);
     } catch {
-      h === m && (y.value = !0);
+      h === m && (d.value = !0);
     } finally {
       h === m && (u.value = !1);
     }
@@ -1939,47 +1939,48 @@ w.ready(async () => {
   }
   function qt(h, v, C) {
     const x = s.value[String(h.dayKey)] === !0, E = h.dayKey === v, Z = !E && C !== null && h.dayKey === C, te = E ? {
-      width: 26,
-      height: 26,
-      cornerRadius: 13,
+      width: 24,
+      height: 24,
+      cornerRadius: 12,
       main: "center",
       cross: "center",
       background: "primary"
     } : Z ? {
-      width: 26,
-      height: 26,
-      cornerRadius: 13,
+      width: 24,
+      height: 24,
+      cornerRadius: 12,
       main: "center",
       cross: "center",
       borderColor: "primary",
       borderWidth: 1
     } : {
-      width: 26,
-      height: 26,
+      width: 24,
+      height: 24,
       main: "center",
       cross: "center"
     }, U = E ? "primary-foreground" : h.inMonth ? void 0 : "muted-foreground";
-    return d.row({ width: ce, height: dt, main: "center", cross: "center" }, [
-      d.button({
+    return y.row({ width: ce, height: dt, main: "center", cross: "center" }, [
+      y.button({
         label: h.isoDate,
         variant: "ghost",
         actionKey: `day:${h.dayKey}`,
         onPress: () => J(h),
         children: [
-          d.column({ cross: "center", gap: 2, width: 28, height: 32 }, [
-            d.row(te, [
-              d.text({
+          y.column({ cross: "center", gap: 1, width: 28, height: 32 }, [
+            y.row(te, [
+              y.text({
                 content: String(h.day),
                 size: 13,
-                lineHeight: 26,
+                lineHeight: 24,
                 color: U,
                 weight: E || Z ? 600 : 500,
                 align: "center"
               })
             ]),
-            d.row({ width: 28, height: 4, main: "center", cross: "center" }, [
-              ...x && h.inMonth ? [d.row({ width: 4, height: 4, cornerRadius: 2, background: Ue }, [])] : x ? [d.row({ width: 4, height: 4, cornerRadius: 2, background: "muted-foreground" }, [])] : []
-            ])
+            y.row({ width: 28, height: 4, main: "center", cross: "center" }, [
+              ...x && h.inMonth ? [y.row({ width: 4, height: 4, cornerRadius: 2, background: Ue }, [])] : []
+            ]),
+            y.spacer(3)
           ])
         ]
       })
@@ -1988,43 +1989,47 @@ w.ready(async () => {
   function Pt(h) {
     const v = /* @__PURE__ */ new Date(), C = v.getFullYear(), x = v.getMonth() + 1, E = h - ke * 2, Z = Math.floor((E - 12) / 3), te = a.value, U = sn.map((Ce, G) => {
       const Q = G + 1, ae = o.value === t.value && Q === n.value, Ge = o.value === C && Q === x, Qe = te[Q] ?? 0, Xe = Qe > 0 ? `${Qe}` : "";
-      return d.row({ width: Z, height: 42, main: "center", cross: "center" }, [
-        d.button({
+      return y.row({ width: Z, height: 40, main: "center", cross: "center" }, [
+        y.button({
           label: `${Me[G]} ${o.value}`,
           variant: ae ? "primary" : Ge ? "outline" : "ghost",
           actionKey: `pick:${o.value}-${Q}`,
           onPress: () => H(o.value, Q),
           children: [
-            d.column({ cross: "center", gap: 2, width: Z - 8 }, [
-              d.text({
+            y.column({ cross: "center", gap: 1, width: Z - 10, height: 32 }, [
+              y.text({
                 content: Ce,
                 size: 13,
+                lineHeight: 18,
                 weight: ae || Ge ? 600 : 500,
                 color: ae ? "primary-foreground" : void 0,
                 align: "center"
               }),
-              Xe ? d.row({ gap: 4, main: "center", cross: "center" }, [
-                d.row({
-                  width: 4,
-                  height: 4,
-                  cornerRadius: 2,
-                  background: ae ? "primary-foreground" : Ue
-                }, []),
-                d.text({
-                  content: Xe,
-                  size: 10,
-                  color: ae ? "primary-foreground" : "muted-foreground",
-                  align: "center"
-                })
-              ]) : d.spacer(12)
+              y.row({ height: 12, gap: 4, main: "center", cross: "center" }, [
+                ...Xe ? [
+                  y.row({
+                    width: 4,
+                    height: 4,
+                    cornerRadius: 2,
+                    background: ae ? "primary-foreground" : Ue
+                  }, []),
+                  y.text({
+                    content: Xe,
+                    size: 10,
+                    lineHeight: 12,
+                    color: ae ? "primary-foreground" : "muted-foreground",
+                    align: "center"
+                  })
+                ] : []
+              ])
             ])
           ]
         })
       ]);
     });
-    return d.column({ gap: 8, padding: ke, width: h }, [
-      d.row({ cross: "center", gap: 4, height: 30 }, [
-        d.button({
+    return y.column({ gap: 6, padding: ke, width: h }, [
+      y.row({ cross: "center", main: "space-between", height: 28 }, [
+        y.button({
           label: "previous year",
           icon: "chevron-left",
           variant: "ghost",
@@ -2033,8 +2038,7 @@ w.ready(async () => {
             o.value -= 1, F(o.value);
           }
         }),
-        d.spacer({ fraction: 1 }),
-        d.button({
+        y.button({
           label: String(o.value),
           variant: "ghost",
           actionKey: "picker:close",
@@ -2042,7 +2046,7 @@ w.ready(async () => {
             r.value = "calendar";
           },
           children: [
-            d.text({
+            y.text({
               content: `${o.value} ▴`,
               size: 14,
               weight: 600,
@@ -2050,8 +2054,7 @@ w.ready(async () => {
             })
           ]
         }),
-        d.spacer({ fraction: 1 }),
-        d.button({
+        y.button({
           label: "next year",
           icon: "chevron-right",
           variant: "ghost",
@@ -2061,9 +2064,9 @@ w.ready(async () => {
           }
         })
       ]),
-      d.grid({ columns: 3, gap: 6 }, U),
-      d.row({ main: "space-between", cross: "center", gap: 6 }, [
-        d.button({
+      y.grid({ columns: 3, gap: 6 }, U),
+      y.row({ main: "space-between", cross: "center", height: 28 }, [
+        y.button({
           label: "Back",
           variant: "ghost",
           actionKey: "picker:back",
@@ -2071,9 +2074,9 @@ w.ready(async () => {
             r.value = "calendar";
           }
         }),
-        d.button({
+        y.button({
           label: "Today",
-          variant: "outline",
+          variant: "ghost",
           actionKey: "picker:today",
           onPress: () => R(!1)
         })
@@ -2086,20 +2089,20 @@ w.ready(async () => {
       return Pt(C);
     const x = S(), E = ft(), Z = c.value, te = hn(s.value, t.value, n.value), U = [];
     h && U.push(
-      d.row({ width: ce, height: yt, main: "center", cross: "center" }, [
-        d.text({ content: "Wk", size: 11, weight: 600, color: "muted-foreground", align: "center" })
+      y.row({ width: ce, height: yt, main: "center", cross: "center" }, [
+        y.text({ content: "Wk", size: 11, weight: 600, color: "muted-foreground", align: "center" })
       ])
     );
     for (const G of x.weekdays)
       U.push(
-        d.row({ width: ce, height: yt, main: "center", cross: "center" }, [
-          d.text({ content: G, size: 11, weight: 600, color: "muted-foreground", align: "center" })
+        y.row({ width: ce, height: yt, main: "center", cross: "center" }, [
+          y.text({ content: G, size: 11, weight: 600, color: "muted-foreground", align: "center" })
         ])
       );
     for (const G of x.rows) {
       h && U.push(
-        d.row({ width: ce, height: dt, main: "center", cross: "center" }, [
-          d.text({
+        y.row({ width: ce, height: dt, main: "center", cross: "center" }, [
+          y.text({
             content: String(G.weekNumber),
             size: 11,
             color: "muted-foreground",
@@ -2110,41 +2113,41 @@ w.ready(async () => {
       for (const Q of G.cells)
         U.push(qt(Q, E, Z));
     }
-    const Ce = y.value ? d.row({ gap: 8, cross: "center", main: "space-between" }, [
-      d.text({ content: "Could not load journals.", size: 12 }),
-      d.button({ label: "Retry", variant: "outline", actionKey: "cal:retry", onPress: A })
-    ]) : d.row({ gap: 8, cross: "center", main: "space-between" }, [
-      d.row({ gap: 6, cross: "center" }, [
-        d.row({ width: 5, height: 5, cornerRadius: 3, background: Ue }, []),
-        d.text({
+    const Ce = d.value ? y.row({ gap: 8, cross: "center", main: "space-between", height: 28 }, [
+      y.text({ content: "Could not load journals.", size: 12 }),
+      y.button({ label: "Retry", variant: "outline", actionKey: "cal:retry", onPress: A })
+    ]) : y.row({ gap: 8, cross: "center", main: "space-between", height: 28 }, [
+      y.row({ gap: 6, cross: "center" }, [
+        y.row({ width: 5, height: 5, cornerRadius: 3, background: Ue }, []),
+        y.text({
           content: u.value ? "Loading…" : `${te} ${te === 1 ? "journal" : "journals"}`,
           size: 11,
           color: "muted-foreground"
         })
       ]),
-      d.button({
+      y.button({
         label: "Today",
-        variant: "outline",
+        variant: "ghost",
         actionKey: "cal:today",
         onPress: () => R(!0)
       })
     ]);
-    return d.column({ gap: 8, padding: ke, width: C }, [
-      d.row({ cross: "center", main: "space-between", height: 28 }, [
-        d.button({
+    return y.column({ gap: 6, padding: ke, width: C }, [
+      y.row({ cross: "center", main: "space-between", height: 28 }, [
+        y.button({
           label: "previous month",
           icon: "chevron-left",
           variant: "ghost",
           actionKey: "cal:prev-month",
           onPress: () => T(-1)
         }),
-        d.button({
+        y.button({
           label: `${Me[n.value - 1]} ${t.value}`,
           variant: "ghost",
           actionKey: "cal:open-picker",
           onPress: O,
           children: [
-            d.text({
+            y.text({
               content: `${Me[n.value - 1]} ${t.value} ▾`,
               size: 14,
               weight: 600,
@@ -2152,7 +2155,7 @@ w.ready(async () => {
             })
           ]
         }),
-        d.button({
+        y.button({
           label: "next month",
           icon: "chevron-right",
           variant: "ghost",
@@ -2160,8 +2163,7 @@ w.ready(async () => {
           onPress: () => T(1)
         })
       ]),
-      d.grid({ columns: v, gap: gt }, U),
-      d.divider(),
+      y.grid({ columns: v, gap: gt }, U),
       Ce
     ]);
   }), await _(), await A(), await w.App.onGraphChanged(() => {
