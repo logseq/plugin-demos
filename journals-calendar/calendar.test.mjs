@@ -44,7 +44,10 @@ test('failed query retries cleanly, grid cells are equal-width, and month/year p
   assert.ok(app.nodes().some(n => n.content === 'Th'))
   offline = false
   await app.press('Retry')
-  assert.ok(app.nodes().some(n => n.content === '•'))
+  assert.ok(
+    app.nodes().some(n => n.type === 'row' && n.width === 4 && n.height === 4 && n.background === '#ed7722'),
+    'retry should restore geometric journal dot marker',
+  )
   assert.ok(!app.nodes().some(n => n.label === 'Retry'))
 
   // Equal-width grid cells (all header & day wrappers share width 36)

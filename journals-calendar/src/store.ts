@@ -13,34 +13,15 @@ function parseDaySet(rows: unknown): Record<string, boolean> {
   return days
 }
 
-// Query journal days in [minDayKey, maxDayKey] that contain at least one non-empty block.
-// Falls back to page-only query if the host's DB schema rejects the block-title join.
+// Query all journal days in [minDayKey, maxDayKey].
 export async function queryJournalDaysInRange(
   minDayKey: number,
   maxDayKey: number,
 ): Promise<Record<string, boolean>> {
-  const nonEmptyQuery =
-    `[:find ?d :where ` +
-    `[?p :block/journal-day ?d] ` +
-    `[(>= ?d ${minDayKey})] [(<= ?d ${maxDayKey})] ` +
-    `[?b :block/page ?p] [?b :block/title ?t] [(not= ?t "")] ` +
-    `[(missing? $ ?b :logseq.property/deleted-at)]]`
-
-  try {
-    const rows = await logseq.DB.q(nonEmptyQuery)
-    return parseDaySet(rows)
-  } catch (primaryErr) {
-    // Fallback for hosts without :logseq.property/deleted-at or missing? support;
-    // if the DB itself is offline, this will also throw and surface the retry state.
-    const fallbackQuery =
-      `[:find ?d :where [?p :block/journal-day ?d] [(>= ?d ${minDayKey})] [(<= ?d ${maxDayKey})]]`
-    try {
-      const rows = await logseq.DB.q(fallbackQuery)
-      return parseDaySet(rows)
-    } catch {
-      throw primaryErr
-    }
-  }
+  const query =
+    `[:find ?d :where [?p :block/journal-day ?d] [(>= ?d ${minDayKey})] [(<= ?d ${maxDayKey})]]`
+  const rows = await logseq.DB.q(query)
+  return parseDaySet(rows)
 }
 
 export async function queryYearMonthCounts(year: number): Promise<Record<number, number>> {

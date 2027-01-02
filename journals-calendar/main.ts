@@ -24,10 +24,10 @@ import { getActiveJournalDay, queryJournalDaysInRange, queryYearMonthCounts } fr
 
 const DOT_COLOR = '#ed7722'
 const CELL_W = 36
-const CELL_H = 38
+const CELL_H = 34
 const HEADER_H = 22
 const GRID_GAP = 2
-const OUTER_PAD = 6
+const OUTER_PAD = 8
 
 type PickerMode = 'calendar' | 'month-year'
 
@@ -245,27 +245,24 @@ void logseq.ready(async () => {
         actionKey: `day:${cell.dayKey}`,
         onPress: () => openCellJournal(cell),
         children: [
-          ui.column({ cross: 'center', gap: 0, width: 28, height: 34 }, [
+          ui.column({ cross: 'center', gap: 2, width: 28, height: 32 }, [
             ui.row(badgeProps, [
               ui.text({
                 content: String(cell.day),
                 size: 13,
                 lineHeight: 26,
-                mono: true,
                 color: textColor,
                 weight: isToday || isSelected ? 600 : 500,
                 align: 'center',
               }),
             ]),
-            hasJournal
-              ? ui.text({
-                  content: '\u2022',
-                  size: 12,
-                  lineHeight: 8,
-                  color: cell.inMonth ? DOT_COLOR : 'muted-foreground',
-                  align: 'center',
-                })
-              : ui.spacer(8),
+            ui.row({ width: 28, height: 4, main: 'center', cross: 'center' }, [
+              ...(hasJournal && cell.inMonth
+                ? [ui.row({ width: 4, height: 4, cornerRadius: 2, background: DOT_COLOR }, [])]
+                : hasJournal
+                  ? [ui.row({ width: 4, height: 4, cornerRadius: 2, background: 'muted-foreground' }, [])]
+                  : []),
+            ]),
           ]),
         ],
       }),
@@ -294,24 +291,30 @@ void logseq.ready(async () => {
           actionKey: `pick:${pickerYear.value}-${m}`,
           onPress: () => selectYearMonth(pickerYear.value, m),
           children: [
-            ui.column({ cross: 'center', gap: 1, width: tileW - 8 }, [
+            ui.column({ cross: 'center', gap: 2, width: tileW - 8 }, [
               ui.text({
                 content: label,
                 size: 13,
-                mono: true,
                 weight: isSelected || isCurrent ? 600 : 500,
                 color: isSelected ? 'primary-foreground' : undefined,
                 align: 'center',
               }),
               caption
-                ? ui.text({
-                    content: `• ${caption}`,
-                    size: 10,
-                    mono: true,
-                    color: isSelected ? 'primary-foreground' : DOT_COLOR,
-                    align: 'center',
-                  })
-                : ui.spacer(10),
+                ? ui.row({ gap: 4, main: 'center', cross: 'center' }, [
+                    ui.row({
+                      width: 4,
+                      height: 4,
+                      cornerRadius: 2,
+                      background: isSelected ? 'primary-foreground' : DOT_COLOR,
+                    }, []),
+                    ui.text({
+                      content: caption,
+                      size: 10,
+                      color: isSelected ? 'primary-foreground' : 'muted-foreground',
+                      align: 'center',
+                    }),
+                  ])
+                : ui.spacer(12),
             ]),
           ],
         }),
@@ -340,7 +343,6 @@ void logseq.ready(async () => {
             ui.text({
               content: `${pickerYear.value} ▴`,
               size: 14,
-              mono: true,
               weight: 600,
               align: 'center',
             }),
@@ -395,14 +397,14 @@ void logseq.ready(async () => {
     if (weekNumbers) {
       cells.push(
         ui.row({ width: CELL_W, height: HEADER_H, main: 'center', cross: 'center' }, [
-          ui.text({ content: 'Wk', size: 11, weight: 600, mono: true, color: 'muted-foreground', align: 'center' }),
+          ui.text({ content: 'Wk', size: 11, weight: 600, color: 'muted-foreground', align: 'center' }),
         ]),
       )
     }
     for (const wd of grid.weekdays) {
       cells.push(
         ui.row({ width: CELL_W, height: HEADER_H, main: 'center', cross: 'center' }, [
-          ui.text({ content: wd, size: 11, weight: 600, mono: true, color: 'muted-foreground', align: 'center' }),
+          ui.text({ content: wd, size: 11, weight: 600, color: 'muted-foreground', align: 'center' }),
         ]),
       )
     }
@@ -414,7 +416,6 @@ void logseq.ready(async () => {
             ui.text({
               content: String(row.weekNumber),
               size: 11,
-              mono: true,
               color: 'muted-foreground',
               align: 'center',
             }),
@@ -432,23 +433,26 @@ void logseq.ready(async () => {
           ui.button({ label: 'Retry', variant: 'outline', actionKey: 'cal:retry', onPress: refresh }),
         ])
       : ui.row({ gap: 8, cross: 'center', main: 'space-between' }, [
-          ui.text({
-            content: loading.value
-              ? 'Loading journals…'
-              : `• ${monthEntryCount} ${monthEntryCount === 1 ? 'entry' : 'entries'}`,
-            size: 11,
-            color: 'muted-foreground',
-          }),
+          ui.row({ gap: 6, cross: 'center' }, [
+            ui.row({ width: 5, height: 5, cornerRadius: 3, background: DOT_COLOR }, []),
+            ui.text({
+              content: loading.value
+                ? 'Loading…'
+                : `${monthEntryCount} ${monthEntryCount === 1 ? 'journal' : 'journals'}`,
+              size: 11,
+              color: 'muted-foreground',
+            }),
+          ]),
           ui.button({
             label: 'Today',
-            variant: 'ghost',
+            variant: 'outline',
             actionKey: 'cal:today',
             onPress: () => jumpToToday(true),
           }),
         ])
 
-    return ui.column({ gap: 6, padding: OUTER_PAD, width: popupWidth }, [
-      ui.row({ cross: 'center', gap: 4, height: 30 }, [
+    return ui.column({ gap: 8, padding: OUTER_PAD, width: popupWidth }, [
+      ui.row({ cross: 'center', main: 'space-between', height: 28 }, [
         ui.button({
           label: 'previous month',
           icon: 'chevron-left',
@@ -456,7 +460,6 @@ void logseq.ready(async () => {
           actionKey: 'cal:prev-month',
           onPress: () => stepMonth(-1),
         }),
-        ui.spacer({ fraction: 1 }),
         ui.button({
           label: `${MONTH_NAMES[month.value - 1]} ${year.value}`,
           variant: 'ghost',
@@ -471,7 +474,6 @@ void logseq.ready(async () => {
             }),
           ],
         }),
-        ui.spacer({ fraction: 1 }),
         ui.button({
           label: 'next month',
           icon: 'chevron-right',
@@ -481,6 +483,7 @@ void logseq.ready(async () => {
         }),
       ]),
       ui.grid({ columns, gap: GRID_GAP }, cells),
+      ui.divider(),
       footer,
     ])
   })
