@@ -1,17 +1,31 @@
-const pe = [
+const tt = [
   "editor_read",
   "editor_command",
   "graph_read",
   "db_query",
   "graph_write",
-  "network"
+  "assets",
+  "network",
+  "local_services"
+], nt = [
+  "default",
+  "primary",
+  "secondary",
+  "outline",
+  "ghost",
+  "destructive",
+  "accent",
+  "danger",
+  "warning",
+  "info",
+  "success"
 ];
-class S extends Error {
-  constructor(t) {
-    super(t), this.code = t, this.name = "PluginError";
+class x extends Error {
+  constructor(t, n) {
+    super(n ? t + ": " + n : t), this.code = t, this.name = "PluginError";
   }
 }
-const Ue = /* @__PURE__ */ new Set([
+const jt = /* @__PURE__ */ new Set([
   "Invalid_request",
   "Unsupported",
   "Permission_denied",
@@ -21,372 +35,625 @@ const Ue = /* @__PURE__ */ new Set([
   "Runtime_failure"
 ]);
 function i(e) {
-  throw new S(e);
+  throw new x(e);
 }
-function k(e) {
+function q(e) {
   let t = 0;
-  for (const r of e) {
-    const n = r.codePointAt(0);
-    n >= 55296 && n <= 57343 && i("Invalid_request"), t += n < 128 ? 1 : n < 2048 ? 2 : n < 65536 ? 3 : 4;
+  for (const n of e) {
+    const r = n.codePointAt(0);
+    r >= 55296 && r <= 57343 && i("Invalid_request"), t += r < 128 ? 1 : r < 2048 ? 2 : r < 65536 ? 3 : 4;
   }
   return t;
 }
-function l(e) {
-  let t = 0, r = 0;
-  const n = /* @__PURE__ */ new Set();
-  function s(a) {
-    const u = k(a);
-    return r += u, (u > 32768 || r > 65536) && i("Resource_limit"), a;
+function h(e) {
+  let t = 0, n = 0;
+  const r = /* @__PURE__ */ new Set();
+  function o(s) {
+    const c = q(s);
+    return n += c, (c > 32768 || n > 65536) && i("Resource_limit"), s;
   }
-  function o(a, u) {
-    if ((++t > 4096 || u > 16 || (r += 16) > 65536) && i("Resource_limit"), a === null) return null;
-    if (typeof a == "boolean") return a;
-    if (typeof a == "string") return s(a);
-    if (typeof a == "number")
-      return Number.isFinite(a) || i("Invalid_request"), a;
-    (typeof a != "object" || n.has(a)) && i("Invalid_request");
-    const v = Array.isArray(a), m = Object.getPrototypeOf(a);
-    (v ? m !== Array.prototype : m !== Object.prototype && m !== null) && i("Invalid_request"), n.add(a);
+  function a(s, c) {
+    if ((++t > 4096 || c > 16 || (n += 16) > 65536) && i("Resource_limit"), s === null) return null;
+    if (typeof s == "boolean") return s;
+    if (typeof s == "string") return o(s);
+    if (typeof s == "number")
+      return Number.isFinite(s) || i("Invalid_request"), s;
+    (typeof s != "object" || r.has(s)) && i("Invalid_request");
+    const u = Array.isArray(s), f = Object.getPrototypeOf(s);
+    (u ? f !== Array.prototype : f !== Object.prototype && f !== null) && i("Invalid_request"), r.add(s);
     try {
-      const I = Object.getOwnPropertyDescriptors(a);
-      if (Reflect.ownKeys(I).some((x) => typeof x != "string") && i("Invalid_request"), v)
-        return a.length > 4096 && i("Resource_limit"), Object.keys(I).length !== a.length + 1 && i("Invalid_request"), Array.from({ length: a.length }, (x, $) => {
-          const N = I[String($)];
-          return (!N || !("value" in N)) && i("Invalid_request"), o(N.value, u + 1);
+      const y = Object.getOwnPropertyDescriptors(s);
+      if (Reflect.ownKeys(y).some((I) => typeof I != "string") && i("Invalid_request"), u)
+        return s.length > 4096 && i("Resource_limit"), Object.keys(y).length !== s.length + 1 && i("Invalid_request"), Array.from({ length: s.length }, (I, _) => {
+          const j = y[String(_)];
+          return (!j || !("value" in j)) && i("Invalid_request"), a(j.value, c + 1);
         });
-      const D = /* @__PURE__ */ Object.create(null);
-      for (const x of Object.keys(I)) {
-        const $ = I[x];
-        "value" in $ || i("Invalid_request"), D[s(x)] = o($.value, u + 1);
+      const v = /* @__PURE__ */ Object.create(null);
+      for (const I of Object.keys(y)) {
+        const _ = y[I];
+        "value" in _ || i("Invalid_request"), _.value !== void 0 && (v[o(I)] = a(_.value, c + 1));
       }
-      return D;
+      return v;
     } finally {
-      n.delete(a);
+      r.delete(s);
     }
   }
-  return o(e, 0);
+  return a(e, 0);
 }
-function h(e) {
+function g(e) {
   if (typeof e == "number")
     return (!Number.isInteger(e) || e <= 0 || e > 2147483647) && i("Invalid_request"), e;
   if (typeof e == "string")
-    return l(e), e.length || i("Invalid_request"), e;
-  const t = l(e);
+    return h(e), e.length || i("Invalid_request"), e;
+  const t = h(e);
   return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).length !== 1 || typeof t.uuid != "string") && i("Invalid_request"), { uuid: t.uuid };
 }
-function be(e) {
+function rt(e) {
   if (e === void 0) return !1;
-  const t = l(e);
-  return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((r) => r !== "includeChildren") || "includeChildren" in t && typeof t.includeChildren != "boolean") && i("Invalid_request"), t.includeChildren === !0;
+  const t = h(e);
+  return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((n) => n !== "includeChildren") || "includeChildren" in t && typeof t.includeChildren != "boolean") && i("Invalid_request"), t.includeChildren === !0;
 }
-function $e(e) {
-  typeof e != "string" && i("Invalid_request"), l(e);
+function Tt(e) {
+  typeof e != "string" && i("Invalid_request"), h(e);
   const t = e.startsWith(":") ? e.slice(1) : e;
   return /^[^\u0000-\u0020\u007f:/]+\/[^\u0000-\u0020\u007f:/]+$/u.test(t) || i("Invalid_request"), t;
 }
-function q(e) {
+function S(e) {
   return new Proxy(Object.freeze(e), {
-    get(t, r, n) {
-      if (r !== "then")
-        return typeof r == "string" && !Object.prototype.hasOwnProperty.call(t, r) && i("Unsupported"), Reflect.get(t, r, n);
+    get(t, n, r) {
+      if (n !== "then")
+        return typeof n == "string" && !Object.prototype.hasOwnProperty.call(t, n) && i("Unsupported"), Reflect.get(t, n, r);
     }
   });
 }
-function je(e) {
+function pt(e) {
   return Object.freeze(Object.assign(/* @__PURE__ */ Object.create(null), e));
 }
-function X(e) {
-  const t = l(e === void 0 ? {} : e);
+function xe(e) {
+  const t = h(e === void 0 ? {} : e);
   (!t || typeof t != "object" || Array.isArray(t)) && i("Invalid_request");
-  for (const [r, n] of Object.entries(t))
-    ["properties", "schema"].includes(r) && i("Unsupported"), r === "customUUID" ? (typeof n != "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      n
-    )) && i("Invalid_request") : (!["before", "sibling", "start", "end", "autoOrderedList"].includes(r) || typeof n != "boolean") && i("Invalid_request");
+  for (const [n, r] of Object.entries(t))
+    ["properties", "schema"].includes(n) && i("Unsupported"), n === "customUUID" ? (typeof r != "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      r
+    )) && i("Invalid_request") : (!["before", "sibling", "start", "end", "autoOrderedList"].includes(n) || typeof r != "boolean") && i("Invalid_request");
   return (t.start && t.end || (t.before || t.sibling) && (t.start || t.end)) && i("Invalid_request"), t;
 }
-function H(e, t = !1) {
-  const r = l(e);
-  (!r || typeof r != "object" || Array.isArray(r)) && i("Invalid_request");
-  const n = Object.entries(r);
-  n.length > 32 && i("Resource_limit");
-  for (const [s, o] of n)
-    V(s), o === null ? t || i("Invalid_request") : typeof o != "string" && typeof o != "number" && typeof o != "boolean" && i("Unsupported");
-  return Object.fromEntries(n);
+function fe(e, t = !1) {
+  const n = h(e);
+  (!n || typeof n != "object" || Array.isArray(n)) && i("Invalid_request");
+  const r = Object.entries(n);
+  r.length > 32 && i("Resource_limit");
+  for (const [o, a] of r)
+    ue(o), a === null ? t || i("Invalid_request") : typeof a != "string" && typeof a != "number" && typeof a != "boolean" && i("Unsupported");
+  return Object.fromEntries(r);
 }
-function Re(e) {
-  const t = l(e);
+function Ot(e) {
+  const t = h(e);
   (!t || typeof t != "object" || Array.isArray(t)) && i("Invalid_request");
-  for (const [r, n] of Object.entries(t))
-    (r === "uuid" || r === "customUUID") && i("Unsupported"), (!["before", "sibling", "keepUUID"].includes(r) || typeof n != "boolean") && i("Invalid_request"), r === "keepUUID" && n && i("Unsupported");
+  for (const [n, r] of Object.entries(t))
+    (n === "uuid" || n === "customUUID") && i("Unsupported"), (!["before", "sibling", "keepUUID"].includes(n) || typeof r != "boolean") && i("Invalid_request"), n === "keepUUID" && r && i("Unsupported");
   return { before: t.before === !0, sibling: t.sibling === !0 };
 }
-function Me(e) {
-  const t = l(e);
-  let r = 0, n = 0;
-  const s = (o) => {
-    ++r > 32 && i("Resource_limit"), (!o || typeof o != "object" || Array.isArray(o)) && i("Invalid_request");
-    for (const u of Object.keys(o))
-      (u === "uuid" || u === "customUUID") && i("Unsupported"), ["content", "properties", "children"].includes(u) || i("Invalid_request");
-    typeof o.content != "string" && i("Invalid_request");
-    const a = H(
-      "properties" in o ? o.properties : {}
+function Dt(e) {
+  const t = h(e);
+  let n = 0, r = 0;
+  const o = (a) => {
+    ++n > 32 && i("Resource_limit"), (!a || typeof a != "object" || Array.isArray(a)) && i("Invalid_request");
+    for (const c of Object.keys(a))
+      (c === "uuid" || c === "customUUID") && i("Unsupported"), ["content", "properties", "children"].includes(c) || i("Invalid_request");
+    typeof a.content != "string" && i("Invalid_request");
+    const s = fe(
+      "properties" in a ? a.properties : {}
     );
-    return n += Object.keys(a).length, n > 32 && i("Resource_limit"), "children" in o && !Array.isArray(o.children) && i("Invalid_request"), {
-      content: C(o.content),
-      properties: a,
-      children: Array.isArray(o.children) ? o.children.map(s) : []
+    return r += Object.keys(s).length, r > 32 && i("Resource_limit"), "children" in a && !Array.isArray(a.children) && i("Invalid_request"), {
+      content: V(a.content),
+      properties: s,
+      children: Array.isArray(a.children) ? a.children.map(o) : []
     };
   };
-  return (Array.isArray(t) ? t : [t]).map(s);
+  return (Array.isArray(t) ? t : [t]).map(o);
 }
-function ve(e) {
-  const t = l(e);
-  return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((r) => r !== "properties")) && i("Invalid_request"), H("properties" in t ? t.properties : {});
+function ot(e) {
+  const t = h(e);
+  return (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).some((n) => n !== "properties")) && i("Invalid_request"), fe("properties" in t ? t.properties : {});
+}
+function ue(e) {
+  return (typeof e != "string" || !e.length || !/^[a-zA-Z0-9_-]+$/.test(e)) && i("Invalid_request"), q(e) > 64 && i("Resource_limit"), e;
 }
 function V(e) {
-  return (typeof e != "string" || !e.length || !/^[a-zA-Z0-9_-]+$/.test(e)) && i("Invalid_request"), k(e) > 64 && i("Resource_limit"), e;
+  return typeof e != "string" && i("Invalid_request"), h(e);
 }
-function C(e) {
-  return typeof e != "string" && i("Invalid_request"), l(e);
-}
-function Ee(e, t, r = !1) {
+function Ct(e, t, n = !1) {
   if (e === void 0) return;
-  const n = l(e);
-  (!n || typeof n != "object" || Array.isArray(n)) && i("Invalid_request");
-  for (const [s, o] of Object.entries(n))
-    t.includes(s) || i("Invalid_request"), r && typeof o != "boolean" && i("Invalid_request"), (!r || o !== !1) && i("Unsupported");
+  const r = h(e);
+  (!r || typeof r != "object" || Array.isArray(r)) && i("Invalid_request");
+  for (const [o, a] of Object.entries(r))
+    t.includes(o) || i("Invalid_request"), n && typeof a != "boolean" && i("Invalid_request"), (!n || a !== !1) && i("Unsupported");
 }
-function ze(e) {
+function xt(e) {
   const t = e.grantedCapabilities;
-  return Array.isArray(t) || i("Unsupported"), (typeof e.id != "string" || e.runtime !== "quickjs" || t.length > pe.length || t.some((r) => !pe.includes(r)) || new Set(t).size !== t.length) && i("Invalid_request"), q({
+  Array.isArray(t) || i("Unsupported"), (typeof e.id != "string" || e.runtime !== "quickjs" || t.length > tt.length || t.some((r) => !tt.includes(r)) || new Set(t).size !== t.length) && i("Invalid_request");
+  const n = e.workspace;
+  return n !== void 0 && (!Number.isSafeInteger(n?.version) || n.version < 1 || !Array.isArray(n.operations) || n.operations.some((r) => typeof r != "string") || n.granted !== t.includes("editor_command")) && i("Invalid_request"), S({
+    workspace: n && Object.freeze({
+      version: n.version,
+      granted: n.granted,
+      operations: Object.freeze([...n.operations])
+    }),
     id: e.id,
     runtime: e.runtime,
     grantedCapabilities: Object.freeze([...t])
   });
 }
-let F = null, J = null, ne = !1, U = !1;
-const E = /* @__PURE__ */ new Set(), ie = [], K = [];
-let oe = 0;
-function ae(e) {
-  return E.add(e), Promise.prototype.then.call(
+let ie = null, F = null, qe = !1, ee = !1;
+const ae = /* @__PURE__ */ new Set(), Ne = [], de = [];
+let We = 0;
+function W(e) {
+  return ae.add(e), Promise.prototype.then.call(
     e,
-    () => E.delete(e),
-    () => E.delete(e)
+    () => ae.delete(e),
+    () => ae.delete(e)
   ), e;
 }
-class Ne extends Promise {
-  then(t, r) {
-    return ae(super.then(t, r));
+class Et extends Promise {
+  then(t, n) {
+    return W(super.then(t, n));
   }
 }
-function c(e) {
-  if (!F) return Promise.reject(new S("Invalid_request"));
-  const t = e(F).catch((r) => {
-    throw typeof r == "string" && Ue.has(r) ? new S(r) : r;
+function l(e) {
+  if (!ie) return Promise.reject(new x("Invalid_request"));
+  const t = e(ie).catch((n) => {
+    throw typeof n == "string" && jt.has(n) ? new x(n) : n;
   });
-  return ae(t);
+  return W(t);
 }
-function We(e) {
-  return e !== void 0 && typeof e != "function" ? Promise.reject(new S("Unsupported")) : ne ? e === void 0 ? Promise.resolve() : Promise.reject(new S("Unsupported")) : new Ne(
-    (t, r) => ie.push({ callback: e, resolve: t, reject: r })
+const ye = /* @__PURE__ */ new Map();
+function bt() {
+  return K("external-model", ({ key: e, payload: t }) => {
+    if (typeof e == "string" && (typeof t == "string" || t === null))
+      return ye.get(e)?.(t);
+  });
+}
+function wt(e) {
+  const t = !ye.size;
+  for (const [n, r] of Object.entries(e))
+    typeof r == "function" && ye.set(n, r);
+  return t && ye.size && qe && !ee && bt(), w;
+}
+function Bt(e, t) {
+  if (typeof e == "function") t = e;
+  else if (e && typeof e == "object")
+    wt(e);
+  else if (e !== void 0)
+    return Promise.reject(new x("Unsupported"));
+  return t !== void 0 && typeof t != "function" ? Promise.reject(new x("Unsupported")) : qe ? t === void 0 ? Promise.resolve() : Promise.reject(new x("Unsupported")) : new Et(
+    (n, r) => Ne.push({ callback: t, resolve: n, reject: r })
   );
 }
-function M(e, t) {
-  const r = t.map((n) => {
-    if (n instanceof Error) {
-      const s = Object.getOwnPropertyDescriptor(n, "message");
-      return s ? ((!("value" in s) || typeof s.value != "string") && i("Invalid_request"), s.value) : "Error";
-    }
-    return typeof n == "string" ? n : JSON.stringify(l(n));
-  }).join(" ");
-  oe += k(r), (oe > 8192 || K.length >= 32) && i("Resource_limit"), K.push({ level: e, text: r });
+const Mt = 32, Rt = 8192, zt = 2048;
+let oe = 0;
+function Ut(e) {
+  if (e instanceof Error) {
+    const t = Object.getOwnPropertyDescriptor(e, "message");
+    return !t || !("value" in t) || typeof t.value != "string" ? "Error" : t.value;
+  }
+  if (typeof e == "string") return e;
+  try {
+    return JSON.stringify(h(e));
+  } catch (t) {
+    if (t instanceof x) return `<${t.code}>`;
+    throw t;
+  }
 }
-function me(e, ...t) {
+function Nt(e, t) {
+  let n = 0, r = "";
+  for (const o of e) {
+    const a = o.codePointAt(0);
+    if (a >= 55296 && a <= 57343) continue;
+    const s = a < 128 ? 1 : a < 2048 ? 2 : a < 65536 ? 3 : 4;
+    if (n + s > t) break;
+    r += o, n += s;
+  }
+  return r;
+}
+function B(e, t) {
+  if (de.length >= Mt) {
+    oe++;
+    return;
+  }
+  const n = Nt(
+    t.map(Ut).join(" "),
+    zt
+  ), r = q(n);
+  if (We + r > Rt) {
+    oe++;
+    return;
+  }
+  We += r, de.push({ level: e, text: n });
+}
+function it(e, ...t) {
   (typeof e != "string" || !e.length) && i("Invalid_request");
-  const r = l({ query: e, inputs: t });
-  return c(
-    (n) => n.datascriptQuery(r.query, r.inputs)
+  const n = h({ query: e, inputs: t });
+  return l(
+    (r) => r.datascriptQuery(n.query, n.inputs)
   );
 }
-function He(e) {
-  const t = l(e);
-  return (!t || typeof t.text != "string" || !t.text.length) && i("Invalid_request"), c((r) => r.querySimple(t));
+function Wt(e) {
+  const t = h(e);
+  (!t || typeof t.text != "string" || !t.text.length) && i("Invalid_request");
+  for (const n of Object.keys(t)) n !== "text" && i("Unsupported");
+  return l((n) => n.querySimple(t));
 }
-const Pe = /* @__PURE__ */ new Map(), ke = /* @__PURE__ */ new Map();
-function Fe(e) {
-  return c(
+const He = /* @__PURE__ */ new Map(), Pe = /* @__PURE__ */ new Map(), _e = /* @__PURE__ */ new Map();
+function mt(e) {
+  let t = "";
+  for (const n of e) t += `${n.length}:${n}`;
+  return t;
+}
+function Le(e) {
+  return l(
     (t) => t.allocateCallback(
-      (r, n) => Z(r, async () => (await e(n ?? null), []))
+      (n, r) => pe(n, async () => (await e(r ?? null), []))
     )
   ).then((t) => ((!t || typeof t != "object" || typeof t.slot != "number" || !Number.isInteger(t.slot) || t.slot < 1) && i("Invalid_request"), t.slot));
 }
-function Ye(e, t, r) {
-  r.set(e, t);
-  let n = ke.get(e);
-  return n || (n = Fe((s) => {
-    const o = Pe.get(e);
-    if (o) return o(s);
-  }), ke.set(e, n)), n;
+function Kt(e, t, n) {
+  const r = mt(e);
+  n.set(r, t);
+  let o = Pe.get(r);
+  return o || (o = Le((a) => {
+    const s = He.get(r);
+    if (s) return s(a);
+  }), Pe.set(r, o)), o;
 }
-function ce(e) {
-  for (const [t, r] of e) Pe.set(t, r);
+function vt(e) {
+  He.delete(e);
+  const t = Pe.get(e);
+  return t ? (Pe.delete(e), t) : null;
 }
-async function z(e, t, r, n) {
-  if (t > 64 && i("Resource_limit"), e !== null && typeof e == "object" && ue.has(e))
-    return await z(e.value, t, r, n);
-  if (typeof e == "function")
-    return { slot: await Ye(r.join("/"), e, n) };
+function Te(e) {
+  e.length !== 0 && Promise.all(e).then((t) => l((n) => n.releaseCallbacks(t))).catch(
+    (t) => B("warn", [
+      "released callback slots not returned to the host",
+      t instanceof Error ? t : String(t)
+    ])
+  );
+}
+function Ft(e, t) {
+  const n = _e.get(e), r = [];
+  for (const o of t.keys())
+    if (!n || !n.has(o)) {
+      const a = vt(o);
+      a && r.push(a);
+    }
+  Te(r);
+}
+function kt(e, t) {
+  const n = [];
+  for (const r of [..._e.get(e) ?? []])
+    if (!t.has(r)) {
+      const o = vt(r);
+      o && n.push(o);
+    }
+  for (const [r, o] of t) He.set(r, o);
+  t.size === 0 ? _e.delete(e) : _e.set(e, new Set(t.keys())), Te(n);
+}
+let at = 0;
+async function Ae(e, t, n, r, o) {
+  if (t > 64 && i("Resource_limit"), e !== null && typeof e == "object" && J.has(e))
+    return o.add(e), Ae(e.value, t, n, r, o);
+  if (typeof e == "function") {
+    if ("actions" in r) {
+      if (r.actions.size >= 1024)
+        throw new RangeError("A pane can have at most 1024 actions. Render fewer rows at once.");
+      const a = mt(n);
+      if (r.fields.has(a)) throw new RangeError("Duplicate button actionKey in one surface.");
+      const s = M.get(n[0])?.pane?.fields.get(a) ?? ++at;
+      return r.fields.set(a, s), r.actions.set(s, e), { slot: s };
+    }
+    return { slot: await Kt(n, e, r) };
+  }
   if (e === null || typeof e == "boolean") return e;
   if (typeof e == "string")
-    return k(e) > 65536 && i("Resource_limit"), e;
+    return q(e) > 65536 && i("Resource_limit"), e;
   if (typeof e == "number")
     return Number.isFinite(e) || i("Invalid_request"), e;
   if (Array.isArray(e)) {
     e.length > 512 && i("Resource_limit");
-    const s = [];
-    for (let o = 0; o < e.length; o++)
-      s.push(await z(e[o], t + 1, [...r, String(o)], n));
-    return s;
+    const a = [];
+    for (let s = 0; s < e.length; s++)
+      a.push(await Ae(e[s], t + 1, [...n, String(s)], r, o));
+    return a;
   }
   if (typeof e == "object") {
-    const s = Object.getPrototypeOf(e);
-    s !== Object.prototype && s !== null && i("Invalid_request");
-    const o = /* @__PURE__ */ Object.create(null);
-    for (const a of Object.keys(e))
-      k(a) > 128 && i("Resource_limit"), o[a] = await z(
-        e[a],
-        t + 1,
-        [...r, a],
-        n
-      );
-    return o;
+    const a = Object.getPrototypeOf(e);
+    a !== Object.prototype && a !== null && i("Invalid_request");
+    const s = /* @__PURE__ */ Object.create(null);
+    for (const c of Object.keys(e)) {
+      q(c) > 128 && i("Resource_limit");
+      const u = e[c];
+      if (u === void 0 || c === "actionKey" && e.type === "button") continue;
+      let f = [...n, c];
+      if (c === "onPress") {
+        const y = e.actionKey;
+        f = typeof y == "string" ? [n[0], "button", y] : [n[0], "press", String(++at)];
+      }
+      s[c] = await Ae(u, t + 1, f, r, o);
+    }
+    return s;
   }
   i("Invalid_request");
 }
-const se = /* @__PURE__ */ new Map();
-let ee = !1;
-function Ze() {
-  if (ee || se.size === 0) return;
-  ee = !0;
-  const e = Promise.resolve().then(async () => {
-    ee = !1;
-    for (const [t, r] of se)
-      try {
-        const n = /* @__PURE__ */ new Map(), s = await z(await r(), 0, [t], n);
-        await c((o) => o.setUiTree(t, s)), ce(n);
-      } catch (n) {
-        if (n instanceof S && n.code === "Invalid_request")
-          return;
-        M("error", [
-          n instanceof Error ? n : String(n)
-        ]);
-      }
-  });
-  ae(e);
+const M = /* @__PURE__ */ new Map(), te = /* @__PURE__ */ new Set();
+let Ke, Se = 0;
+const J = /* @__PURE__ */ new WeakMap();
+let Fe = !1;
+function Ye() {
+  !ie || Fe || !te.size || (Fe = !0, W(Promise.resolve().then($t)));
 }
-const ue = /* @__PURE__ */ new WeakSet();
-function Le(e) {
+async function Oe(e, t, n = !1, r = !1) {
+  const o = r ? { actions: /* @__PURE__ */ new Map(), fields: /* @__PURE__ */ new Map() } : /* @__PURE__ */ new Map(), a = /* @__PURE__ */ new Set(), s = Se;
+  try {
+    let c;
+    Ke = a;
+    try {
+      c = t();
+    } finally {
+      Ke = void 0;
+    }
+    const u = typeof c?.then == "function", f = await Ae(await c, 0, [e], o, a);
+    if (await l((y) => y.setUiTree(e, f)), !("actions" in o)) kt(e, o);
+    else if (!n) {
+      const y = M.get(e);
+      y && (y.pane = o);
+    }
+    if (n) {
+      const y = "actions" in o ? o : void 0;
+      M.set(e, { build: t, reads: u ? null : a, pane: y }), Se !== s && (u || [...a].some((v) => J.get(v) > s)) && (te.add(e), Ye());
+    }
+  } catch (c) {
+    if (!("actions" in o)) Ft(e, o);
+    else if (c instanceof x && c.code === "Resource_limit")
+      throw new RangeError("Pane tree exceeds the size or depth limit.");
+    throw c;
+  }
+}
+async function $t() {
+  for (; te.size; ) {
+    const e = te.values().next().value;
+    te.delete(e);
+    const t = M.get(e);
+    try {
+      await Oe(e, t.build, !0, !!t.pane);
+    } catch (n) {
+      t.reads = null, B("error", [n instanceof Error ? n : String(n)]);
+    }
+  }
+  Fe = !1;
+}
+function Ht(e) {
   let t = e;
-  const r = {
+  const n = {
     get value() {
-      return t;
+      return Ke?.add(n), t;
     },
-    set value(n) {
-      Object.is(n, t) || (t = n, Ze());
+    set value(r) {
+      if (!Object.is(r, t)) {
+        t = r, J.set(n, ++Se);
+        for (const [o, a] of M)
+          (!a.reads || a.reads.has(n)) && te.add(o);
+        Ye();
+      }
     }
   };
-  return ue.add(r), r;
+  return J.set(n, Se), n;
 }
-function te(e) {
-  return (typeof e != "string" || !/^[a-zA-Z0-9_.-]+$/.test(e)) && i("Invalid_request"), k(e) > 64 && i("Resource_limit"), e;
+function N(e) {
+  return (typeof e != "string" || !/^[a-zA-Z0-9_.-]+$/.test(e)) && i("Invalid_request"), q(e) > 64 && i("Resource_limit"), e;
 }
-function p(e, t, r) {
+function k(e, t) {
   for (const n of Object.keys(e))
-    t.includes(n) || i("Invalid_request");
-  typeof r != "string" && i("Invalid_request");
+    if (!t.includes(n))
+      throw new x("Invalid_request", "Unknown UI prop " + n + ". Expected " + t.join(", "));
 }
-function d(e, t) {
+function b(e, t) {
   return Object.freeze({ type: e, ...t });
 }
-const b = q({
+const It = [
+  "gap",
+  "padding",
+  "paddingHorizontal",
+  "paddingVertical",
+  "main",
+  "cross",
+  "background",
+  "borderColor",
+  "borderWidth",
+  "cornerRadius",
+  "shadow",
+  "width",
+  "maxWidth",
+  "height",
+  "widthViewport",
+  "heightViewport",
+  "shrink",
+  "children"
+], Lt = [...It, "flexWrap"], Yt = [...It, "layout"];
+function st(e, t, n) {
+  if (Array.isArray(t)) return b(e, { children: t });
+  if (k(t, e === "row" ? Lt : Yt), t.flexWrap !== void 0 && typeof t.flexWrap != "boolean" && !J.has(t.flexWrap))
+    throw new TypeError("row.flexWrap must be a boolean");
+  for (const r of ["width", "maxWidth", "height"]) {
+    const o = t[r];
+    if (!(o === void 0 || typeof o == "object" && J.has(o)) && (typeof o != "number" || !Number.isInteger(o) || o < 1 || o > 4096))
+      throw new TypeError(e + "." + r + " must be an integer from 1 to 4096. Omit it to fit the parent.");
+  }
+  return b(e, { ...t, children: n ?? t.children });
+}
+function ct(e, t) {
+  if (k(t, e === "tab-list" ? ["items", "onSelect", "selected", "heading", "headingActions", "emptyLabel", "onClose", "onReorder"] : ["items", "onSelect"]), !Array.isArray(t.items)) throw new TypeError(e + ".items must be an array");
+  if (t.items.length > 512) throw new x("Resource_limit", e + " accepts at most 512 items");
+  if (typeof t.onSelect != "function") throw new TypeError(e + ".onSelect must be a function");
+  for (const u of ["onClose", "onReorder"])
+    if (t[u] !== void 0 && typeof t[u] != "function")
+      throw new TypeError(e + "." + u + " must be a function");
+  for (const u of ["selected", "heading", "emptyLabel"])
+    if (t[u] !== void 0 && typeof t[u] != "string")
+      throw new TypeError(e + "." + u + " must be a string");
+  if (t.headingActions !== void 0) {
+    if (!t.heading || !Array.isArray(t.headingActions) || t.headingActions.length > 3)
+      throw new TypeError("tab-list.headingActions requires a heading and at most three actions");
+    for (const u of t.headingActions) {
+      if (!u || typeof u.label != "string" || !u.label || typeof u.icon != "string" || !/^[a-z0-9-]{1,64}$/.test(u.icon) || typeof u.onPress != "function")
+        throw new TypeError("A heading action requires a label, icon and onPress");
+      k(u, ["label", "icon", "onPress"]);
+    }
+  }
+  const r = /* @__PURE__ */ new Set(), o = t.items.map((u, f) => {
+    const y = e + ".items[" + f + "]";
+    if (!u || typeof u.id != "string" || !u.id || q(u.id) > 256 || r.has(u.id))
+      throw new TypeError(y + ".id must be a unique nonempty string of at most 256 bytes");
+    const { id: v, label: I, icon: _ } = u;
+    if (typeof I != "string" || !I) throw new TypeError(y + ".label must be a nonempty string");
+    if (_ !== void 0 && (typeof _ != "string" || !/^[a-z0-9-]{1,64}$/.test(_)))
+      throw new TypeError(y + ".icon must be a lowercase app icon name such as book-2");
+    return r.add(v), { id: v, label: I, icon: _ };
+  }), { onSelect: a, onClose: s, onReorder: c } = t;
+  return b(e, {
+    ...t,
+    items: o,
+    onSelect: ({ id: u }) => a(u),
+    onClose: s && (({ id: u }) => s(u)),
+    onReorder: c && (({ id: u, targetId: f }) => c(u, f))
+  });
+}
+const d = S({
+  /** Use for a flashcard question and answer, or details of a selected result.
+   * A single action is emphasized. Multiple actions share a two-column grid. */
+  actionCard(e) {
+    k(e, ["title", "body", "actions"]);
+    const { title: t, body: n, actions: r = [] } = e;
+    if (typeof t != "string" || !t) throw new TypeError("actionCard.title must be a nonempty string");
+    if (n !== void 0 && typeof n != "string") throw new TypeError("actionCard.body must be a string");
+    if (!Array.isArray(r)) throw new TypeError("actionCard.actions must be an array");
+    const o = [d.text({ content: t, weight: 600 })];
+    if (n && o.push(d.text(n)), r.length) {
+      const a = r.map(({ label: s, variant: c, onPress: u }, f) => {
+        if (typeof s != "string" || !s || typeof u != "function")
+          throw new TypeError("actionCard.actions[" + f + "] requires a label and an onPress function");
+        return d.button({ label: s, onPress: u, variant: c ?? (r.length === 1 ? "accent" : "default") });
+      });
+      o.push(a.length === 1 ? a[0] : d.grid({ columns: 2, gap: 6 }, a));
+    }
+    return d.column({ gap: 12, padding: 8 }, o);
+  },
+  shortcutDock(e) {
+    return ct("shortcut-dock", e);
+  },
+  /** Use for vertical tabs or selectable search results. Supply emptyLabel for no matches. */
+  tabList(e) {
+    return ct("tab-list", e);
+  },
+  /** Root for registerSidebar views. Handles spacing and scrolling, including long results. */
+  sidebar(e) {
+    if (k(e, ["search", "shortcuts", "content"]), !e.content) throw new TypeError("sidebar.content requires a UI node");
+    const t = [e.search, e.shortcuts, e.content].filter((n) => n !== void 0);
+    return d.scroll(d.column({ paddingHorizontal: 12, paddingVertical: 10, gap: 12 }, t));
+  },
   text(e) {
-    return typeof e == "string" ? d("text", { content: e }) : (p(e, ["content", "size", "weight", "lineHeight", "color", "mono", "align"], "text"), d("text", e));
+    return typeof e == "string" ? b("text", { content: e }) : (k(e, ["content", "size", "weight", "lineHeight", "color", "mono", "align"]), b("text", e));
   },
   button(e) {
-    return p(e, ["label", "onPress", "variant", "icon", "children"], "button"), typeof e.onPress != "function" && i("Invalid_request"), typeof e.variant == "string" && !["default", "primary", "outline", "ghost", "destructive"].includes(e.variant) && i("Invalid_request"), d("button", e);
+    if (k(e, ["label", "onPress", "onNavigate", "actionKey", "variant", "icon", "children"]), e.onNavigate !== void 0 && typeof e.onNavigate != "function" && i("Invalid_request"), e.actionKey !== void 0 && (typeof e.actionKey != "string" || !e.actionKey || q(e.actionKey) > 256) && i("Invalid_request"), typeof e.onPress != "function" && i("Invalid_request"), typeof e.variant == "string" && !nt.includes(e.variant))
+      throw new x("Invalid_request", "button.variant must be one of " + nt.join(", "));
+    return b("button", e);
+  },
+  searchField(e) {
+    if (k(e, ["value", "placeholder", "onChange", "onSubmit"]), typeof e.onChange != "function") throw new TypeError("searchField.onChange must be a function");
+    if (e.onSubmit !== void 0 && typeof e.onSubmit != "function")
+      throw new TypeError("searchField.onSubmit must be a function");
+    return b("search-field", e);
   },
   input(e) {
-    return p(e, ["value", "placeholder", "onChange", "onSubmit"], "input"), typeof e.onChange != "function" && i("Invalid_request"), d("text-input", e);
+    return k(e, ["value", "placeholder", "onChange", "onSubmit", "multiline"]), e.multiline !== void 0 && typeof e.multiline != "boolean" && i("Invalid_request"), typeof e.onChange != "function" && i("Invalid_request"), b("text-input", e);
   },
   checkbox(e) {
-    return p(e, ["checked", "label", "onToggle"], "checkbox"), typeof e.onToggle != "function" && i("Invalid_request"), d("checkbox", e);
+    return k(e, ["checked", "label", "onToggle"]), typeof e.onToggle != "function" && i("Invalid_request"), b("checkbox", e);
   },
   link(e) {
-    return p(e, ["label", "url"], "link"), d("link", e);
+    return k(e, ["label", "url"]), b("link", e);
   },
   column(e, t) {
-    return Array.isArray(e) ? d("column", { children: e }) : (p(e, ["gap", "padding", "cross", "background", "borderColor", "borderWidth", "cornerRadius", "shadow", "width", "maxWidth", "height", "shrink", "children"], "column"), d("column", { ...e, children: t ?? e.children }));
+    return st("column", e, t);
   },
   row(e, t) {
-    return Array.isArray(e) ? d("row", { children: e }) : (p(e, ["gap", "padding", "cross", "background", "borderColor", "borderWidth", "cornerRadius", "shadow", "width", "maxWidth", "height", "shrink", "children"], "row"), d("row", { ...e, children: t ?? e.children }));
+    return st("row", e, t);
   },
   grid(e, t) {
-    if (Array.isArray(e)) return d("grid", { columns: 1, children: e });
-    p(e, ["columns", "gap", "padding", "children"], "grid");
-    const r = e.columns;
-    return typeof r != "number" && !(r !== null && typeof r == "object" && ue.has(r)) && i("Invalid_request"), d("grid", { ...e, children: t ?? e.children });
+    if (Array.isArray(e)) return b("grid", { columns: 1, children: e });
+    k(e, ["columns", "gap", "padding", "children"]);
+    const n = e.columns;
+    return typeof n != "number" && !(n !== null && typeof n == "object" && J.has(n)) && i("Invalid_request"), b("grid", { ...e, children: t ?? e.children });
   },
   /* host-painted vector circle primitive for compact swatches and
      affordances. Geometry is logical pixels before canvas scaling. */
   circle(e) {
-    return p(e, ["diameter", "fill", "stroke", "strokeWidth"], "circle"), d("circle", e);
+    return k(e, ["diameter", "fill", "stroke", "strokeWidth"]), b("circle", e);
   },
   /* normalized 0..1 scalar input; callers map it into their own units. */
   slider(e) {
-    return p(e, ["value", "label", "onChange"], "slider"), typeof e.onChange != "function" && i("Invalid_request"), d("slider", e);
+    return k(e, ["value", "label", "onChange"]), typeof e.onChange != "function" && i("Invalid_request"), b("slider", e);
   },
   /* first child is the layout base; later children float over it. Wrap
      floating children in ui.align to choose an edge or corner. */
   overlay(e, t) {
-    return Array.isArray(e) ? d("overlay", { children: e }) : (p(e, ["alignment", "children"], "overlay"), d("overlay", { ...e, children: t ?? e.children }));
+    return Array.isArray(e) ? b("overlay", { children: e }) : (k(e, ["alignment", "children"]), b("overlay", { ...e, children: t ?? e.children }));
   },
   align(e) {
-    return p(e, ["alignment", "child"], "align"), d("align", e);
+    return k(e, ["alignment", "child"]), b("align", e);
   },
   /* pointer-enter/leave wrapper for hover-reveal chrome. The callback
      receives {hovered:boolean}; opacity is ordinary reactive tree data. */
   hoverable(e) {
-    return p(e, ["child", "opacity", "onHover"], "hoverable"), typeof e.onHover != "function" && i("Invalid_request"), d("hoverable", e);
+    return k(e, ["child", "opacity", "onHover"]), typeof e.onHover != "function" && i("Invalid_request"), b("hoverable", e);
+  },
+  /** Keep sibling controls mounted as content changes. An end-anchored viewport
+   * follows new output until scrolled away. Change resetToken to return to the anchor. */
+  viewport(e, t) {
+    k(t, ["anchor", "resetToken"]);
+    const { anchor: n, resetToken: r } = t;
+    return (n !== "start" && n !== "end" || !Number.isInteger(r) || r < 0 || r > 2147483647) && i("Invalid_request"), b("scroll", { child: e, anchor: n, resetToken: r });
   },
   scroll(e, t) {
-    return t !== void 0 && t !== "vertical" && t !== "horizontal" && i("Invalid_request"), d("scroll", t === void 0 ? { child: e } : { child: e, orientation: t });
+    return t !== void 0 && t !== "vertical" && t !== "horizontal" && !(t !== null && typeof t == "object" && J.has(t)) && i("Invalid_request"), b("scroll", t === void 0 ? { child: e } : { child: e, orientation: t });
   },
   divider() {
-    return d("divider", {});
+    return b("divider", {});
   },
   spacer(e) {
-    return d("spacer", e === void 0 ? {} : { size: e });
+    return b("spacer", e === void 0 ? {} : { size: e });
   },
   progress(e) {
-    return d("progress", { value: e });
+    return b("progress", { value: e });
   },
   /* drawing surface for positioned declarative content and typed connector
      paths. Children come from ui.positioned/ui.path so paths cannot escape
      the canvas coordinate space. */
   canvas(e, t) {
-    return Array.isArray(e) ? d("canvas", { children: e }) : (p(e, ["children", "background", "offsetX", "offsetY", "scale", "panEnabled", "onPointer", "onWheel", "onViewport", "onMeasure"], "canvas"), (e.onViewport !== void 0 && typeof e.onViewport != "function" || e.onPointer !== void 0 && typeof e.onPointer != "function" || e.onWheel !== void 0 && typeof e.onWheel != "function" || e.onMeasure !== void 0 && typeof e.onMeasure != "function" || e.panEnabled !== void 0 && typeof e.panEnabled != "boolean") && i("Invalid_request"), d("canvas", {
+    return Array.isArray(e) ? b("canvas", { children: e }) : (k(e, ["children", "background", "offsetX", "offsetY", "scale", "panEnabled", "zoomEnabled", "cursor", "onPointer", "onWheel", "onViewport", "onMeasure"]), (e.onViewport !== void 0 && typeof e.onViewport != "function" || e.onPointer !== void 0 && typeof e.onPointer != "function" || e.onWheel !== void 0 && typeof e.onWheel != "function" || e.onMeasure !== void 0 && typeof e.onMeasure != "function" || e.panEnabled !== void 0 && typeof e.panEnabled != "boolean" || e.zoomEnabled !== void 0 && typeof e.zoomEnabled != "boolean" || /* state refs unwrap at serialization time, so only validate plain
+    strings here; resolved values are still validated host-side */
+    typeof e.cursor == "string" && e.cursor !== "pencil") && i("Invalid_request"), b("canvas", {
       ...e,
       children: t ?? e.children
     }));
   },
   positioned(e) {
-    return p(e, ["key", "x", "y", "measure", "child"], "positioned"), e.measure !== void 0 && typeof e.measure != "boolean" && i("Invalid_request"), Object.freeze({ type: "node", ...e });
+    return k(e, ["key", "x", "y", "measure", "child"]), e.measure !== void 0 && typeof e.measure != "boolean" && i("Invalid_request"), Object.freeze({ type: "node", ...e });
   },
   path(e) {
-    return p(
+    return k(
       e,
-      ["key", "x", "y", "commands", "stroke", "strokeWidth"],
-      "path"
+      ["key", "x", "y", "commands", "stroke", "strokeWidth"]
     ), Object.freeze({ type: "path", ...e });
   },
   /* raster/vector image. url is http(s), or asset:<path> for a file in
@@ -394,24 +661,24 @@ const b = q({
      props are logical pixels before canvas scaling; min/max constraints
      mirror CSS image sizing while preserving the host's aspect handling. */
   image(e) {
-    return p(e, ["url", "alt", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight"], "image"), d("image", e);
+    return k(e, ["url", "alt", "width", "height", "minWidth", "minHeight", "maxWidth", "maxHeight"]), b("image", e);
   },
   /* embedded remote audio/video playback. The host owns the platform
      player, controls and codec fallback; plugins supply only the media
      kind, URL and logical dimensions. */
   media(e) {
-    return p(e, ["kind", "url", "width", "height"], "media"), e.kind !== "audio" && e.kind !== "video" && i("Invalid_request"), d("media", e);
+    return k(e, ["kind", "url", "width", "height"]), e.kind !== "audio" && e.kind !== "video" && i("Invalid_request"), b("media", e);
   },
   /* host-typeset KaTeX math. display=true uses displayMode; the host
      owns platform rendering and may fall back to source text. */
   math(e) {
-    return p(e, ["tex", "display", "color", "fontSize"], "math"), d("math", e);
+    return k(e, ["tex", "display", "color", "fontSize"]), b("math", e);
   },
   /* Inline rich-text flow: mixed emphasis, internal/external links and
      inline images wrap as one paragraph-like flow. This is generic content
      vocabulary, unlike adjacent text/link nodes which are discrete blocks. */
   richText(e) {
-    return Array.isArray(e) ? d("rich-text", { runs: e }) : (p(e, ["runs"], "rich-text"), d("rich-text", e));
+    return Array.isArray(e) ? b("rich-text", { runs: e }) : (k(e, ["runs"]), b("rich-text", e));
   },
   /* Generic drag vocabulary. dropTarget only registers geometry/identity;
      dragSource owns pointer capture and emits lifecycle edges carrying the
@@ -419,203 +686,482 @@ const b = q({
      Plugins compose these primitives for kanban reorder, palettes, resize
      handles, or any other drag interaction — the host has no domain model. */
   dropTarget(e) {
-    return p(e, ["key", "group", "child"], "drop-target"), d("drop-target", e);
+    return k(e, ["key", "group", "child"]), b("drop-target", e);
   },
   dragSource(e) {
-    p(
+    k(
       e,
-      ["key", "group", "activationDelayMs", "activationTolerancePx", "child", "onDragStart", "onDragOver", "onDrop", "onDragCancel"],
-      "drag-source"
+      ["key", "group", "activationDelayMs", "activationTolerancePx", "child", "onDragStart", "onDragOver", "onDrop", "onDragCancel"]
     );
     for (const t of [e.onDragStart, e.onDragOver, e.onDrop, e.onDragCancel])
       t !== void 0 && typeof t != "function" && i("Invalid_request");
-    return d("drag-source", e);
+    return b("drag-source", e);
   },
   /* host-rendered outliner block embed: the host renders and edits the
      block with the sidebar machinery — plugins never reimplement block
      rendering */
   block(e) {
-    return p(e, ["uuid", "editable"], "block"), d("block", e);
+    return k(e, ["uuid", "editable"]), b("block", e);
   }
 });
-function L(e, t, r) {
-  if (!U) return Promise.reject(new S("Unsupported"));
-  typeof r != "function" && i("Invalid_request");
-  const n = l(t);
-  (!n || typeof n.key != "string" || typeof n.label != "string" || !n.key.length || !n.label.length || n.key.length > 64 || n.label.length > 128 || !/^[a-zA-Z0-9_.-]+$/.test(n.key)) && i("Invalid_request"), e === "shortcut" && typeof n.binding != "string" && i("Invalid_request");
-  const s = {
+function we(e, t, n) {
+  if (!ee) return Promise.reject(new x("Unsupported"));
+  typeof n != "function" && i("Invalid_request");
+  const r = h(t);
+  (!r || typeof r.key != "string" || typeof r.label != "string" || !r.key.length || !r.label.length || r.key.length > 64 || q(r.label) > 128 || !/^[a-zA-Z0-9_.-]+$/.test(r.key)) && i("Invalid_request"), e === "shortcut" && typeof r.binding != "string" && i("Invalid_request");
+  const o = {
     kind: e,
-    key: n.key,
-    label: n.label
+    key: r.key,
+    label: r.label
   };
-  return typeof n.icon == "string" && (s.icon = n.icon), typeof n.text == "string" && n.text.length > 0 && n.text.length <= 8 && (s.text = n.text), n.flip === !0 && (s.flip = !0), typeof n.binding == "string" && (s.binding = n.binding), c(
-    (o) => o.registerChrome(
-      l(s),
-      (a, u) => Z(a, async () => (await r(u), []))
+  return typeof r.icon == "string" && (o.icon = r.icon), typeof r.text == "string" && r.text.length > 0 && (q(r.text) > 8 && i("Invalid_request"), o.text = r.text), r.flip === !0 && (o.flip = !0), typeof r.binding == "string" && (o.binding = r.binding), l(
+    (a) => a.registerChrome(
+      h(o),
+      (s, c) => pe(s, async () => (await n(c), []))
     )
   );
 }
-function we(e) {
-  const t = l(e);
+function Vt(e) {
+  const t = h(e);
   (!t || typeof t != "object" || Array.isArray(t)) && i("Invalid_request");
-  const r = t.kind, n = Object.keys(t);
-  if (r === "page") {
-    const s = t.title, o = t.uuid;
-    if (typeof s == "string" && s.length > 0 && n.length === 2)
-      return { kind: r, title: s };
-    if (typeof o == "string" && n.length === 2) return { kind: r, uuid: o };
+  const n = t.kind, r = Object.keys(t);
+  if (n === "page") {
+    const o = t.title, a = t.uuid;
+    if (typeof o == "string" && o.length > 0 && r.length === 2)
+      return { kind: n, title: o };
+    if (typeof a == "string" && r.length === 2) return { kind: n, uuid: a };
     i("Invalid_request");
   }
-  if (r === "block") {
-    const s = t.uuid;
-    if (typeof s == "string" && n.length === 2) return { kind: r, uuid: s };
+  if (n === "block") {
+    const o = t.uuid;
+    if (typeof o == "string" && r.length === 2) return { kind: n, uuid: o };
     i("Invalid_request");
   }
-  if (r === "journal") {
-    const s = t.date;
-    if (typeof s == "string" && n.length === 2 && /^\d{4}-\d{2}-\d{2}$/.test(s))
-      return { kind: r, date: s };
+  if (n === "journal") {
+    const o = t.date;
+    if (typeof o == "string" && r.length === 2 && /^\d{4}-\d{2}-\d{2}$/.test(o))
+      return { kind: n, date: o };
     i("Invalid_request");
   }
   i("Invalid_request");
 }
-const Ie = {
-  settings: [],
-  theme: [],
-  graph: [],
-  key: [],
-  network: [],
-  "link-hover": [],
-  "macro-render": []
-}, _e = {
-  settings: !1,
-  theme: !1,
-  graph: !1,
-  key: !1,
-  network: !1,
-  "link-hover": !1,
-  "macro-render": !1
-};
-function T(e, t) {
-  return typeof t != "function" && i("Invalid_request"), Ie[e].push(t), _e[e] ? Promise.resolve() : c(
-    (r) => r.subscribeEvent(
+const ge = /* @__PURE__ */ new Map();
+function K(e, t) {
+  typeof t != "function" && i("Invalid_request");
+  const n = ge.get(e);
+  if (n)
+    return n.handlers.push(t), n.ready;
+  const r = [t], o = l(
+    (a) => a.subscribeEvent(
       e,
-      (n, s) => Z(n, async () => {
-        const o = l(s);
-        for (const a of Ie[e]) await a(o);
+      (s, c) => pe(s, async () => {
+        const u = h(c);
+        for (const f of r) await f(u);
         return [];
       })
     )
-  ).then(() => {
-    _e[e] = !0;
+  ).catch((a) => {
+    throw ge.delete(e), a;
   });
+  return ge.set(e, { ready: o, handlers: r }), o;
 }
-const Ve = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], Je = /* @__PURE__ */ new Set([
+function De(e, t) {
+  return ge.get(e)?.ready ?? K(e, t);
+}
+const le = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+function Jt(e) {
+  e.length > 24576 && i("Resource_limit");
+  let t = "";
+  for (let n = 0; n < e.length; n += 3) {
+    const r = e[n] << 16 | e[n + 1] << 8 | e[n + 2];
+    t += le[r >>> 18] + le[r >>> 12 & 63] + (n + 1 < e.length ? le[r >>> 6 & 63] : "=") + (n + 2 < e.length ? le[r & 63] : "=");
+  }
+  return t;
+}
+function Gt(e) {
+  (e.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(e)) && i("Invalid_request");
+  const t = e.endsWith("==") ? 2 : e.endsWith("=") ? 1 : 0, n = new Uint8Array(e.length / 4 * 3 - t);
+  let r = 0, o = 0, a = 0;
+  for (let s = 0; s < e.length - t; s++)
+    r = r << 6 | le.indexOf(e[s]), o += 6, o >= 8 && (o -= 8, n[a++] = r >>> o);
+  return n;
+}
+const re = /* @__PURE__ */ new Map();
+async function Ee(e, t) {
+  await De("channel", (o) => {
+    typeof o.channelId != "number" && i("Invalid_request");
+    const a = re.get(o.channelId);
+    return (o.type === "exit" || o.type === "error") && re.delete(o.channelId), a?.(o);
+  });
+  const n = h(await l(e));
+  (!n || typeof n != "object" || Array.isArray(n)) && i("Invalid_request");
+  const r = n.channelId;
+  return (typeof r != "number" || !Number.isSafeInteger(r) || r === 0 || re.has(r)) && i("Invalid_request"), re.set(r, t), {
+    async write(o) {
+      re.has(r) || i("Cancelled");
+      const a = typeof o != "string";
+      a && !(o instanceof Uint8Array) && i("Invalid_request");
+      const s = a ? Jt(o) : o;
+      q(s) > 32768 && i("Resource_limit"), await l((c) => c.channelWrite(r, a, s));
+    },
+    async close() {
+      re.delete(r) && await l((o) => o.channelClose(r));
+    }
+  };
+}
+function Be(e, t) {
+  return (typeof e != "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(e) || !Array.isArray(t) || t.length > 64 || t.some((n) => typeof n != "string" || n.includes("\0"))) && i("Invalid_request"), [...t];
+}
+const Zt = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"], Qt = /* @__PURE__ */ new Set([
   "host",
   "content-length",
   "transfer-encoding",
   "connection",
   "proxy-authorization"
 ]);
-function Ke(e) {
-  if (!e || typeof e != "object" || Array.isArray(e)) return e;
-  const t = Object.create(Object.getPrototypeOf(e));
-  for (const r of Reflect.ownKeys(e)) {
-    const n = Object.getOwnPropertyDescriptor(e, r);
-    n && (typeof r == "string" && (r === "method" || r === "headers" || r === "body") && "value" in n && n.value === void 0 || Object.defineProperty(t, r, n));
-  }
-  return t;
-}
-function Ae(e) {
-  const t = l(Ke(e));
+function ut(e) {
+  const t = h(e);
   (!t || typeof t != "object" || Array.isArray(t)) && i("Invalid_request");
-  const r = t;
-  for (const u of Object.keys(r))
-    ["url", "method", "headers", "body"].includes(u) || i("Invalid_request");
-  const n = typeof r.url == "string" ? /^https?:\/\/([^/?#]*)/i.exec(r.url)?.[1] : void 0;
-  (typeof r.url != "string" || n === void 0 || n.length === 0 || !/^[A-Za-z0-9._:[\]-]+$/.test(n)) && i("Invalid_request"), k(r.url) > 2048 && i("Resource_limit");
-  const s = r.method === void 0 ? "GET" : String(r.method).toUpperCase();
-  Ve.includes(s) || i("Invalid_request");
-  const o = /* @__PURE__ */ Object.create(null);
-  if (r.headers !== void 0) {
-    (!r.headers || typeof r.headers != "object" || Array.isArray(r.headers)) && i("Invalid_request");
-    const u = Object.entries(r.headers);
-    u.length > 32 && i("Resource_limit");
-    const v = /* @__PURE__ */ new Set();
-    for (const [m, I] of u) {
-      (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(m) || k(m) > 64 || typeof I != "string" || /[\u0000-\u001f\u007f]/.test(I)) && i("Invalid_request"), k(I) > 2048 && i("Resource_limit");
-      const D = m.toLowerCase();
-      (Je.has(D) || v.has(D)) && i("Invalid_request"), v.add(D), o[m] = I;
+  const n = t;
+  for (const c of Object.keys(n))
+    ["url", "method", "headers", "body"].includes(c) || i("Invalid_request");
+  const r = typeof n.url == "string" ? /^https?:\/\/([^/?#]*)/i.exec(n.url)?.[1] : void 0;
+  (typeof n.url != "string" || r === void 0 || r.length === 0 || !/^[A-Za-z0-9._:[\]-]+$/.test(r)) && i("Invalid_request"), q(n.url) > 2048 && i("Resource_limit");
+  const o = n.method === void 0 ? "GET" : String(n.method).toUpperCase();
+  Zt.includes(o) || i("Invalid_request");
+  const a = /* @__PURE__ */ Object.create(null);
+  if (n.headers !== void 0) {
+    (!n.headers || typeof n.headers != "object" || Array.isArray(n.headers)) && i("Invalid_request");
+    const c = Object.entries(n.headers);
+    c.length > 32 && i("Resource_limit");
+    const u = /* @__PURE__ */ new Set();
+    for (const [f, y] of c) {
+      (!/^[!#$%&'*+.^_`|~0-9a-zA-Z-]+$/.test(f) || q(f) > 64 || typeof y != "string" || /[\u0000-\u001f\u007f]/.test(y)) && i("Invalid_request"), q(y) > 2048 && i("Resource_limit");
+      const v = f.toLowerCase();
+      (Qt.has(v) || u.has(v)) && i("Invalid_request"), u.add(v), a[f] = y;
     }
   }
-  r.body !== void 0 && (typeof r.body != "string" && i("Invalid_request"), k(r.body) > 24 * 1024 && i("Resource_limit"));
-  const a = { url: r.url, method: s, headers: o };
-  return typeof r.body == "string" && (a.body = r.body), l(a);
+  n.body !== void 0 && (typeof n.body != "string" && i("Invalid_request"), q(n.body) > 24 * 1024 && i("Resource_limit"));
+  const s = { url: n.url, method: o, headers: a };
+  return typeof n.body == "string" && (s.body = n.body), h(s);
 }
-function Ge(e) {
-  const t = l(e);
+function Xt(e) {
+  const t = h(e);
   (!t || typeof t != "object" || Array.isArray(t)) && i("Invalid_request");
-  const r = t;
-  return (typeof r.status != "number" || !Number.isInteger(r.status) || !r.headers || typeof r.headers != "object" || Array.isArray(r.headers) || typeof r.body != "string") && i("Invalid_request"), q({
-    status: r.status,
-    headers: je(r.headers),
-    body: r.body
+  const n = t;
+  return (typeof n.status != "number" || !Number.isInteger(n.status) || !n.headers || typeof n.headers != "object" || Array.isArray(n.headers) || typeof n.body != "string") && i("Invalid_request"), S({
+    status: n.status,
+    headers: pt(n.headers),
+    body: n.body
   });
 }
-const Y = /* @__PURE__ */ new Map();
-let re = null;
-function Qe(e) {
+const he = /* @__PURE__ */ new Map();
+function en(e) {
   if (e === void 0) return {};
   (!e || typeof e != "object" || Array.isArray(e)) && i("Invalid_request");
-  const t = e, r = {};
-  for (const n of Object.keys(t)) {
-    ["onResponse", "onChunk", "onDone", "onError"].includes(n) || i("Invalid_request");
-    const s = t[n];
-    typeof s != "function" && i("Invalid_request"), n === "onResponse" ? r.onResponse = s : n === "onChunk" ? r.onChunk = s : n === "onDone" ? r.onDone = s : r.onError = s;
+  const t = e, n = {};
+  for (const r of Object.keys(t)) {
+    ["onResponse", "onChunk", "onDone", "onError"].includes(r) || i("Invalid_request");
+    const o = t[r];
+    typeof o != "function" && i("Invalid_request"), r === "onResponse" ? n.onResponse = o : r === "onChunk" ? n.onChunk = o : r === "onDone" ? n.onDone = o : n.onError = o;
   }
-  return r;
+  return n;
 }
-async function Xe(e) {
+async function tn(e) {
   const t = e.streamId;
   if (typeof t != "number" || !Number.isInteger(t)) return;
-  const r = Y.get(t);
-  if (!r) return;
-  const n = e.type;
-  n === "response" && r.onResponse ? await r.onResponse({
+  const n = he.get(t);
+  if (!n) return;
+  const r = e.type;
+  r === "response" && n.onResponse ? await n.onResponse({
     status: typeof e.status == "number" ? e.status : 0,
-    headers: je(
+    headers: pt(
       e.headers || {}
     )
-  }) : n === "chunk" && r.onChunk ? await r.onChunk(typeof e.chunk == "string" ? e.chunk : "") : n === "done" ? (Y.delete(t), r.onDone && await r.onDone({ truncated: e.truncated === !0 })) : n === "error" && (Y.delete(t), r.onError && await r.onError({
+  }) : r === "chunk" && n.onChunk ? await n.onChunk(typeof e.chunk == "string" ? e.chunk : "") : r === "done" ? (he.delete(t), n.onDone && await n.onDone({ truncated: e.truncated === !0 })) : r === "error" && (he.delete(t), n.onError && await n.onError({
     error: typeof e.error == "string" ? e.error : "network request failed"
   }));
 }
-function et() {
-  return re || (re = T(
-    "network",
-    (e) => Xe(e)
-  )), re;
+function _t(e, t) {
+  const n = h(e), r = t === "popup" ? ["key", "title", "width", "height", "chrome"] : t === "pane" ? ["key", "title", "agentOpen"] : ["key", "title"];
+  (!n || typeof n != "object" || Array.isArray(n) || Object.keys(n).some((a) => !r.includes(a)) || typeof n.key != "string" || typeof n.title != "string" || n.agentOpen !== void 0 && typeof n.agentOpen != "boolean" || !/^[a-zA-Z0-9_.-]+$/.test(n.key) || !n.title.length || n.width !== void 0 && (typeof n.width != "number" || n.width <= 0 || n.width > 1) || n.height !== void 0 && (typeof n.height != "number" || n.height <= 0 || n.height > 1) || n.chrome !== void 0 && n.chrome !== "framed" && n.chrome !== "frameless") && i("Invalid_request"), (q(n.key) > 64 || q(n.title) > 128) && i("Resource_limit");
+  const o = { key: n.key, title: n.title, kind: t };
+  return typeof n.agentOpen == "boolean" && Object.assign(o, { agentOpen: n.agentOpen }), typeof n.width == "number" && (o.width = n.width), typeof n.height == "number" && (o.height = n.height), typeof n.chrome == "string" && (o.chrome = n.chrome), o;
 }
-async function qe(e, t, r) {
-  typeof r != "function" && i("Invalid_request");
-  const n = l(t), s = ["key", "title", "width", "height", "chrome"];
-  (!n || typeof n != "object" || Array.isArray(n) || Object.keys(n).some((m) => !s.includes(m)) || typeof n.key != "string" || typeof n.title != "string" || !/^[a-zA-Z0-9_.-]+$/.test(n.key) || !n.title.length || n.width !== void 0 && (typeof n.width != "number" || n.width <= 0 || n.width > 1) || n.height !== void 0 && (typeof n.height != "number" || n.height <= 0 || n.height > 1) || n.chrome !== void 0 && n.chrome !== "framed" && n.chrome !== "frameless") && i("Invalid_request"), (k(n.key) > 64 || k(n.title) > 128) && i("Resource_limit");
-  const o = n.key, a = { key: o, title: n.title, kind: e };
-  typeof n.width == "number" && (a.width = n.width), typeof n.height == "number" && (a.height = n.height), typeof n.chrome == "string" && (a.chrome = n.chrome), await c((m) => m.registerSurface(a)), se.set(o, r);
-  const u = /* @__PURE__ */ new Map(), v = await z(await r(), 0, [o], u);
-  await c((m) => m.setUiTree(o, v)), ce(u);
+async function ce(e, t, n) {
+  typeof t != "function" && i("Invalid_request");
+  const r = _t(e, n), o = r.key, a = F?.workspace?.operations.includes("UI.surfaceActions") ?? !1, s = a ? await Le(async (c) => {
+    (!c || typeof c != "object" || Array.isArray(c) || c.key !== o || typeof c.action != "number") && i("Invalid_request"), await M.get(o)?.pane?.actions.get(c.action)?.(c.args);
+  }) : void 0;
+  try {
+    const c = s === void 0 ? r : { ...r, actionSlot: s };
+    await l((u) => u.registerSurface(c));
+  } catch (c) {
+    throw s !== void 0 && Te([Promise.resolve(s)]), c;
+  }
+  await Oe(o, t, !0, a);
 }
-const y = q({
-  ready: We,
+async function nn(e, t) {
+  const n = _t(e, "pane");
+  typeof t != "function" && i("Invalid_request");
+  const r = F?.workspace?.operations.includes("UI.paneFactory.v2") ?? !1, o = F?.workspace?.operations.includes("UI.paneFactory.v3") ?? !1, a = /* @__PURE__ */ new Map(), s = async (u) => {
+    for (const f of u)
+      try {
+        await f();
+      } catch (y) {
+        B("error", [y]);
+      }
+    u.clear();
+  }, c = await Le(async (u) => {
+    (!u || typeof u != "object" || Array.isArray(u) || typeof u.key != "string" || !/^:[0-9]+$/.test(u.key)) && i("Invalid_request");
+    const f = u.key, y = a.get(f);
+    if (r && typeof u.action == "number") {
+      y && M.has(f) && (o && u.action === 0 ? y.update(!0, u.args) : await M.get(f)?.pane?.actions.get(u.action)?.(u.args));
+      return;
+    }
+    typeof u.opened != "boolean" && i("Invalid_request");
+    const v = () => {
+      M.delete(f), te.delete(f), r || kt(f, /* @__PURE__ */ new Map());
+    };
+    if (!u.opened) {
+      v(), a.delete(f), y && await s(y.handlers);
+      return;
+    }
+    if (typeof u.visible == "boolean") {
+      if (!y) return;
+      if (!u.visible) {
+        v(), y.update(!1);
+        return;
+      }
+    } else y && M.has(f) && i("Invalid_request");
+    const _ = y?.handlers ?? /* @__PURE__ */ new Set();
+    try {
+      let j = y;
+      if (j)
+        j.update(!0);
+      else {
+        const $ = /* @__PURE__ */ new Set();
+        let A = { visible: !0, focused: !1, size: null };
+        const H = t({
+          id: f,
+          paneId: typeof u.paneId == "string" ? u.paneId : void 0,
+          onClose: (T) => {
+            _.add(T);
+          },
+          onViewChange(T) {
+            return o || i("Unsupported"), T(A), $.add(T), () => {
+              $.delete(T);
+            };
+          }
+        });
+        typeof H != "function" && i("Invalid_request"), j = { build: H, handlers: _, update(T, O) {
+          if (O && typeof O == "object" && !Array.isArray(O) && typeof O.focused == "boolean" && typeof O.width == "number" && typeof O.height == "number")
+            A = { visible: T, focused: O.focused, size: { width: O.width, height: O.height } };
+          else {
+            if (T === A.visible) return;
+            A = { visible: T, focused: !1, size: null };
+          }
+          for (const L of $)
+            try {
+              L(A);
+            } catch (G) {
+              B("error", [G]);
+            }
+        } };
+      }
+      await Oe(f, j.build, !0, r), a.set(f, j);
+    } catch (j) {
+      throw y || await s(_), j;
+    }
+  });
+  try {
+    const u = { ...n, instanceSlot: c, ...r ? { instanceVersion: o ? 3 : 2 } : {} };
+    await l((f) => f.registerSurface(u));
+  } catch (u) {
+    throw Te([Promise.resolve(c)]), u;
+  }
+}
+function P(e, ...t) {
+  const n = h([e, ...t]);
+  return l((r) => r.graphSchema(n));
+}
+const me = /* @__PURE__ */ new Set();
+function lt(e) {
+  typeof e != "function" && i("Invalid_request"), (!F?.grantedCapabilities.includes("graph_read") || !F.grantedCapabilities.includes("db_query")) && i("Permission_denied"), ge.has("db") || K("db", async (n) => {
+    for (const r of [...me])
+      me.has(r) && await r(n);
+  });
+  const t = (n) => e(n);
+  return me.add(t), () => {
+    me.delete(t);
+  };
+}
+let rn = 0;
+const ve = /* @__PURE__ */ new Set();
+async function on(e, t) {
+  const { query: n, limit: r = 64 } = e, o = h(e.inputs ?? []);
+  (!n || typeof n != "string" || !Array.isArray(o) || !Number.isInteger(r) || r < 1 || r > 128 || typeof t != "function") && i("Invalid_request"), await De("query", async (y) => {
+    for (const v of [...ve])
+      if (ve.has(v))
+        try {
+          await v(y.reset === !0);
+        } catch (I) {
+          B("error", [I]);
+        }
+  });
+  const a = ++rn;
+  let s = 0, c = !1;
+  const u = async (y) => {
+    const v = await l((_) => _.queryWindow([a, y ? 0 : s, r, n, o]));
+    if (c || v === null) return;
+    const I = v;
+    await t(I), s = I.revision;
+  }, f = async () => {
+    c || (c = !0, ve.delete(u), await l((y) => y.queryWindow([a])));
+  };
+  try {
+    return await u(!0), ve.add(u), f;
+  } catch (y) {
+    throw await f(), y;
+  }
+}
+async function Y(e, t, n = "") {
+  (typeof t != "string" || !t || typeof n != "string") && i("Invalid_request"), await l((r) => r.workspace(e, t, n));
+}
+async function $e() {
+  return await l((t) => t.workspace("snapshot", "", ""));
+}
+const ke = /* @__PURE__ */ new Set();
+async function an(e) {
+  typeof e != "function" && i("Invalid_request"), await De("workspace", async () => {
+    if (!ke.size) return;
+    const r = await $e();
+    for (const o of ke)
+      try {
+        await o(r);
+      } catch (a) {
+        B("error", [a]);
+      }
+  });
+  let t;
+  const n = async (r) => {
+    const o = JSON.stringify(r);
+    o !== t && (await e(r), t = o);
+  };
+  return await n(await $e()), ke.add(n), () => {
+    ke.delete(n);
+  };
+}
+const w = S({
+  ready: Bt,
+  provideModel: wt,
   get baseInfo() {
-    return J || i("Invalid_request"), J;
+    return F || i("Invalid_request"), F;
   },
-  Editor: q({
+  Workspace: S({
+    snapshot: $e,
+    /** Delivers an initial snapshot. Dispose when the owning view closes. */
+    onChanged: an,
+    activateTab: (e) => Y("activateTab", e),
+    closeTab: (e) => Y("closeTab", e),
+    moveTab: (e, t) => Y("moveTab", e, t),
+    newTab: (e) => Y("newTab", e),
+    focusPane: (e) => Y("focusPane", e),
+    closePane: (e) => Y("closePane", e),
+    openPane: (e) => Y("openPane", N(e)),
+    split: (e) => Y("split", e),
+    addSidebarWidget(e, t) {
+      return W(ce({ key: e, title: e }, t, "sidebar-widget"));
+    },
+    /** Supply ordered built-in sections or replace the entire sidebar content
+     * with a reactive view. The host keeps the window controls and resize handle. */
+    registerSidebar(e, t) {
+      return typeof t == "function" ? W(ce({ key: e, title: e }, t, "sidebar")) : l((n) => n.registerWorkspaceProvider("sidebar", N(e), () => t));
+    },
+    /** Add a short label to each visible tab. The host handles focus, drag and close. */
+    registerTabBadge(e, t) {
+      return typeof t != "function" && i("Invalid_request"), l((n) => n.registerWorkspaceProvider(
+        "workspace.tab",
+        N(e),
+        ({ input: r }) => ({ badge: t(r) })
+      ));
+    },
+    registerLayout(e, t) {
+      return (!t || typeof t.tabs != "function" || typeof t.arrange != "function" || typeof t.canvas != "function") && i("Invalid_request"), l((n) => n.registerWorkspaceProvider("layout", N(e), (r) => {
+        switch (r.method) {
+          case "tabs":
+            return t.tabs(r.input);
+          case "arrange":
+            return t.arrange(r.input);
+          case "canvas":
+            return t.canvas(r.input);
+        }
+      }));
+    }
+  }),
+  Flashcards: S({
+    addReviewWidget(e, t) {
+      return W(ce({ key: e, title: e }, t, "review-widget"));
+    },
+    /** Reorder the native controls without access to the card or its schedule. */
+    registerAnswerFooter(e, t) {
+      return typeof t != "function" && i("Invalid_request"), l((n) => n.registerWorkspaceProvider(
+        "flashcards.answer.footer",
+        N(e),
+        ({ input: r }) => t(r)
+      ));
+    }
+  }),
+  Editor: S({
+    getAllTags: () => P("getAllTags"),
+    getAllProperties: () => P("getAllProperties"),
+    getTagsByName: (e) => P("getTagsByName", e),
+    getTag: (e) => P("getTag", g(e)),
+    getTagObjects: (e) => P("getTagObjects", g(e)),
+    getProperty: (e) => P("getProperty", e),
+    async createTag(e, t = {}) {
+      const { tagProperties: n, ...r } = t;
+      if (n === void 0)
+        return P("createTag", e, r);
+      const o = h(n);
+      Array.isArray(o) || i("Invalid_request"), o.length > 32 && i("Resource_limit");
+      for (const a of o)
+        (!a || typeof a != "object" || Array.isArray(a)) && i("Invalid_request"), ue(a.name);
+      return P("createTagWithProperties", e, r, o);
+    },
+    upsertProperty(e, t = {}, n = {}) {
+      return P("upsertProperty", e, t, n);
+    },
+    removeProperty: (e) => P("removeProperty", e),
+    addBlockTag(e, t) {
+      return P("addBlockTag", g(e), g(t));
+    },
+    removeBlockTag(e, t) {
+      return P("removeBlockTag", g(e), g(t));
+    },
+    addTagProperty(e, t) {
+      return P("addTagProperty", g(e), g(t));
+    },
+    removeTagProperty(e, t) {
+      return P("removeTagProperty", g(e), g(t));
+    },
+    addTagExtends(e, t) {
+      return P("addTagExtends", g(e), g(t));
+    },
+    removeTagExtends(e, t) {
+      return P("removeTagExtends", g(e), g(t));
+    },
+    setPropertyNodeTags(e, t) {
+      return P("setPropertyNodeTags", g(e), t);
+    },
+    addPropertyValueChoices(e, t) {
+      return P("addPropertyValueChoices", g(e), t.map(g));
+    },
     /* Inline macro renderer occurrence input. Payload: slot, name,
        arguments, blockUuid. The plugin responds by pushing a declarative
        tree to the supplied slot key. */
     onMacroRenderer(e) {
-      return T("macro-render", e);
+      return K("macro-render", e);
     },
     /* semantic editor decoration: bullet threading visuals are rendered
        by the host outliner; the plugin only supplies configuration.
@@ -624,273 +1170,328 @@ const y = q({
     async setBulletThreading(e) {
       (e === null || typeof e != "object") && i("Invalid_request");
       const t = { enabled: e.enabled !== !1 };
-      typeof e.width == "number" && (t.width = e.width), typeof e.color == "string" && (t.color = e.color), await c((r) => r.setBulletThreading(t));
+      typeof e.width == "number" && (t.width = e.width), typeof e.color == "string" && (t.color = e.color), await l((n) => n.setBulletThreading(t));
     },
-    insertBatchBlock(e, t, r = {}) {
-      const n = h(e), s = Me(t), o = Re(r);
-      return c((a) => a.insertBatchBlock(n, s, o));
+    insertBatchBlock(e, t, n = {}) {
+      const r = g(e), o = Dt(t), a = Ot(n);
+      return l((s) => s.insertBatchBlock(r, o, a));
     },
-    prependBlockInPage(e, t, r = {}) {
-      const n = h(e), s = C(t), o = ve(r);
-      return c(
-        (a) => a.insertPageBlock(n, s, "prepend", o)
+    prependBlockInPage(e, t, n = {}) {
+      const r = g(e), o = V(t), a = ot(n);
+      return l(
+        (s) => s.insertPageBlock(r, o, "prepend", a)
       );
     },
-    appendBlockInPage(e, t, r = {}) {
-      const n = h(e), s = C(t), o = ve(r);
-      return c(
-        (a) => a.insertPageBlock(n, s, "append", o)
+    appendBlockInPage(e, t, n = {}) {
+      const r = g(e), o = V(t), a = ot(n);
+      return l(
+        (s) => s.insertPageBlock(r, o, "append", a)
       );
     },
     patchBlockProperties(e, t) {
-      const r = h(e), n = H(t, !0);
-      return c((s) => s.patchBlockProperties(r, n)).then(
+      const n = g(e), r = fe(t, !0);
+      return l((o) => o.patchBlockProperties(n, r)).then(
         () => {
         }
       );
     },
     setBlockProperties(e, t) {
-      const r = h(e), n = H(t);
-      return c((s) => s.patchBlockProperties(r, n)).then(
+      const n = g(e), r = fe(t);
+      return l((o) => o.patchBlockProperties(n, r)).then(
         () => {
         }
       );
     },
-    createBlock(e, t, r = {}) {
-      const n = h(e), s = C(t), o = l(r);
-      (!o || typeof o != "object" || Array.isArray(o)) && i("Invalid_request");
-      const { properties: a = {}, ...u } = o, v = H(a), m = X(u);
-      return c(
-        (I) => I.createBlockWithProperties(n, s, m, v)
+    createBlock(e, t, n = {}) {
+      const r = g(e), o = V(t), a = h(n);
+      (!a || typeof a != "object" || Array.isArray(a)) && i("Invalid_request");
+      const { properties: s = {}, ...c } = a, u = fe(s), f = xe(c);
+      return l(
+        (y) => y.createBlockWithProperties(r, o, f, u)
       );
     },
     getCurrentPageBlocksTree() {
-      return c((e) => e.getCurrentPageBlocksTree());
+      return l((e) => e.getCurrentPageBlocksTree());
     },
     getSelectedBlocks() {
-      return c((e) => e.getSelectedBlocks());
+      return l((e) => e.getSelectedBlocks());
     },
     getBlockProperty(e, t) {
-      const r = h(e), n = $e(t);
-      return c((s) => s.getBlockProperty(r, n));
+      const n = g(e), r = Tt(t);
+      return l((o) => o.getBlockProperty(n, r));
     },
     getPageProperties(e) {
-      const t = h(e);
-      return c((r) => r.getPageProperties(t));
+      const t = g(e);
+      return l((n) => n.getPageProperties(t));
     },
     getTodayPage() {
-      return c((e) => e.getTodayPage());
+      return l((e) => e.getTodayPage());
     },
     getAllPages(...e) {
-      return e.length !== 0 && i("Unsupported"), c((t) => t.getAllPages());
+      return e.length !== 0 && i("Unsupported"), l((t) => t.getAllPages());
     },
     getPageBlocksTree(e) {
-      const t = h(e);
-      return c((r) => r.getPageBlocksTree(t));
+      const t = g(e);
+      return l((n) => n.getPageBlocksTree(t));
     },
     getBlockChildren(e) {
-      const t = h(e);
-      return c((r) => r.getBlockChildren(t));
+      const t = g(e);
+      return l((n) => n.getBlockChildren(t));
     },
     removeBlock(e) {
-      const t = h(e);
-      return c((r) => r.removeBlock(t));
+      const t = g(e);
+      return l((n) => n.removeBlock(t));
     },
-    moveBlock(e, t, r = {}) {
-      const n = h(e), s = h(t), o = l(r);
-      return (!o || typeof o != "object" || Array.isArray(o) || Object.entries(o).some(
-        ([a, u]) => !["before", "children"].includes(a) || typeof u != "boolean"
-      ) || o.before && o.children) && i("Invalid_request"), c((a) => a.moveBlock(n, s, o));
+    moveBlock(e, t, n = {}) {
+      const r = g(e), o = g(t), a = h(n);
+      return (!a || typeof a != "object" || Array.isArray(a) || Object.entries(a).some(
+        ([s, c]) => !["before", "children"].includes(s) || typeof c != "boolean"
+      ) || a.before && a.children) && i("Invalid_request"), l((s) => s.moveBlock(r, o, a));
     },
-    createPage(e, t, r = {}) {
-      const n = C(e), s = l(r);
-      if (n.trim() || i("Invalid_request"), t !== void 0) {
-        const o = l(t);
-        (!o || typeof o != "object" || Array.isArray(o)) && i("Invalid_request"), Object.keys(o).length && i("Unsupported");
+    createPage(e, t, n = {}) {
+      const r = V(e), o = h(n);
+      if (r.trim() || i("Invalid_request"), t !== void 0) {
+        const a = h(t);
+        (!a || typeof a != "object" || Array.isArray(a)) && i("Invalid_request"), Object.keys(a).length && i("Unsupported");
       }
-      (!s || typeof s != "object" || Array.isArray(s)) && i("Invalid_request");
-      for (const [o, a] of Object.entries(s))
-        o === "customUUID" ? (typeof a != "string" && i("Invalid_request"), X({ customUUID: a })) : o === "redirect" ? a !== !1 && i("Unsupported") : ["journal", "class", "schema"].includes(o) ? i("Unsupported") : i("Invalid_request");
-      return c((o) => o.createPage(n, s));
+      (!o || typeof o != "object" || Array.isArray(o)) && i("Invalid_request");
+      for (const [a, s] of Object.entries(o))
+        a === "customUUID" ? (typeof s != "string" && i("Invalid_request"), xe({ customUUID: s })) : a === "redirect" ? s !== !1 && i("Unsupported") : ["journal", "class", "schema"].includes(a) ? i("Unsupported") : i("Invalid_request");
+      return l((a) => a.createPage(r, o));
     },
     renamePage(e, t) {
-      const r = h(e), n = C(t);
-      return n.trim() || i("Invalid_request"), c((s) => s.renamePage(r, n));
+      const n = g(e), r = V(t);
+      return r.trim() || i("Invalid_request"), l((o) => o.renamePage(n, r));
     },
     deletePage(e) {
-      const t = h(e);
-      return c((r) => r.deletePage(t));
+      const t = g(e);
+      return l((n) => n.deletePage(t));
     },
     getPreviousSiblingBlock(e) {
-      const t = h(e);
-      return c((r) => r.getSiblingBlock("previous", t));
+      const t = g(e);
+      return l((n) => n.getSiblingBlock("previous", t));
     },
     getNextSiblingBlock(e) {
-      const t = h(e);
-      return c((r) => r.getSiblingBlock("next", t));
+      const t = g(e);
+      return l((n) => n.getSiblingBlock("next", t));
     },
     async checkEditing() {
-      return (await c((e) => e.getEditingState()))?.blockUuid ?? !1;
+      return (await l((e) => e.getEditingState()))?.blockUuid ?? !1;
     },
     async getEditingBlockContent() {
-      return (await c((e) => e.getEditingState()))?.text ?? null;
+      return (await l((e) => e.getEditingState()))?.text ?? null;
     },
-    getCurrentBlock: () => c((e) => e.getCurrentBlock()),
-    getCurrentPage: () => c((e) => e.getCurrentPage()),
+    getCurrentBlock: () => l((e) => e.getCurrentBlock()),
+    getCurrentPage: () => l((e) => e.getCurrentPage()),
     getBlock(e, t) {
-      const r = be(t), n = h(e);
-      return c(
-        (s) => r ? s.getBlockTree(n) : s.getBlock(n)
+      const n = rt(t), r = g(e);
+      return l(
+        (o) => n ? o.getBlockTree(r) : o.getBlock(r)
       );
     },
     getPage(e, t) {
-      be(t) && i("Unsupported");
-      const r = h(e);
-      return c((n) => n.getPage(r));
+      rt(t) && i("Unsupported");
+      const n = g(e);
+      return l((r) => r.getPage(n));
     },
     getBlockProperties(e) {
-      const t = h(e);
-      return c((r) => r.getBlockProperties(t));
+      const t = g(e);
+      return l((n) => n.getBlockProperties(t));
     },
-    insertBlock(e, t, r) {
-      const n = h(e), s = C(t), o = X(r);
-      return c((a) => a.insertBlock(n, s, o));
+    insertBlock(e, t, n) {
+      const r = g(e), o = V(t), a = xe(n);
+      return l((s) => s.insertBlock(r, o, a));
     },
-    updateBlock(e, t, r = {}) {
-      const n = h(e), s = C(t), o = l(r);
-      (!o || typeof o != "object" || Array.isArray(o)) && i("Invalid_request");
-      for (const u of Object.keys(o))
-        u === "schema" && i("Unsupported"), u !== "properties" && i("Invalid_request");
-      const a = "properties" in o ? o.properties : {};
-      (!a || typeof a != "object" || Array.isArray(a)) && i("Invalid_request"), Object.keys(a).length > 32 && i("Resource_limit");
-      for (const [u, v] of Object.entries(a))
-        V(u), v !== null && !["string", "number", "boolean"].includes(typeof v) && i("Unsupported");
-      return c(
-        (u) => u.updateBlock(
-          n,
-          s,
-          a
+    updateBlock(e, t, n = {}) {
+      const r = g(e), o = V(t), a = h(n);
+      (!a || typeof a != "object" || Array.isArray(a)) && i("Invalid_request");
+      for (const c of Object.keys(a))
+        c === "schema" && i("Unsupported"), c !== "properties" && i("Invalid_request");
+      const s = "properties" in a ? a.properties : {};
+      (!s || typeof s != "object" || Array.isArray(s)) && i("Invalid_request"), Object.keys(s).length > 32 && i("Resource_limit");
+      for (const [c, u] of Object.entries(s))
+        ue(c), u !== null && !["string", "number", "boolean"].includes(typeof u) && i("Unsupported");
+      return l(
+        (c) => c.updateBlock(
+          r,
+          o,
+          s
         )
       );
     },
-    upsertBlockProperty(e, t, r, n) {
-      const s = h(e), o = V(t), a = l(r);
-      return a === null && i("Invalid_request"), typeof a != "string" && typeof a != "number" && typeof a != "boolean" && i("Unsupported"), Ee(n, ["reset", "entityId"], !0), c((u) => u.upsertBlockProperty(s, o, a));
+    upsertBlockProperty(e, t, n, r) {
+      const o = g(e), a = ue(t), s = h(n);
+      if (s === null && i("Invalid_request"), Array.isArray(s) || r?.reset || r?.entityId) {
+        const c = h(r ?? {});
+        for (const [u, f] of Object.entries(c))
+          (!["reset", "entityId"].includes(u) || typeof f != "boolean") && i("Invalid_request");
+        return P(
+          "assignProperty",
+          o,
+          a,
+          Array.isArray(s) ? s : [s],
+          c.reset ?? !1,
+          c.entityId ?? !1
+        );
+      }
+      return typeof s != "string" && typeof s != "number" && typeof s != "boolean" && i("Unsupported"), Ct(r, ["reset", "entityId"], !0), l((c) => c.upsertBlockProperty(o, a, s));
     },
     removeBlockProperty(e, t) {
-      const r = h(e), n = V(t);
-      return c((s) => s.removeBlockProperty(r, n));
+      const n = g(e), r = ue(t);
+      return l((o) => o.removeBlockProperty(n, r));
     },
     getPageLinkedReferences(e) {
-      const t = h(e);
-      return c((r) => r.getPageLinkedReferences(t));
+      const t = g(e);
+      return l((n) => n.getPageLinkedReferences(t));
     },
     /* Activation-time block context-menu contribution. The host supplies
        the menu item label; invocation receives the context block UUID. */
     registerBlockContextMenuItem(e, t) {
-      return L("block-context-menu", e, t);
+      return we("block-context-menu", e, t);
     }
   }),
-  DB: q({
-    q: me,
-    datascriptQuery: me,
-    querySimple: He
+  DB: S({
+    watchQuery: on,
+    onChanged: lt,
+    onBlockChanged(e, t) {
+      return (typeof e != "string" || !e || typeof t != "function") && i("Invalid_request"), lt(({ blocks: n, txData: r, txMeta: o }) => {
+        const a = n.find((s) => s.uuid === e);
+        if (a) return t(a, r, o);
+      });
+    },
+    q: it,
+    datascriptQuery: it,
+    querySimple: Wt
   }),
-  state: Le,
-  ui: b,
+  state: Ht,
+  ui: d,
   useSettingsSchema(e) {
-    if (!U) return Promise.reject(new S("Unsupported"));
+    if (!ee) return Promise.reject(new x("Unsupported"));
     (!Array.isArray(e) || e.length > 64) && i("Invalid_request");
-    const t = e.map((r) => {
-      const n = l(r);
-      return (!n || typeof n != "object" || Array.isArray(n) || typeof n.key != "string" || !/^[a-zA-Z0-9_.-]+$/.test(n.key) || !["boolean", "number", "string", "enum"].includes(String(n.type))) && i("Invalid_request"), n.type === "enum" && !Array.isArray(n.choices) && i("Invalid_request"), n;
+    const t = e.map((n) => {
+      const r = h(n);
+      return (!r || typeof r != "object" || Array.isArray(r) || typeof r.key != "string" || !/^[a-zA-Z0-9_.-]+$/.test(r.key) || !["boolean", "number", "string", "enum"].includes(String(r.type))) && i("Invalid_request"), r.type === "enum" && !Array.isArray(r.choices) && i("Invalid_request"), r;
     });
-    return c((r) => r.useSettingsSchema(t));
+    return l((n) => n.useSettingsSchema(t));
   },
-  Settings: q({
+  Settings: S({
     async all() {
-      const e = await c((t) => t.getSettings());
+      const e = await l((t) => t.getSettings());
       return (!e || typeof e != "object" || Array.isArray(e)) && i("Invalid_request"), e;
     },
     async get(e) {
-      const t = await c((n) => n.getSettings());
+      const t = await l((r) => r.getSettings());
       (!t || typeof t != "object" || Array.isArray(t)) && i("Invalid_request");
-      const r = t;
-      return Object.prototype.hasOwnProperty.call(r, e) ? r[e] : null;
+      const n = t;
+      return Object.prototype.hasOwnProperty.call(n, e) ? n[e] : null;
     },
     set(e, t) {
       (typeof e != "string" || !/^[a-zA-Z0-9_.-]+$/.test(e)) && i("Invalid_request");
-      const r = l(t);
-      return typeof r != "boolean" && typeof r != "number" && typeof r != "string" && i("Unsupported"), c((n) => n.updateSetting(e, r));
+      const n = h(t);
+      return typeof n != "boolean" && typeof n != "number" && typeof n != "string" && i("Unsupported"), l((r) => r.updateSetting(e, n));
     }
   }),
-  Network: q({
+  Terminal: S({
+    async open(e, t) {
+      const n = Be(e, t);
+      await l((r) => r.terminalOpen(e, n));
+    }
+  }),
+  Process: S({
+    async exec(e, t) {
+      const n = Be(e, t), r = h(await l((o) => o.processExec(e, n)));
+      return (!r || typeof r != "object" || Array.isArray(r) || typeof r.stdout != "string" || typeof r.stderr != "string" || typeof r.code != "number" || !Number.isInteger(r.code)) && i("Invalid_request"), { stdout: r.stdout, stderr: r.stderr, code: r.code };
+    },
+    async spawn(e, t, n = {}) {
+      const r = Be(e, t), { onStdout: o, onStderr: a, onExit: s, onError: c } = n, u = await Ee((f) => f.processSpawn(e, r), (f) => {
+        if (f.type === "stdout" && typeof f.data == "string") return o?.(f.data);
+        if (f.type === "stderr" && typeof f.data == "string") return a?.(f.data);
+        if (f.type === "exit" && typeof f.code == "number") return s?.(f.code);
+        if (f.type === "error") return c?.(new x("Runtime_failure"));
+      });
+      return S({ write: (f) => u.write(f), close: u.close });
+    }
+  }),
+  Network: S({
+    async connectWebSocket(e, t) {
+      (typeof e != "string" || typeof t?.onMessage != "function") && i("Invalid_request");
+      const { onOpen: n, onMessage: r, onClose: o, onError: a } = t, s = await Ee((c) => c.socketConnect(e), (c) => {
+        if (c.type === "open") return n?.();
+        if (c.type === "text" && typeof c.data == "string") return r(c.data);
+        if (c.type === "binary" && typeof c.data == "string") return r(Gt(c.data));
+        if (c.type === "exit") return o?.();
+        if (c.type === "error") return a?.(new x("Runtime_failure"));
+      });
+      return S({ send: s.write, close: s.close });
+    },
     /* Host-mediated non-streaming fetch. The request is performed inside the
        current invocation and is therefore intentionally short-timeout and
        small-response; use fetchStream for LLM-length or incremental output. */
     async fetch(e) {
-      const t = Ae(e);
-      return Ge(await c((r) => r.networkFetch(t)));
+      const t = ut(e);
+      return Xt(await l((n) => n.networkFetch(t)));
     },
     /* Start a host-owned streaming request. The returned promise resolves
        when the host accepts and registers the stream, not when the response
        finishes. Response/chunk/done/error notifications arrive as later
        network event invocations after the initiating invocation retires. */
     async fetchStream(e, t = {}) {
-      const r = Ae(e), n = Qe(t);
-      await et();
-      const s = l(await c((a) => a.networkFetchStream(r)));
-      (!s || typeof s != "object" || Array.isArray(s) || typeof s.streamId != "number" || !Number.isInteger(
-        s.streamId
+      const n = ut(e), r = en(t);
+      await De("network", tn);
+      const o = h(await l((s) => s.networkFetchStream(n)));
+      (!o || typeof o != "object" || Array.isArray(o) || typeof o.streamId != "number" || !Number.isInteger(
+        o.streamId
       )) && i("Invalid_request");
-      const o = s.streamId;
-      return Y.set(o, n), q({
-        streamId: o,
+      const a = o.streamId;
+      return he.set(a, r), S({
+        streamId: a,
         async cancel() {
-          Y.delete(o), await c((a) => a.networkCancelStream(o));
+          he.delete(a), await l((s) => s.networkCancelStream(a));
         }
       });
     }
   }),
-  UI: q({
+  UI: S({
+    /** Register before publishing a column with this key. Requires editor-command. */
+    registerLayout(e, t) {
+      return (!t || typeof t.widths != "function" || typeof t.layout != "function") && i("Invalid_request"), l((n) => n.registerWorkspaceProvider("ui.layout", N(e), (r) => r.method === "widths" ? t.widths(r.input) : t.layout(r.input)));
+    },
     /* Write plain text to the host clipboard. The host owns clipboard
        permission/policy; the plugin only supplies text. */
     async writeClipboardText(e) {
-      typeof e != "string" && i("Invalid_request"), await c((t) => t.writeClipboardText(e));
+      typeof e != "string" && i("Invalid_request"), await l((t) => t.writeClipboardText(e));
     },
     /* Show a host notification and resolve with its notification key.
        Severity is closed host vocabulary rather than arbitrary styling. */
-    async showMsg(e, t, r) {
-      const n = t === void 0 ? "success" : t;
-      (typeof e != "string" || !["success", "warning", "error"].includes(n)) && i("Invalid_request");
-      const s = await c((a) => a.showToast(e, n)), o = l(s);
-      return typeof o.key == "string" ? o.key : "";
-    },
-    registerPanel(e) {
-      if (!U) return Promise.reject(new S("Unsupported"));
-      const t = l(e);
-      (!t || typeof t != "object" || Array.isArray(t) || Object.keys(t).length !== 2 || typeof t.key != "string" || typeof t.title != "string" || !/^[a-zA-Z0-9_.-]+$/.test(t.key) || !t.title.length) && i("Invalid_request"), (k(t.key) > 64 || k(t.title) > 128) && i("Resource_limit");
-      const r = { key: t.key, title: t.title };
-      return c((n) => n.registerSurface(r));
+    async showMsg(e, t, n) {
+      const r = t === void 0 ? "success" : t;
+      (typeof e != "string" || !["success", "warning", "error"].includes(r)) && i("Invalid_request");
+      const o = await l((s) => s.showToast(e, r)), a = h(o);
+      return typeof a.key == "string" ? a.key : "";
     },
     async setTree(e, t) {
-      const r = te(e), n = /* @__PURE__ */ new Map(), s = await z(t, 0, [r], n);
-      await c((o) => o.setUiTree(r, s)), ce(n);
+      const n = N(e), r = M.get(n);
+      await Oe(n, () => t, !1, !!r?.pane);
     },
-    async panel(e, t) {
-      return qe("panel", e, t);
-    },
-    /* a popup surface floats anchored below the toolbar instead of
-       living in the sidebar — visibility toggles when any toolbar item
+    /* a popup surface floats anchored below the toolbar — visibility toggles when any toolbar item
        of the owning plugin is pressed, mirroring the original
        journals-calendar interaction */
-    async popup(e, t) {
-      return qe("popup", e, t);
+    popup(e, t) {
+      return W(ce(e, t, "popup"));
+    },
+    /** Add a searchable, restorable destination to the workspace. All
+     * openings of this surface share its reactive state. */
+    pane(e, t) {
+      return W(ce(e, t, "pane"));
+    },
+    /** Create state once per opening. Switching tabs does not close the pane. */
+    paneFactory(e, t) {
+      return W(nn(e, t));
     },
     /* plugin-controlled popup visibility: close after selection, open
        from a command, etc. Toolbar toggling stays host-driven. */
     async setPopupVisible(e, t) {
-      (typeof e != "string" || typeof t != "boolean") && i("Invalid_request"), await c((r) => r.setSurfaceVisible(e, t));
+      (typeof e != "string" || typeof t != "boolean") && i("Invalid_request"), await l((n) => n.setSurfaceVisible(e, t));
     },
     /* Anchor a popup surface to a viewport rect. Passing null clears the
        explicit anchor and restores the surface's normal toolbar/cover
@@ -898,49 +1499,51 @@ const y = q({
     async setPopupAnchor(e, t) {
       if (typeof e != "string" && i("Invalid_request"), t !== null) {
         (!t || typeof t != "object" || Array.isArray(t)) && i("Invalid_request");
-        for (const r of ["x", "y", "width", "height"])
-          (typeof t[r] != "number" || !Number.isFinite(t[r])) && i("Invalid_request");
+        for (const n of ["x", "y", "width", "height"])
+          (typeof t[n] != "number" || !Number.isFinite(t[n])) && i("Invalid_request");
         (t.width < 0 || t.height < 0) && i("Invalid_request");
       }
-      await c((r) => r.setSurfaceAnchor(e, t));
+      await l((n) => n.setSurfaceAnchor(e, t));
     },
     /* Ask the host to rasterize the live canvas inside one of this
        plugin's declarative surfaces and offer the PNG through the host's
        normal save-file flow. The plugin supplies only a display filename;
        pixels and destination selection stay host-owned. */
     async exportSurfacePng(e, t) {
-      const r = te(e);
-      (typeof t != "string" || t.length === 0 || t.length > 120 || t.indexOf("/") !== -1 || t.indexOf("\\") !== -1) && i("Invalid_request"), await c((n) => n.exportSurfacePng(r, t));
+      const n = N(e);
+      (typeof t != "string" || t.length === 0 || q(t) > 120 || t.indexOf("/") !== -1 || t.indexOf("\\") !== -1) && i("Invalid_request"), await l((r) => r.exportSurfacePng(n, t));
     },
     /* Vector-export the same canvas viewport. The request resolves once
        the host accepts it; rasterization/serialization and the save dialog
        are host-side asynchronous work outside the invocation budget. */
     async exportSurfaceSvg(e, t) {
-      const r = te(e);
-      (typeof t != "string" || t.length === 0 || t.length > 120 || t.indexOf("/") !== -1 || t.indexOf("\\") !== -1) && i("Invalid_request"), await c((n) => n.exportSurfaceSvg(r, t));
+      const n = N(e);
+      (typeof t != "string" || t.length === 0 || q(t) > 120 || t.indexOf("/") !== -1 || t.indexOf("\\") !== -1) && i("Invalid_request"), await l((r) => r.exportSurfaceSvg(n, t));
     },
     /* Popup keyboard input. The host delivers keydown while this plugin's
        popup surface is open and suppresses host shortcuts for that stroke.
        Delivery is asynchronous through the QuickJS event bridge, so Escape
        also performs its host default (popup dismissal) in v1. */
     onKey(e) {
-      return T("key", e);
+      return K("key", e);
     }
   }),
-  App: q({
-    navigate(e) {
-      return c((t) => t.navigate(we(e)));
+  App: S({
+    async onInterval(e, t) {
+      return (!Number.isInteger(e) || e < 500 || e > 6e4 || typeof t != "function") && i("Invalid_request"), (await Ee((r) => r.channelTimer(e), (r) => {
+        if (r.type === "tick") return t();
+      })).close;
     },
-    openInSidebar(e) {
-      return c((t) => t.openInSidebar(we(e)));
+    navigate(e) {
+      return l((t) => t.navigate(Vt(e)));
     },
     /* Browser-style navigation history. These are the portable equivalent
        of Logseq's go/backward and go/forward command invocations. */
     navigateBack() {
-      return c((e) => e.navigateBack());
+      return l((e) => e.navigateBack());
     },
     navigateForward() {
-      return c((e) => e.navigateForward());
+      return l((e) => e.navigateForward());
     },
     /* Chrome contributions are activation-time registrations, same
        lifecycle as editor commands: the callback slot is stashed by the
@@ -952,34 +1555,34 @@ const y = q({
        CSS-flipped. Shortcut bindings follow the modifiers+key
        grammar and lose to host-reserved bindings. */
     registerToolbarItem(e, t) {
-      return L("toolbar", e, t);
+      return we("toolbar", e, t);
     },
     registerShortcut(e, t) {
-      return L("shortcut", e, t);
+      return we("shortcut", e, t);
     },
     /* Register a command-palette entry. Palette invocation uses the same
        activation-time callback lifecycle as toolbar and shortcut chrome;
        host-reserved keybindings are a separate shortcut contribution. */
     registerCommandPalette(e, t) {
-      return L("command-palette", e, t);
+      return we("command-palette", e, t);
     },
     /* Change notifications: the callback fires when the plugin's own
        settings are written, when the effective theme mode flips, or
        (rate-limited) when graph data changes. The payload is advisory;
        plugins re-read state rather than diffing it. */
     onSettingsChanged(e) {
-      return T("settings", e);
+      return K("settings", e);
     },
     onThemeModeChanged(e) {
-      return T("theme", e);
+      return K("theme", e);
     },
     onGraphChanged(e) {
-      return T("graph", e);
+      return K("graph", e);
     },
     /* Debounced external-link hover input. Payload: phase, url, text,
        and viewport rect. Host timing is part of the input primitive. */
     onLinkHover(e) {
-      return T("link-hover", e);
+      return K("link-hover", e);
     },
     /* Host projection: graph identity and user preferences the host
        chooses to expose. `preferences.themeMode` is 'light' or 'dark'
@@ -987,113 +1590,242 @@ const y = q({
        follow subsequent switches. Shape is host-owned; unknown or
        missing keys must be tolerated by plugins. */
     async getHostInfo() {
-      const e = l(await c((t) => t.getHostInfo()));
+      const e = h(await l((t) => t.getHostInfo()));
       return (!e || typeof e != "object" || Array.isArray(e)) && i("Invalid_request"), e;
     }
   }),
-  Commands: q({
+  Commands: S({
     registerEditorCommand(e, t) {
-      if (!U) return Promise.reject(new S("Unsupported"));
+      if (!ee) return Promise.reject(new x("Unsupported"));
       typeof t != "function" && i("Invalid_request");
-      const r = l(e);
-      (!r || typeof r != "object" || Array.isArray(r) || Object.keys(r).length !== 2 || typeof r.key != "string" || typeof r.label != "string" || !/^[a-zA-Z0-9_.-]+$/.test(r.key) || !r.label.length || Array.from(r.label).some((s) => {
-        const o = s.codePointAt(0);
-        return o < 32 || o >= 127 && o <= 159;
-      })) && i("Invalid_request"), (k(r.key) > 64 || k(r.label) > 128) && i("Resource_limit");
-      const n = { key: r.key, label: r.label };
-      return c(
-        (s) => s.registerEditorCommand(
-          n,
-          (o) => Z(o, async () => {
-            const a = await t();
-            return l(a), a;
+      const n = h(e);
+      (!n || typeof n != "object" || Array.isArray(n) || Object.keys(n).length !== 2 || typeof n.key != "string" || typeof n.label != "string" || !/^[a-zA-Z0-9_.-]+$/.test(n.key) || !n.label.length || Array.from(n.label).some((o) => {
+        const a = o.codePointAt(0);
+        return a < 32 || a >= 127 && a <= 159;
+      })) && i("Invalid_request"), (q(n.key) > 64 || q(n.label) > 128) && i("Resource_limit");
+      const r = { key: n.key, label: n.label };
+      return l(
+        (o) => o.registerEditorCommand(
+          r,
+          (a) => pe(a, async () => {
+            const s = await t();
+            return h(s), s;
           })
         )
       );
     }
   })
 });
-Object.defineProperty(globalThis, "logseq", { value: y });
+Object.defineProperty(globalThis, "logseq", { value: w });
 Object.defineProperty(globalThis, "console", {
-  value: q({
-    log: (...e) => M("info", e),
-    info: (...e) => M("info", e),
-    warn: (...e) => M("warn", e),
-    error: (...e) => M("error", e),
-    debug: (...e) => M("debug", e)
+  value: S({
+    log: (...e) => B("info", e),
+    info: (...e) => B("info", e),
+    warn: (...e) => B("warn", e),
+    error: (...e) => B("error", e),
+    debug: (...e) => B("debug", e)
   })
 });
-async function Se() {
+async function At() {
   for (; ; ) {
-    for (; E.size; ) await Promise.allSettled([...E]);
+    for (; ae.size; ) await Promise.allSettled([...ae]);
     let e = !1;
     for (let t = 0; t < 8; t++)
-      if (await Promise.resolve(), E.size) {
+      if (await Promise.resolve(), ae.size) {
         e = !0;
         break;
       }
     if (!e) return;
   }
 }
-async function Z(e, t) {
-  F && i("Invalid_request"), F = e;
+async function pe(e, t) {
+  ie && i("Invalid_request"), ie = e;
   try {
-    const r = await t();
-    return await Se(), r;
+    const n = await t();
+    return Ye(), await At(), n;
   } finally {
     try {
-      for (; K.length; ) {
-        const r = K.shift();
-        await c((n) => n.log(r.level, r.text));
+      for (; de.length; ) {
+        const n = de.shift();
+        await l((r) => r.log(n.level, n.text));
       }
-      oe = 0;
+      if (oe) {
+        const n = oe;
+        oe = 0, await l(
+          (r) => r.log("warn", `${n} diagnostic messages dropped`)
+        );
+      }
+    } catch {
     } finally {
-      F = null;
+      de.length = 0, We = 0, oe = 0, ie = null;
     }
   }
 }
-async function ot(e) {
-  if (U && i("Invalid_request"), ne) return [];
-  U = !0;
+async function mn(e) {
+  if (ee && i("Invalid_request"), qe) return [];
+  ee = !0;
   try {
-    return await Z(e, async () => {
-      J = ze(await c((r) => r.getPluginInfo())), ne = !0;
+    return await pe(e, async () => {
+      F = xt(await l((n) => n.getPluginInfo())), qe = !0;
       const t = [];
-      for (const r of ie.splice(0))
+      for (const n of Ne.splice(0))
         t.push(
           Promise.resolve().then(() => {
-            const n = r.callback?.(J);
-            return r.resolve(), n;
+            const r = n.callback?.(F);
+            return n.resolve(), r;
           }).then(
-            () => r.resolve(),
-            (n) => {
-              throw r.reject(n), n;
+            () => n.resolve(),
+            (r) => {
+              throw n.reject(r), r;
             }
           )
         );
-      return await Promise.all(t), await Se(), [];
+      return await Promise.all(t), ye.size && await bt(), await At(), [];
     });
   } catch (t) {
-    for (const r of ie.splice(0))
-      r.reject(t);
+    for (const n of Ne.splice(0))
+      n.reject(t);
     throw t;
   } finally {
-    U = !1;
+    ee = !1;
   }
 }
-const tt = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-function rt(e) {
+const sn = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"], Me = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December"
+], cn = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec"
+];
+function ft(e) {
+  return e < 10 ? `0${e}` : `${e}`;
+}
+function je(e, t, n) {
+  return e * 1e4 + t * 100 + n;
+}
+function Ve(e, t, n) {
+  return `${e}-${ft(t)}-${ft(n)}`;
+}
+function un(e) {
+  if (!Number.isInteger(e) || e < 19000101 || e > 29991231) return null;
+  const t = Math.floor(e / 1e4), n = Math.floor(e % 1e4 / 100), r = e % 100;
+  return n < 1 || n > 12 || r < 1 || r > 31 ? null : { year: t, month: n, day: r };
+}
+function dt(e = /* @__PURE__ */ new Date()) {
+  return je(e.getFullYear(), e.getMonth() + 1, e.getDate());
+}
+function ln(e, t, n) {
+  const r = e * 12 + (t - 1) + n, o = Math.floor(r / 12), a = (r % 12 + 12) % 12 + 1;
+  return { year: o, month: a };
+}
+function fn(e, t) {
+  const n = new Date(e.getFullYear(), e.getMonth(), e.getDate() + t), r = n.getFullYear(), o = n.getMonth() + 1, a = n.getDate();
+  return { year: r, month: o, day: a, isoDate: Ve(r, o, a) };
+}
+function dn(e) {
   const t = new Date(e.getFullYear(), 0, 1);
   return Math.floor((e.getTime() - t.getTime()) / 864e5 / 7) + 1;
 }
-function nt(e) {
-  const t = new Date(Date.UTC(e.getFullYear(), e.getMonth(), e.getDate())), r = t.getUTCDay() || 7;
-  t.setUTCDate(t.getUTCDate() + 4 - r);
-  const n = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
-  return Math.ceil(((t.getTime() - n.getTime()) / 864e5 + 1) / 7);
+function yn(e) {
+  const t = new Date(Date.UTC(e.getFullYear(), e.getMonth(), e.getDate())), n = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - n);
+  const r = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t.getTime() - r.getTime()) / 864e5 + 1) / 7);
 }
-y.ready(async () => {
-  await y.useSettingsSchema([
+function gn(e) {
+  const t = parseInt(String(e ?? "1"), 10);
+  return Number.isFinite(t) ? ((t - 1) % 7 + 7) % 7 : 0;
+}
+function hn(e, t, n, r) {
+  const o = [];
+  for (let I = 0; I < 7; I += 1)
+    o.push(sn[(n + I) % 7]);
+  const a = new Date(e, t - 1, 1), s = new Date(e, t, 0).getDate(), c = (a.getDay() - n + 7) % 7, u = Math.ceil((c + s) / 7) * 7, f = [];
+  let y = Number.POSITIVE_INFINITY, v = 0;
+  for (let I = 0; I < u; I += 7) {
+    const _ = [];
+    for (let A = 0; A < 7; A += 1) {
+      const H = I + A - c, T = new Date(e, t - 1, 1 + H), O = T.getFullYear(), L = T.getMonth() + 1, G = T.getDate(), U = je(O, L, G);
+      U < y && (y = U), U > v && (v = U), _.push({
+        year: O,
+        month: L,
+        day: G,
+        dayKey: U,
+        isoDate: Ve(O, L, G),
+        inMonth: O === e && L === t
+      });
+    }
+    const j = _.find((A) => A.inMonth) ?? _[0], $ = new Date(j.year, j.month - 1, j.day);
+    f.push({
+      weekNumber: r ? yn($) : dn($),
+      cells: _
+    });
+  }
+  return { weekdays: o, rows: f, minDayKey: y, maxDayKey: v };
+}
+function pn(e, t, n) {
+  const r = je(t, n, 1), o = je(t, n, 31);
+  let a = 0;
+  for (const [s, c] of Object.entries(e)) {
+    if (!c) continue;
+    const u = Number(s);
+    u >= r && u <= o && (a += 1);
+  }
+  return a;
+}
+function bn(e) {
+  const t = {};
+  if (Array.isArray(e))
+    for (const n of e) {
+      const r = Array.isArray(n) ? n[0] : n;
+      typeof r == "number" && Number.isFinite(r) && (t[String(r)] = !0);
+    }
+  return t;
+}
+async function qt(e, t) {
+  const n = `[:find ?d :where [?p :block/journal-day ?d] [(>= ?d ${e})] [(<= ?d ${t})]]`, r = await w.DB.q(n);
+  return bn(r);
+}
+async function wn(e) {
+  const t = e * 1e4 + 101, n = e * 1e4 + 1231, r = await qt(t, n), o = {};
+  for (const a of Object.keys(r)) {
+    const s = Number(a), c = Math.floor(s % 1e4 / 100);
+    c >= 1 && c <= 12 && (o[c] = (o[c] ?? 0) + 1);
+  }
+  return o;
+}
+async function Re() {
+  try {
+    const e = await w.Editor.getCurrentPage();
+    if (e && typeof e.journalDay == "number" && Number.isFinite(e.journalDay))
+      return e.journalDay;
+  } catch {
+  }
+  return null;
+}
+const ze = "#ed7722", z = 36, yt = 34, gt = 20, ht = 2, Ie = 10, Ue = (z - 24) / 2;
+w.ready(async () => {
+  await w.useSettingsSchema([
     {
       key: "firstDayOfWeek",
       type: "enum",
@@ -1105,14 +1837,14 @@ y.ready(async () => {
     {
       key: "showWeekNumbers",
       type: "boolean",
-      title: "",
+      title: "Week numbers",
       description: "Show week numbers in calendar",
       default: !1
     },
     {
       key: "showIsoWeeknumbers",
       type: "boolean",
-      title: "",
+      title: "ISO week numbers",
       description: "Show week number in ISO format",
       default: !1
     },
@@ -1133,7 +1865,7 @@ y.ready(async () => {
     {
       key: "keepOpenOnSelect",
       type: "boolean",
-      title: "",
+      title: "Keep calendar open",
       description: "Keep the calendar open after selecting a date",
       default: !1
     },
@@ -1145,194 +1877,354 @@ y.ready(async () => {
       default: !0
     }
   ]);
-  const e = /* @__PURE__ */ new Date(), t = y.state(e.getFullYear()), r = y.state(e.getMonth() + 1), n = y.state({}), s = y.state(!1), o = y.state({}), a = y.state(!1);
-  async function u() {
-    o.value = await y.Settings.all();
+  const e = /* @__PURE__ */ new Date(), t = w.state(e.getFullYear()), n = w.state(e.getMonth() + 1), r = w.state("calendar"), o = w.state(e.getFullYear()), a = w.state({}), s = w.state({}), c = w.state(null), u = w.state(!1), f = w.state({}), y = w.state(!1);
+  let v = 0, I = 0;
+  async function _() {
+    f.value = await w.Settings.all();
   }
-  async function v() {
-    s.value = !0;
-    const g = t.value * 100 + r.value;
+  function j() {
+    const p = gn(f.value.firstDayOfWeek), m = f.value.showIsoWeeknumbers === !0;
+    return hn(t.value, n.value, p, m);
+  }
+  async function $() {
+    c.value = await Re();
+  }
+  async function A() {
+    const p = ++v;
+    u.value = !0, y.value = !1;
+    const m = j();
     try {
-      const f = await y.DB.q(
-        `[:find ?d :where [?p :block/journal-day ?d] [(>= ?d ${g}01)] [(<= ?d ${g}31)]]`
-      ), _ = {};
-      if (Array.isArray(f))
-        for (const j of f) {
-          const A = Array.isArray(j) ? j[0] : j;
-          typeof A == "number" && (_[String(A)] = !0);
-        }
-      n.value = _;
+      const [D, E] = await Promise.all([
+        qt(m.minDayKey, m.maxDayKey),
+        Re()
+      ]);
+      p === v && (s.value = D, c.value = E);
     } catch {
-      n.value = {};
+      p === v && (y.value = !0);
+    } finally {
+      p === v && (u.value = !1);
     }
-    s.value = !1;
   }
-  function m(g) {
-    let f = r.value + g, _ = t.value;
-    f < 1 ? (f = 12, _ -= 1) : f > 12 && (f = 1, _ += 1), r.value = f, t.value = _, v();
+  async function H(p) {
+    const m = ++I;
+    try {
+      const D = await wn(p);
+      m === I && (a.value = D);
+    } catch {
+      m === I && (a.value = {});
+    }
   }
-  function I(g) {
-    const f = r.value < 10 ? `0${r.value}` : `${r.value}`, _ = g < 10 ? `0${g}` : `${g}`;
-    y.App.navigate({
+  function T(p) {
+    const m = ln(t.value, n.value, p);
+    t.value = m.year, n.value = m.month, A();
+  }
+  function O() {
+    o.value = t.value, r.value = "month-year", H(o.value);
+  }
+  function L(p, m) {
+    t.value = p, n.value = m, r.value = "calendar", A();
+  }
+  function G(p) {
+    p.inMonth || (t.value = p.year, n.value = p.month, A()), c.value = p.dayKey, w.App.navigate({
       kind: "journal",
-      date: `${t.value}-${f}-${_}`
-    }), o.value.keepOpenOnSelect !== !0 && y.UI.setPopupVisible("main", !1);
+      date: p.isoDate
+    }), f.value.keepOpenOnSelect !== !0 && w.UI.setPopupVisible("main", !1);
   }
-  const D = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December"
-  ], x = "#ff7f2a";
-  await y.UI.popup({ key: "main", title: "Calendar" }, () => {
-    const g = (parseInt(String(o.value.firstDayOfWeek ?? "1"), 10) - 1) % 7, f = o.value.showWeekNumbers === !0 || o.value.showIsoWeeknumbers === !0, _ = o.value.showIsoWeeknumbers === !0, j = [];
-    for (let w = 0; w < 7; w++) j.push(tt[(g + w) % 7]);
-    const A = new Date(t.value, r.value, 0).getDate(), G = (new Date(t.value, r.value - 1, 1).getDay() - g + 7) % 7, B = /* @__PURE__ */ new Date(), W = B.getFullYear() === t.value && B.getMonth() + 1 === r.value, Oe = f ? 8 : 7, R = [];
-    f && R.push(b.text({ content: "", size: 10 }));
-    for (const w of j)
-      R.push(b.text({ content: w[0], size: 10, color: "#9ca3af", align: "center" }));
-    const Q = [];
-    let O = [];
-    for (let w = 0; w < G; w++) O.push(0);
-    for (let w = 1; w <= A; w++)
-      O.push(w), O.length === 7 && (Q.push(O), O = []);
-    if (O.length > 0) {
-      for (; O.length < 7; ) O.push(0);
-      Q.push(O);
-    }
-    for (const w of Q) {
-      const De = w.find((P) => P > 0) ?? 1, he = new Date(t.value, r.value - 1, Math.max(De, 1));
-      f && R.push(
-        b.text({ content: String(_ ? nt(he) : rt(he)), size: 10, color: "#9ca3af", align: "center" })
-      );
-      for (const P of w) {
-        if (P === 0) {
-          R.push(b.spacer(28));
-          continue;
-        }
-        const xe = `${t.value}${r.value < 10 ? "0" : ""}${r.value}${P < 10 ? "0" : ""}${P}`, Ce = n.value[xe] === !0, Be = W && B.getDate() === P, Te = P;
-        R.push(
-          b.button({
-            label: `day ${P}`,
-            variant: "ghost",
-            onPress: () => I(Te),
-            children: [
-              b.column({ cross: "center", gap: 0, width: 28, height: 28 }, [
-                /* v-calendar day content is a 28×28px, line-height 28,
-                   fully rounded hit target. The declarative vocabulary has
-                   no min-height, so the inner content supplies the exact
-                   28px metrics and the button contributes the surrounding
-                   cell slack. */
-                Be ? b.row({ width: 28, height: 28, cornerRadius: 14, background: x }, [
-                  b.text({ content: String(P), size: 14, lineHeight: 28, color: "#ffffff", weight: 500, align: "center" })
-                ]) : b.text({ content: String(P), size: 14, lineHeight: 28, weight: 500, align: "center" }),
-                Ce ? b.text({ content: "•", size: 12, color: x, align: "center" }) : b.text({ content: "", size: 12 })
+  function U(p) {
+    const m = /* @__PURE__ */ new Date();
+    t.value = m.getFullYear(), n.value = m.getMonth() + 1, r.value = "calendar", c.value = dt(m), A(), w.App.navigate({
+      kind: "journal",
+      date: Ve(m.getFullYear(), m.getMonth() + 1, m.getDate())
+    }), p && f.value.keepOpenOnSelect !== !0 && w.UI.setPopupVisible("main", !1);
+  }
+  function Pt(p, m, D) {
+    const E = s.value[String(p.dayKey)] === !0, C = p.dayKey === m, Z = !C && D !== null && p.dayKey === D, se = C ? {
+      width: 24,
+      height: 24,
+      cornerRadius: 12,
+      main: "center",
+      cross: "center",
+      background: "primary"
+    } : Z ? {
+      width: 24,
+      height: 24,
+      cornerRadius: 12,
+      main: "center",
+      cross: "center",
+      borderColor: "primary",
+      borderWidth: 1
+    } : {
+      width: 24,
+      height: 24,
+      main: "center",
+      cross: "center"
+    }, ne = C ? "primary-foreground" : p.inMonth ? void 0 : "muted-foreground";
+    return d.row({ width: z, height: yt, main: "center", cross: "center" }, [
+      d.button({
+        label: p.isoDate,
+        variant: "ghost",
+        actionKey: `day:${p.dayKey}`,
+        onPress: () => G(p),
+        children: [
+          d.column({ cross: "center", gap: 1, width: 28, height: 32 }, [
+            d.row(se, [
+              d.text({
+                content: String(p.day),
+                size: 13,
+                lineHeight: 24,
+                color: ne,
+                weight: C || Z ? 600 : 500,
+                align: "center"
+              })
+            ]),
+            d.row({ width: 28, height: 4, main: "center", cross: "center" }, [
+              ...E && p.inMonth ? [d.row({ width: 4, height: 4, cornerRadius: 2, background: ze }, [])] : []
+            ]),
+            d.spacer(3)
+          ])
+        ]
+      })
+    ]);
+  }
+  function St(p) {
+    const m = /* @__PURE__ */ new Date(), D = m.getFullYear(), E = m.getMonth() + 1, C = p - Ie * 2, Z = Math.floor((C - 12) / 3), se = a.value, ne = cn.map((Q, be) => {
+      const R = be + 1, X = o.value === t.value && R === n.value, Qe = o.value === D && R === E, Xe = se[R] ?? 0, et = Xe > 0 ? `${Xe}` : "";
+      return d.row({ width: Z, height: 40, main: "center", cross: "center" }, [
+        d.button({
+          label: `${Me[be]} ${o.value}`,
+          variant: X ? "primary" : Qe ? "outline" : "ghost",
+          actionKey: `pick:${o.value}-${R}`,
+          onPress: () => L(o.value, R),
+          children: [
+            d.column({ cross: "center", gap: 1, width: Z - 10, height: 32 }, [
+              d.text({
+                content: Q,
+                size: 13,
+                lineHeight: 18,
+                weight: X || Qe ? 600 : 500,
+                color: X ? "primary-foreground" : void 0,
+                align: "center"
+              }),
+              d.row({ height: 12, gap: 4, main: "center", cross: "center" }, [
+                ...et ? [
+                  d.row({
+                    width: 4,
+                    height: 4,
+                    cornerRadius: 2,
+                    background: X ? "primary-foreground" : ze
+                  }, []),
+                  d.text({
+                    content: et,
+                    size: 10,
+                    lineHeight: 12,
+                    color: X ? "primary-foreground" : "muted-foreground",
+                    align: "center"
+                  })
+                ] : []
               ])
-            ]
+            ])
+          ]
+        })
+      ]);
+    });
+    return d.column({ gap: 8, padding: Ie }, [
+      d.row({ cross: "center", main: "space-between", height: 28, width: C }, [
+        d.row({ width: z, main: "center", cross: "center" }, [
+          d.button({
+            label: "previous year",
+            icon: "chevron-left",
+            variant: "ghost",
+            actionKey: "picker:prev-year",
+            onPress: () => {
+              o.value -= 1, H(o.value);
+            }
           })
-        );
-      }
-    }
-    return b.column({ gap: 4, padding: 6, width: 250 }, [
-      /* v-calendar's header is height 30 with margin-top 10. There is no
-         margin property, so the spacer contributes the top separation. */
-      b.spacer(10),
-      b.row({ cross: "center", gap: 4, height: 30 }, [
-        b.button({
-          label: "previous month",
-          icon: "chevron-left",
+        ]),
+        d.button({
+          label: String(o.value),
           variant: "ghost",
-          onPress: () => m(-1)
+          actionKey: "picker:close",
+          onPress: () => {
+            r.value = "calendar";
+          },
+          children: [
+            d.text({
+              content: String(o.value),
+              size: 14,
+              weight: 600,
+              align: "center"
+            })
+          ]
         }),
-        b.spacer({ fraction: 1 }),
-        b.text({ content: `${D[r.value - 1]} ${t.value}`, weight: 600, align: "center" }),
-        b.spacer({ fraction: 1 }),
-        b.button({
-          label: "next month",
-          icon: "chevron-right",
+        d.row({ width: z, main: "center", cross: "center" }, [
+          d.button({
+            label: "next year",
+            icon: "chevron-right",
+            variant: "ghost",
+            actionKey: "picker:next-year",
+            onPress: () => {
+              o.value += 1, H(o.value);
+            }
+          })
+        ])
+      ]),
+      d.grid({ columns: 3, gap: 6 }, ne),
+      d.row({ cross: "center", main: "space-between", height: 26, width: C, paddingHorizontal: Ue }, [
+        d.button({
+          label: "Back",
           variant: "ghost",
-          onPress: () => m(1)
+          actionKey: "picker:back",
+          onPress: () => {
+            r.value = "calendar";
+          }
+        }),
+        d.button({
+          label: "Today",
+          variant: "ghost",
+          actionKey: "picker:today",
+          onPress: () => U(!1)
+        })
+      ])
+    ]);
+  }
+  await w.UI.popup({ key: "main", title: "Calendar", chrome: "frameless" }, () => {
+    const p = f.value.showWeekNumbers === !0 || f.value.showIsoWeeknumbers === !0, m = p ? 8 : 7, D = m * z + (m - 1) * ht, E = D + Ie * 2;
+    if (r.value === "month-year")
+      return St(E);
+    const C = j(), Z = dt(), se = c.value, ne = pn(s.value, t.value, n.value), Q = [];
+    p && Q.push(
+      d.row({ width: z, height: gt, main: "center", cross: "center" }, [
+        d.text({ content: "Wk", size: 11, weight: 600, color: "muted-foreground", align: "center" })
+      ])
+    );
+    for (const R of C.weekdays)
+      Q.push(
+        d.row({ width: z, height: gt, main: "center", cross: "center" }, [
+          d.text({ content: R, size: 11, weight: 600, color: "muted-foreground", align: "center" })
+        ])
+      );
+    for (const R of C.rows) {
+      p && Q.push(
+        d.row({ width: z, height: yt, main: "center", cross: "center" }, [
+          d.text({
+            content: String(R.weekNumber),
+            size: 11,
+            color: "muted-foreground",
+            align: "center"
+          })
+        ])
+      );
+      for (const X of R.cells)
+        Q.push(Pt(X, Z, se));
+    }
+    const be = y.value ? d.row({ gap: 8, cross: "center", main: "space-between", height: 26, width: D, paddingHorizontal: Ue }, [
+      d.text({ content: "Could not load journals.", size: 12 }),
+      d.button({ label: "Retry", variant: "outline", actionKey: "cal:retry", onPress: A })
+    ]) : d.row({ cross: "center", main: "space-between", height: 26, width: D, paddingHorizontal: Ue }, [
+      d.row({ gap: 6, cross: "center" }, [
+        d.row({ width: 5, height: 5, cornerRadius: 3, background: ze }, []),
+        d.text({
+          content: u.value ? "Loading…" : `${ne} ${ne === 1 ? "journal" : "journals"}`,
+          size: 11,
+          color: "muted-foreground"
         })
       ]),
-      b.grid({ columns: Oe, gap: 2 }, R)
+      d.button({
+        label: "Today",
+        variant: "ghost",
+        actionKey: "cal:today",
+        onPress: () => U(!0)
+      })
     ]);
-  }), await u(), await v(), await y.App.onGraphChanged(() => {
-    v();
-  }), await y.App.onSettingsChanged(() => {
-    u();
-  }), await y.App.onThemeModeChanged((g) => {
-    a.value = g.mode === "dark";
+    return d.column({ gap: 6, padding: Ie }, [
+      d.row({ cross: "center", main: "space-between", height: 28, width: D }, [
+        d.row({ width: z, main: "center", cross: "center" }, [
+          d.button({
+            label: "previous month",
+            icon: "chevron-left",
+            variant: "ghost",
+            actionKey: "cal:prev-month",
+            onPress: () => T(-1)
+          })
+        ]),
+        d.button({
+          label: `${Me[n.value - 1]} ${t.value}`,
+          variant: "ghost",
+          actionKey: "cal:open-picker",
+          onPress: O,
+          children: [
+            d.text({
+              content: `${Me[n.value - 1]} ${t.value}`,
+              size: 14,
+              weight: 600,
+              align: "center"
+            })
+          ]
+        }),
+        d.row({ width: z, main: "center", cross: "center" }, [
+          d.button({
+            label: "next month",
+            icon: "chevron-right",
+            variant: "ghost",
+            actionKey: "cal:next-month",
+            onPress: () => T(1)
+          })
+        ])
+      ]),
+      d.grid({ columns: m, gap: ht }, Q),
+      be
+    ]);
+  }), await _(), await A(), await w.App.onGraphChanged(() => {
+    A();
+  }), await w.App.onSettingsChanged(() => {
+    _();
   });
   try {
-    const g = await y.App.getHostInfo();
-    a.value = g.themeMode === "dark";
+    w.DB.onChanged(() => {
+      $();
+    });
   } catch {
   }
-  function $(g) {
-    const f = /* @__PURE__ */ new Date();
-    f.setDate(f.getDate() + g);
-    const _ = f.getMonth() + 1 < 10 ? `0${f.getMonth() + 1}` : `${f.getMonth() + 1}`, j = f.getDate() < 10 ? `0${f.getDate()}` : `${f.getDate()}`;
-    return `${f.getFullYear()}-${_}-${j}`;
-  }
-  function N() {
-    const g = /* @__PURE__ */ new Date();
-    t.value = g.getFullYear(), r.value = g.getMonth() + 1, v(), y.App.navigate({ kind: "journal", date: $(0) });
-  }
-  await y.App.registerToolbarItem(
+  await w.App.registerToolbarItem(
     { key: "open-calendar", label: "Open calendar", icon: "calendar-event" },
     () => {
-      const g = /* @__PURE__ */ new Date();
-      t.value = g.getFullYear(), r.value = g.getMonth() + 1, v();
-    }
-  ), (await y.Settings.all()).showTodayBtn !== !1 && await y.App.registerToolbarItem(
-    { key: "goto-today", label: "Today's journal", icon: "edit-circle" },
-    () => {
-      N();
+      const p = /* @__PURE__ */ new Date();
+      t.value = p.getFullYear(), n.value = p.getMonth() + 1, r.value = "calendar", A();
     }
   );
-  async function le(g) {
-    let f = /* @__PURE__ */ new Date();
-    try {
-      const B = await y.Editor.getCurrentPage();
-      if (B && typeof B.journalDay == "number") {
-        const W = String(B.journalDay);
-        f = new Date(
-          parseInt(W.slice(0, 4), 10),
-          parseInt(W.slice(4, 6), 10) - 1,
-          parseInt(W.slice(6, 8), 10)
-        );
-      }
-    } catch {
+  const Ce = await w.Settings.all();
+  Ce.showTodayBtn !== !1 && await w.App.registerToolbarItem(
+    { key: "goto-today", label: "Today's journal", icon: "edit-circle" },
+    () => {
+      U(!1);
     }
-    const _ = f.getMonth() + 1 < 10 ? `0${f.getMonth() + 1}` : `${f.getMonth() + 1}`, j = f.getDate() < 10 ? `0${f.getDate()}` : `${f.getDate()}`, A = /* @__PURE__ */ new Date(`${f.getFullYear()}-${_}-${j}T00:00:00`);
-    A.setDate(A.getDate() + g);
-    const ge = A.getMonth() + 1 < 10 ? `0${A.getMonth() + 1}` : `${A.getMonth() + 1}`, G = A.getDate() < 10 ? `0${A.getDate()}` : `${A.getDate()}`;
-    y.App.navigate({ kind: "journal", date: `${A.getFullYear()}-${ge}-${G}` });
+  );
+  async function Je(p) {
+    let m = /* @__PURE__ */ new Date();
+    const D = await Re();
+    if (D !== null) {
+      const C = un(D);
+      C && (m = new Date(C.year, C.month - 1, C.day));
+    }
+    const E = fn(m, p);
+    c.value = E.year * 1e4 + E.month * 100 + E.day, w.App.navigate({ kind: "journal", date: E.isoDate });
   }
-  const fe = await y.Settings.all(), de = String(fe.hotkeyPrevDay ?? "mod+shift+left"), ye = String(fe.hotkeyNextDay ?? "mod+shift+right");
-  de && await y.App.registerShortcut(
-    { key: "prev-journal", label: "Go to previous day journal", binding: de },
+  const Ge = String(Ce.hotkeyPrevDay ?? "mod+shift+left"), Ze = String(Ce.hotkeyNextDay ?? "mod+shift+right");
+  Ge && await w.App.registerShortcut(
+    { key: "prev-journal", label: "Go to previous day journal", binding: Ge },
     () => {
-      le(-1);
+      Je(-1);
     }
-  ), ye && await y.App.registerShortcut(
-    { key: "next-journal", label: "Go to next day journal", binding: ye },
+  ), Ze && await w.App.registerShortcut(
+    { key: "next-journal", label: "Go to next day journal", binding: Ze },
     () => {
-      le(1);
+      Je(1);
     }
-  ), await y.Commands.registerEditorCommand(
+  ), await w.Commands.registerEditorCommand(
     { key: "calendar-refresh", label: "Calendar: refresh" },
-    () => (v(), [])
+    () => (A(), [])
   );
 });
 export {
-  ot as run
+  mn as run
 };

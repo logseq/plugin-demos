@@ -1,27 +1,36 @@
-import { logseq, ui } from '@logseq/libs'
+import { logseq, ui, type UiTree } from '@logseq/libs'
+import {
+  MONTH_NAMES,
+  MONTH_SHORT,
+  addDaysToDate,
+  buildMonthGrid,
+  countMonthEntries,
+  dayKeyToDate,
+  normalizeFirstDay,
+  shiftMonth,
+  toIsoDate,
+  todayDayKey,
+  type CalendarCell,
+} from './src/calendar'
+import { getActiveJournalDay, queryJournalDaysInRange, queryYearMonthCounts } from './src/store'
 
-/* Portable port of xyhp915/logseq-journals-calendar (db graphs only),
-   feature-parity scope: month grid with prev/next month, today
-   highlight, journal dot markers, out-of-month days grayed, week
-   numbers, configurable first day of week, jump-to-today toolbar item,
-   previous/next-day journal hotkeys, live refresh on graph changes,
-   theme-aware colors. Popup positioning and container background
-   overrides are host chrome concerns and intentionally not ported. */
+/* Equal-width Journals Calendar for Logseq DB graphs:
+   - Strictly equal-width monospaced day grid (7-col or 8-col with week numbers)
+   - Leading/trailing out-of-month dates for continuous calendar context
+   - Interactive Month/Year picker (click header to jump years/months with entry counts)
+   - Three-state highlights: Today (filled), Active journal page (ring), Journal entry dot
+   - Filters out empty journal pages (with safe fallback)
+   - Configurable first day of week, week numbers / ISO weeks, keep-open, today button, prev/next hotkeys */
 
-const ALL_WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
+const DOT_COLOR = '#ed7722'
+const CELL_W = 36
+const CELL_H = 34
+const HEADER_H = 20
+const GRID_GAP = 2
+const OUTER_PAD = 10
+const EDGE_INSET = (CELL_W - 24) / 2 // 6px: aligns footer edges with outer day badges
 
-function simpleWeekNumber(d: Date): number {
-  const start = new Date(d.getFullYear(), 0, 1)
-  return Math.floor((d.getTime() - start.getTime()) / 86400000 / 7) + 1
-}
-
-function isoWeekNumber(d: Date): number {
-  const copy = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
-  const day = copy.getUTCDay() || 7
-  copy.setUTCDate(copy.getUTCDate() + 4 - day)
-  const yearStart = new Date(Date.UTC(copy.getUTCFullYear(), 0, 1))
-  return Math.ceil(((copy.getTime() - yearStart.getTime()) / 86400000 + 1) / 7)
-}
+type PickerMode = 'calendar' | 'month-year'
 
 void logseq.ready(async () => {
   await logseq.useSettingsSchema([
@@ -80,33 +89,46 @@ void logseq.ready(async () => {
   const now = new Date()
   const year = logseq.state(now.getFullYear())
   const month = logseq.state(now.getMonth() + 1)
+  const pickerMode = logseq.state<PickerMode>('calendar')
+  const pickerYear = logseq.state(now.getFullYear())
+  const yearMonthCounts = logseq.state<Record<number, number>>({})
   const marked = logseq.state<Record<string, boolean>>({})
+  const activeDayKey = logseq.state<number | null>(null)
   const loading = logseq.state(false)
   const settings = logseq.state<Record<string, unknown>>({})
   const failed = logseq.state(false)
+
   let revision = 0
+  let yearRevision = 0
 
   async function reloadSettings(): Promise<void> {
     settings.value = (await logseq.Settings.all()) as Record<string, unknown>
+  }
+
+  function currentGrid() {
+    const firstDay = normalizeFirstDay(settings.value.firstDayOfWeek)
+    const isoWeeks = settings.value.showIsoWeeknumbers === true
+    return buildMonthGrid(year.value, month.value, firstDay, isoWeeks)
+  }
+
+  async function refreshActiveDay(): Promise<void> {
+    activeDayKey.value = await getActiveJournalDay()
   }
 
   async function refresh(): Promise<void> {
     const request = ++revision
     loading.value = true
     failed.value = false
-    const my = year.value * 100 + month.value
+    const grid = currentGrid()
     try {
-      const rows = (await logseq.DB.q(
-        `[:find ?d :where [?p :block/journal-day ?d] [(>= ?d ${my}01)] [(<= ?d ${my}31)]]`
-      )) as unknown
-      const days: Record<string, boolean> = {}
-      if (Array.isArray(rows)) {
-        for (const row of rows) {
-          const day = Array.isArray(row) ? row[0] : row
-          if (typeof day === 'number') days[String(day)] = true
-        }
+      const [days, active] = await Promise.all([
+        queryJournalDaysInRange(grid.minDayKey, grid.maxDayKey),
+        getActiveJournalDay(),
+      ])
+      if (request === revision) {
+        marked.value = days
+        activeDayKey.value = active
       }
-      if (request === revision) marked.value = days
     } catch {
       if (request === revision) failed.value = true
     } finally {
@@ -114,249 +136,444 @@ void logseq.ready(async () => {
     }
   }
 
-  function shift(delta: number): void {
-    let m = month.value + delta
-    let y = year.value
-    if (m < 1) {
-      m = 12
-      y -= 1
-    } else if (m > 12) {
-      m = 1
-      y += 1
+  async function refreshYearCounts(targetYear: number): Promise<void> {
+    const request = ++yearRevision
+    try {
+      const counts = await queryYearMonthCounts(targetYear)
+      if (request === yearRevision) {
+        yearMonthCounts.value = counts
+      }
+    } catch {
+      if (request === yearRevision) {
+        yearMonthCounts.value = {}
+      }
     }
-    month.value = m
-    year.value = y
+  }
+
+  function stepMonth(delta: number): void {
+    const next = shiftMonth(year.value, month.value, delta)
+    year.value = next.year
+    month.value = next.month
     void refresh()
   }
 
-  function openJournal(day: number): void {
-    const mm = month.value < 10 ? `0${month.value}` : `${month.value}`
-    const dd = day < 10 ? `0${day}` : `${day}`
-    void logseq.App.navigate({
-      kind: 'journal',
-      date: `${year.value}-${mm}-${dd}`,
-    })
-    /* parity with the original: selecting a date closes the popup
-       unless keepOpenOnSelect is set */
-    if (settings.value.keepOpenOnSelect !== true)
-      void logseq.UI.setPopupVisible('main', false)
+  function openPicker(): void {
+    pickerYear.value = year.value
+    pickerMode.value = 'month-year'
+    void refreshYearCounts(pickerYear.value)
   }
 
-  const MONTH_NAMES = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
-  ]
-  const DOT_COLOR = '#ed7722'
+  function selectYearMonth(targetYear: number, targetMonth: number): void {
+    year.value = targetYear
+    month.value = targetMonth
+    pickerMode.value = 'calendar'
+    void refresh()
+  }
 
-  await logseq.UI.popup({ key: 'main', title: 'Calendar' }, () => {
-    // parity with the original v-calendar numbering: 1 = Sunday … 7 = Saturday,
-    // mapped to 0-based indices with Sunday = 0
-    const firstDay = (parseInt(String(settings.value.firstDayOfWeek ?? '1'), 10) - 1) % 7
-    const weekNumbers =
-      settings.value.showWeekNumbers === true || settings.value.showIsoWeeknumbers === true
-    const isoWeeks = settings.value.showIsoWeeknumbers === true
-
-    const weekdays = []
-    for (let i = 0; i < 7; i++) weekdays.push(ALL_WEEKDAYS[(firstDay + i) % 7])
-
-    const daysInMonth = new Date(year.value, month.value, 0).getDate()
-    // JS getDay() is Sunday-first; rotate by the configured first day
-    const jsFirst = new Date(year.value, month.value - 1, 1).getDay()
-    const leadingBlanks = (jsFirst - firstDay + 7) % 7
-    const today = new Date()
-    const isCurrentMonth =
-      today.getFullYear() === year.value && today.getMonth() + 1 === month.value
-
-    const columns = weekNumbers ? 8 : 7
-    const cells = []
-    if (weekNumbers) cells.push(ui.text({ content: 'Wk', size: 11, color: 'muted-foreground', align: 'center' }))
-    for (const d of weekdays)
-      cells.push(ui.text({ content: d, size: 11, weight: 600, color: 'muted-foreground', align: 'center' }))
-
-    const rows: number[][] = []
-    let currentRow: number[] = []
-    for (let i = 0; i < leadingBlanks; i++) currentRow.push(0)
-    for (let day = 1; day <= daysInMonth; day++) {
-      currentRow.push(day)
-      if (currentRow.length === 7) {
-        rows.push(currentRow)
-        currentRow = []
-      }
+  function openCellJournal(cell: CalendarCell): void {
+    if (!cell.inMonth) {
+      year.value = cell.year
+      month.value = cell.month
+      void refresh()
     }
-    if (currentRow.length > 0) {
-      while (currentRow.length < 7) currentRow.push(0)
-      rows.push(currentRow)
+    activeDayKey.value = cell.dayKey
+    void logseq.App.navigate({
+      kind: 'journal',
+      date: cell.isoDate,
+    })
+    if (settings.value.keepOpenOnSelect !== true) {
+      void logseq.UI.setPopupVisible('main', false)
     }
+  }
 
-    for (const rowDays of rows) {
-      const anchor = rowDays.find((d) => d > 0) ?? 1
-      const rowDate = new Date(year.value, month.value - 1, Math.max(anchor, 1))
-      if (weekNumbers)
-        cells.push(
-          ui.text({ content: String(isoWeeks ? isoWeekNumber(rowDate) : simpleWeekNumber(rowDate)), size: 11, color: 'muted-foreground', align: 'center' })
-        )
-      for (const day of rowDays) {
-        if (day === 0) {
-          /* out-of-month: the original renders these positions blank */
-          cells.push(ui.spacer(34))
-          continue
+  function jumpToToday(closePopup: boolean): void {
+    const d = new Date()
+    year.value = d.getFullYear()
+    month.value = d.getMonth() + 1
+    pickerMode.value = 'calendar'
+    activeDayKey.value = todayDayKey(d)
+    void refresh()
+    void logseq.App.navigate({
+      kind: 'journal',
+      date: toIsoDate(d.getFullYear(), d.getMonth() + 1, d.getDate()),
+    })
+    if (closePopup && settings.value.keepOpenOnSelect !== true) {
+      void logseq.UI.setPopupVisible('main', false)
+    }
+  }
+
+  function renderDayCell(cell: CalendarCell, todayKey: number, activeKey: number | null): UiTree {
+    const hasJournal = marked.value[String(cell.dayKey)] === true
+    const isToday = cell.dayKey === todayKey
+    const isSelected = !isToday && activeKey !== null && cell.dayKey === activeKey
+
+    const badgeProps = isToday
+      ? {
+          width: 24,
+          height: 24,
+          cornerRadius: 12,
+          main: 'center' as const,
+          cross: 'center' as const,
+          background: 'primary' as const,
         }
-        const key = `${year.value}${month.value < 10 ? '0' : ''}${month.value}${day < 10 ? '0' : ''}${day}`
-        const hasJournal = marked.value[key] === true
-        const isToday = isCurrentMonth && today.getDate() === day
-        const currentDay = day
-        /* cell composition mirrors v-calendar: the number centered above a
-           small dot (or a blank holder keeping every row the same height),
-           inside a quiet ghost button; today carries the accent fill */
-        cells.push(
-          ui.button({
-            label: `day ${day}`,
-            variant: 'ghost',
-            onPress: () => openJournal(currentDay),
-            children: [
-              ui.column({ cross: 'center', gap: 0, width: 28, height: 34 }, [
-                isToday
-                  ? ui.row({ width: 26, height: 26, cornerRadius: 13, main: 'center', cross: 'center', background: 'primary' }, [
-                      ui.text({ content: String(day), size: 14, lineHeight: 26, color: 'primary-foreground', weight: 600, align: 'center' }),
-                    ])
-                  : ui.text({ content: String(day), size: 14, lineHeight: 26, weight: 500, align: 'center' }),
-                hasJournal
-                  ? ui.text({ content: '\u2022', size: 12, lineHeight: 8, color: DOT_COLOR, align: 'center' })
-                  : ui.spacer(8),
-              ]),
-            ],
-          })
-        )
-      }
-    }
+      : isSelected
+        ? {
+            width: 24,
+            height: 24,
+            cornerRadius: 12,
+            main: 'center' as const,
+            cross: 'center' as const,
+            borderColor: 'primary' as const,
+            borderWidth: 1,
+          }
+        : {
+            width: 24,
+            height: 24,
+            main: 'center' as const,
+            cross: 'center' as const,
+          }
 
-    return ui.column({ gap: 6, padding: 4, width: 276 }, [
-      ui.row({ cross: 'center', gap: 4, height: 30 }, [
+    const textColor = isToday
+      ? 'primary-foreground'
+      : cell.inMonth
+        ? undefined
+        : 'muted-foreground'
+
+    return ui.row({ width: CELL_W, height: CELL_H, main: 'center', cross: 'center' }, [
+      ui.button({
+        label: cell.isoDate,
+        variant: 'ghost',
+        actionKey: `day:${cell.dayKey}`,
+        onPress: () => openCellJournal(cell),
+        children: [
+          ui.column({ cross: 'center', gap: 1, width: 28, height: 32 }, [
+            ui.row(badgeProps, [
+              ui.text({
+                content: String(cell.day),
+                size: 13,
+                lineHeight: 24,
+                color: textColor,
+                weight: isToday || isSelected ? 600 : 500,
+                align: 'center',
+              }),
+            ]),
+            ui.row({ width: 28, height: 4, main: 'center', cross: 'center' }, [
+              ...(hasJournal && cell.inMonth
+                ? [ui.row({ width: 4, height: 4, cornerRadius: 2, background: DOT_COLOR }, [])]
+                : []),
+            ]),
+            ui.spacer(3),
+          ]),
+        ],
+      }),
+    ])
+  }
+
+  function renderMonthYearPicker(popupWidth: number): UiTree {
+    const today = new Date()
+    const curY = today.getFullYear()
+    const curM = today.getMonth() + 1
+    const innerWidth = popupWidth - OUTER_PAD * 2
+    const tileW = Math.floor((innerWidth - 12) / 3)
+    const counts = yearMonthCounts.value
+
+    const tiles: UiTree[] = MONTH_SHORT.map((label, idx) => {
+      const m = idx + 1
+      const isSelected = pickerYear.value === year.value && m === month.value
+      const isCurrent = pickerYear.value === curY && m === curM
+      const count = counts[m] ?? 0
+      const caption = count > 0 ? `${count}` : ''
+
+      return ui.row({ width: tileW, height: 40, main: 'center', cross: 'center' }, [
         ui.button({
-          label: 'previous month',
-          icon: 'chevron-left',
-          variant: 'ghost',
-          onPress: () => shift(-1),
+          label: `${MONTH_NAMES[idx]} ${pickerYear.value}`,
+          variant: isSelected ? 'primary' : isCurrent ? 'outline' : 'ghost',
+          actionKey: `pick:${pickerYear.value}-${m}`,
+          onPress: () => selectYearMonth(pickerYear.value, m),
+          children: [
+            ui.column({ cross: 'center', gap: 1, width: tileW - 10, height: 32 }, [
+              ui.text({
+                content: label,
+                size: 13,
+                lineHeight: 18,
+                weight: isSelected || isCurrent ? 600 : 500,
+                color: isSelected ? 'primary-foreground' : undefined,
+                align: 'center',
+              }),
+              ui.row({ height: 12, gap: 4, main: 'center', cross: 'center' }, [
+                ...(caption
+                  ? [
+                      ui.row({
+                        width: 4,
+                        height: 4,
+                        cornerRadius: 2,
+                        background: isSelected ? 'primary-foreground' : DOT_COLOR,
+                      }, []),
+                      ui.text({
+                        content: caption,
+                        size: 10,
+                        lineHeight: 12,
+                        color: isSelected ? 'primary-foreground' : 'muted-foreground',
+                        align: 'center',
+                      }),
+                    ]
+                  : []),
+              ]),
+            ]),
+          ],
         }),
-        ui.spacer({ fraction: 1 }),
-        ui.text({ content: `${MONTH_NAMES[month.value - 1]} ${year.value}`, weight: 600, align: 'center' }),
-        ui.spacer({ fraction: 1 }),
+      ])
+    })
+
+    return ui.column({ gap: 8, padding: OUTER_PAD }, [
+      ui.row({ cross: 'center', main: 'space-between', height: 28, width: innerWidth }, [
+        ui.row({ width: CELL_W, main: 'center', cross: 'center' }, [
+          ui.button({
+            label: 'previous year',
+            icon: 'chevron-left',
+            variant: 'ghost',
+            actionKey: 'picker:prev-year',
+            onPress: () => {
+              pickerYear.value -= 1
+              void refreshYearCounts(pickerYear.value)
+            },
+          }),
+        ]),
         ui.button({
-          label: 'next month',
-          icon: 'chevron-right',
+          label: String(pickerYear.value),
           variant: 'ghost',
-          onPress: () => shift(1),
+          actionKey: 'picker:close',
+          onPress: () => { pickerMode.value = 'calendar' },
+          children: [
+            ui.text({
+              content: String(pickerYear.value),
+              size: 14,
+              weight: 600,
+              align: 'center',
+            }),
+          ],
+        }),
+        ui.row({ width: CELL_W, main: 'center', cross: 'center' }, [
+          ui.button({
+            label: 'next year',
+            icon: 'chevron-right',
+            variant: 'ghost',
+            actionKey: 'picker:next-year',
+            onPress: () => {
+              pickerYear.value += 1
+              void refreshYearCounts(pickerYear.value)
+            },
+          }),
+        ]),
+      ]),
+      ui.grid({ columns: 3, gap: 6 }, tiles),
+      ui.row({ cross: 'center', main: 'space-between', height: 26, width: innerWidth, paddingHorizontal: EDGE_INSET }, [
+        ui.button({
+          label: 'Back',
+          variant: 'ghost',
+          actionKey: 'picker:back',
+          onPress: () => { pickerMode.value = 'calendar' },
+        }),
+        ui.button({
+          label: 'Today',
+          variant: 'ghost',
+          actionKey: 'picker:today',
+          onPress: () => jumpToToday(false),
         }),
       ]),
-      ui.grid({ columns, gap: 2 }, cells),
-      ...(failed.value ? [ui.row({ gap: 8, cross: 'center' }, [
-        ui.text({ content: 'Could not load journals.', size: 12 }),
-        ui.button({ label: 'Retry', variant: 'outline', onPress: refresh }),
-      ])] : [ui.text({ content: loading.value ? 'Loading journals…' : '• Journal entry', size: 12, color: 'muted-foreground', align: 'center' })]),
+    ])
+  }
+
+  await logseq.UI.popup({ key: 'main', title: 'Calendar', chrome: 'frameless' }, () => {
+    const weekNumbers =
+      settings.value.showWeekNumbers === true || settings.value.showIsoWeeknumbers === true
+    const columns = weekNumbers ? 8 : 7
+    const innerWidth = columns * CELL_W + (columns - 1) * GRID_GAP
+    const popupWidth = innerWidth + OUTER_PAD * 2
+
+    if (pickerMode.value === 'month-year') {
+      return renderMonthYearPicker(popupWidth)
+    }
+
+    const grid = currentGrid()
+    const todayKey = todayDayKey()
+    const activeKey = activeDayKey.value
+    const monthEntryCount = countMonthEntries(marked.value, year.value, month.value)
+
+    const cells: UiTree[] = []
+    if (weekNumbers) {
+      cells.push(
+        ui.row({ width: CELL_W, height: HEADER_H, main: 'center', cross: 'center' }, [
+          ui.text({ content: 'Wk', size: 11, weight: 600, color: 'muted-foreground', align: 'center' }),
+        ]),
+      )
+    }
+    for (const wd of grid.weekdays) {
+      cells.push(
+        ui.row({ width: CELL_W, height: HEADER_H, main: 'center', cross: 'center' }, [
+          ui.text({ content: wd, size: 11, weight: 600, color: 'muted-foreground', align: 'center' }),
+        ]),
+      )
+    }
+
+    for (const row of grid.rows) {
+      if (weekNumbers) {
+        cells.push(
+          ui.row({ width: CELL_W, height: CELL_H, main: 'center', cross: 'center' }, [
+            ui.text({
+              content: String(row.weekNumber),
+              size: 11,
+              color: 'muted-foreground',
+              align: 'center',
+            }),
+          ]),
+        )
+      }
+      for (const cell of row.cells) {
+        cells.push(renderDayCell(cell, todayKey, activeKey))
+      }
+    }
+
+    const footer: UiTree = failed.value
+      ? ui.row({ gap: 8, cross: 'center', main: 'space-between', height: 26, width: innerWidth, paddingHorizontal: EDGE_INSET }, [
+          ui.text({ content: 'Could not load journals.', size: 12 }),
+          ui.button({ label: 'Retry', variant: 'outline', actionKey: 'cal:retry', onPress: refresh }),
+        ])
+      : ui.row({ cross: 'center', main: 'space-between', height: 26, width: innerWidth, paddingHorizontal: EDGE_INSET }, [
+          ui.row({ gap: 6, cross: 'center' }, [
+            ui.row({ width: 5, height: 5, cornerRadius: 3, background: DOT_COLOR }, []),
+            ui.text({
+              content: loading.value
+                ? 'Loading…'
+                : `${monthEntryCount} ${monthEntryCount === 1 ? 'journal' : 'journals'}`,
+              size: 11,
+              color: 'muted-foreground',
+            }),
+          ]),
+          ui.button({
+            label: 'Today',
+            variant: 'ghost',
+            actionKey: 'cal:today',
+            onPress: () => jumpToToday(true),
+          }),
+        ])
+
+    return ui.column({ gap: 6, padding: OUTER_PAD }, [
+      ui.row({ cross: 'center', main: 'space-between', height: 28, width: innerWidth }, [
+        ui.row({ width: CELL_W, main: 'center', cross: 'center' }, [
+          ui.button({
+            label: 'previous month',
+            icon: 'chevron-left',
+            variant: 'ghost',
+            actionKey: 'cal:prev-month',
+            onPress: () => stepMonth(-1),
+          }),
+        ]),
+        ui.button({
+          label: `${MONTH_NAMES[month.value - 1]} ${year.value}`,
+          variant: 'ghost',
+          actionKey: 'cal:open-picker',
+          onPress: openPicker,
+          children: [
+            ui.text({
+              content: `${MONTH_NAMES[month.value - 1]} ${year.value}`,
+              size: 14,
+              weight: 600,
+              align: 'center',
+            }),
+          ],
+        }),
+        ui.row({ width: CELL_W, main: 'center', cross: 'center' }, [
+          ui.button({
+            label: 'next month',
+            icon: 'chevron-right',
+            variant: 'ghost',
+            actionKey: 'cal:next-month',
+            onPress: () => stepMonth(1),
+          }),
+        ]),
+      ]),
+      ui.grid({ columns, gap: GRID_GAP }, cells),
+      footer,
     ])
   })
 
   await reloadSettings()
   await refresh()
 
-  /* live parity behaviors: markers refresh when the graph changes,
-     settings edits re-render. The host supplies semantic colors. */
   await logseq.App.onGraphChanged(() => {
     void refresh()
   })
   await logseq.App.onSettingsChanged(() => {
     void reloadSettings()
   })
-  /* chrome parity with the original: a toolbar today button plus
-     previous/next-day journal hotkeys */
-  function journalDateFor(offsetDays: number): string {
-    const d = new Date()
-    d.setDate(d.getDate() + offsetDays)
-    const mm = d.getMonth() + 1 < 10 ? `0${d.getMonth() + 1}` : `${d.getMonth() + 1}`
-    const dd = d.getDate() < 10 ? `0${d.getDate()}` : `${d.getDate()}`
-    return `${d.getFullYear()}-${mm}-${dd}`
+  try {
+    logseq.DB.onChanged(() => {
+      void refreshActiveDay()
+    })
+  } catch {
+    // Host without DB.onChanged support
   }
 
-  function jumpToToday(): void {
-    const now = new Date()
-    year.value = now.getFullYear()
-    month.value = now.getMonth() + 1
-    void refresh()
-    void logseq.App.navigate({ kind: 'journal', date: journalDateFor(0) })
-  }
-
-  /* the toolbar button toggles the popup (host-driven) and re-centers
-     the calendar on the current month — it does not navigate the
-     journal, mirroring the original's open-calendar button */
   await logseq.App.registerToolbarItem(
     { key: 'open-calendar', label: 'Open calendar', icon: 'calendar-event' },
     () => {
-      const now = new Date()
-      year.value = now.getFullYear()
-      month.value = now.getMonth() + 1
+      const d = new Date()
+      year.value = d.getFullYear()
+      month.value = d.getMonth() + 1
+      pickerMode.value = 'calendar'
       void refresh()
-    }
+    },
   )
-  /* original parity: a second, default-visible toolbar item jumping to
-     today's journal, gated on the showTodayBtn setting (default true) */
+
   const settingsNow = (await logseq.Settings.all()) as Record<string, unknown>
   if (settingsNow.showTodayBtn !== false) {
     await logseq.App.registerToolbarItem(
       { key: 'goto-today', label: "Today's journal", icon: 'edit-circle' },
       () => {
-        void jumpToToday()
-      }
+        jumpToToday(false)
+      },
     )
   }
+
   async function navigateJournalOffset(offsetDays: number): Promise<void> {
-    /* parity with the original: relative to the open journal page, not
-       today — pressing prev/next walks the journal you are reading */
     let base = new Date()
-    try {
-      const page = (await logseq.Editor.getCurrentPage()) as { journalDay?: number } | null
-      if (page && typeof page.journalDay === 'number') {
-        const s = String(page.journalDay)
-        base = new Date(
-          parseInt(s.slice(0, 4), 10),
-          parseInt(s.slice(4, 6), 10) - 1,
-          parseInt(s.slice(6, 8), 10)
-        )
+    const currentDay = await getActiveJournalDay()
+    if (currentDay !== null) {
+      const parsed = dayKeyToDate(currentDay)
+      if (parsed) {
+        base = new Date(parsed.year, parsed.month - 1, parsed.day)
       }
-    } catch {
-      /* not on a journal page: fall back to today-relative */
     }
-    const mm = base.getMonth() + 1 < 10 ? `0${base.getMonth() + 1}` : `${base.getMonth() + 1}`
-    const dd0 = base.getDate() < 10 ? `0${base.getDate()}` : `${base.getDate()}`
-    const d = new Date(`${base.getFullYear()}-${mm}-${dd0}T00:00:00`)
-    d.setDate(d.getDate() + offsetDays)
-    const m2 = d.getMonth() + 1 < 10 ? `0${d.getMonth() + 1}` : `${d.getMonth() + 1}`
-    const d2 = d.getDate() < 10 ? `0${d.getDate()}` : `${d.getDate()}`
-    void logseq.App.navigate({ kind: 'journal', date: `${d.getFullYear()}-${m2}-${d2}` })
+    const target = addDaysToDate(base, offsetDays)
+    activeDayKey.value = target.year * 10000 + target.month * 100 + target.day
+    void logseq.App.navigate({ kind: 'journal', date: target.isoDate })
   }
 
-  const initialSettings = (await logseq.Settings.all()) as Record<string, unknown>
-  const prevBinding = String(initialSettings.hotkeyPrevDay ?? 'mod+shift+left')
-  const nextBinding = String(initialSettings.hotkeyNextDay ?? 'mod+shift+right')
-  if (prevBinding)
+  const prevBinding = String(settingsNow.hotkeyPrevDay ?? 'mod+shift+left')
+  const nextBinding = String(settingsNow.hotkeyNextDay ?? 'mod+shift+right')
+  if (prevBinding) {
     await logseq.App.registerShortcut(
-    { key: 'prev-journal', label: 'Go to previous day journal', binding: prevBinding },
-    () => {
-      void navigateJournalOffset(-1)
-    }
-  )
-  if (nextBinding)
+      { key: 'prev-journal', label: 'Go to previous day journal', binding: prevBinding },
+      () => {
+        void navigateJournalOffset(-1)
+      },
+    )
+  }
+  if (nextBinding) {
     await logseq.App.registerShortcut(
-    { key: 'next-journal', label: 'Go to next day journal', binding: nextBinding },
-    () => {
-      void navigateJournalOffset(1)
-    }
-  )
+      { key: 'next-journal', label: 'Go to next day journal', binding: nextBinding },
+      () => {
+        void navigateJournalOffset(1)
+      },
+    )
+  }
 
   await logseq.Commands.registerEditorCommand(
     { key: 'calendar-refresh', label: 'Calendar: refresh' },
     () => {
       void refresh()
       return []
-    }
+    },
   )
 })
