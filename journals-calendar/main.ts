@@ -27,7 +27,7 @@ const CELL_W = 36
 const CELL_H = 34
 const HEADER_H = 20
 const GRID_GAP = 2
-const OUTER_PAD = 12
+const OUTER_PAD = 10
 const EDGE_INSET = (CELL_W - 24) / 2 // 6px: aligns footer edges with outer day badges
 
 type PickerMode = 'calendar' | 'month-year'
@@ -325,80 +325,63 @@ void logseq.ready(async () => {
       ])
     })
 
-    return ui.column(
-      {
-        gap: 8,
-        padding: OUTER_PAD,
-        width: popupWidth,
-        background: 'card',
-        borderColor: 'border',
-        borderWidth: 1,
-        cornerRadius: 10,
-        shadow: true,
-      },
-      [
-        ui.row({ cross: 'center', height: 28, width: innerWidth }, [
-          ui.row({ width: CELL_W, main: 'center', cross: 'center' }, [
-            ui.button({
-              label: 'previous year',
-              icon: 'chevron-left',
-              variant: 'ghost',
-              actionKey: 'picker:prev-year',
-              onPress: () => {
-                pickerYear.value -= 1
-                void refreshYearCounts(pickerYear.value)
-              },
-            }),
-          ]),
-          ui.spacer({ fraction: 1 }),
+    return ui.column({ gap: 8, padding: OUTER_PAD }, [
+      ui.row({ cross: 'center', main: 'space-between', height: 28, width: innerWidth }, [
+        ui.row({ width: CELL_W, main: 'center', cross: 'center' }, [
           ui.button({
-            label: String(pickerYear.value),
+            label: 'previous year',
+            icon: 'chevron-left',
             variant: 'ghost',
-            actionKey: 'picker:close',
-            onPress: () => { pickerMode.value = 'calendar' },
-            children: [
-              ui.text({
-                content: String(pickerYear.value),
-                size: 14,
-                weight: 600,
-                align: 'center',
-              }),
-            ],
+            actionKey: 'picker:prev-year',
+            onPress: () => {
+              pickerYear.value -= 1
+              void refreshYearCounts(pickerYear.value)
+            },
           }),
-          ui.spacer({ fraction: 1 }),
-          ui.row({ width: CELL_W, main: 'center', cross: 'center' }, [
-            ui.button({
-              label: 'next year',
-              icon: 'chevron-right',
-              variant: 'ghost',
-              actionKey: 'picker:next-year',
-              onPress: () => {
-                pickerYear.value += 1
-                void refreshYearCounts(pickerYear.value)
-              },
-            }),
-          ]),
         ]),
-        ui.grid({ columns: 3, gap: 6 }, tiles),
-        ui.row({ cross: 'center', height: 26, width: innerWidth }, [
-          ui.spacer(EDGE_INSET),
+        ui.button({
+          label: String(pickerYear.value),
+          variant: 'ghost',
+          actionKey: 'picker:close',
+          onPress: () => { pickerMode.value = 'calendar' },
+          children: [
+            ui.text({
+              content: String(pickerYear.value),
+              size: 14,
+              weight: 600,
+              align: 'center',
+            }),
+          ],
+        }),
+        ui.row({ width: CELL_W, main: 'center', cross: 'center' }, [
           ui.button({
-            label: 'Back',
+            label: 'next year',
+            icon: 'chevron-right',
             variant: 'ghost',
-            actionKey: 'picker:back',
-            onPress: () => { pickerMode.value = 'calendar' },
+            actionKey: 'picker:next-year',
+            onPress: () => {
+              pickerYear.value += 1
+              void refreshYearCounts(pickerYear.value)
+            },
           }),
-          ui.spacer({ fraction: 1 }),
-          ui.button({
-            label: 'Today',
-            variant: 'ghost',
-            actionKey: 'picker:today',
-            onPress: () => jumpToToday(false),
-          }),
-          ui.spacer(EDGE_INSET),
         ]),
-      ],
-    )
+      ]),
+      ui.grid({ columns: 3, gap: 6 }, tiles),
+      ui.row({ cross: 'center', main: 'space-between', height: 26, width: innerWidth, paddingHorizontal: EDGE_INSET }, [
+        ui.button({
+          label: 'Back',
+          variant: 'ghost',
+          actionKey: 'picker:back',
+          onPress: () => { pickerMode.value = 'calendar' },
+        }),
+        ui.button({
+          label: 'Today',
+          variant: 'ghost',
+          actionKey: 'picker:today',
+          onPress: () => jumpToToday(false),
+        }),
+      ]),
+    ])
   }
 
   await logseq.UI.popup({ key: 'main', title: 'Calendar', chrome: 'frameless' }, () => {
@@ -452,15 +435,11 @@ void logseq.ready(async () => {
     }
 
     const footer: UiTree = failed.value
-      ? ui.row({ gap: 8, cross: 'center', height: 26, width: innerWidth }, [
-          ui.spacer(EDGE_INSET),
+      ? ui.row({ gap: 8, cross: 'center', main: 'space-between', height: 26, width: innerWidth, paddingHorizontal: EDGE_INSET }, [
           ui.text({ content: 'Could not load journals.', size: 12 }),
-          ui.spacer({ fraction: 1 }),
           ui.button({ label: 'Retry', variant: 'outline', actionKey: 'cal:retry', onPress: refresh }),
-          ui.spacer(EDGE_INSET),
         ])
-      : ui.row({ cross: 'center', height: 26, width: innerWidth }, [
-          ui.spacer(EDGE_INSET),
+      : ui.row({ cross: 'center', main: 'space-between', height: 26, width: innerWidth, paddingHorizontal: EDGE_INSET }, [
           ui.row({ gap: 6, cross: 'center' }, [
             ui.row({ width: 5, height: 5, cornerRadius: 3, background: DOT_COLOR }, []),
             ui.text({
@@ -471,68 +450,52 @@ void logseq.ready(async () => {
               color: 'muted-foreground',
             }),
           ]),
-          ui.spacer({ fraction: 1 }),
           ui.button({
             label: 'Today',
             variant: 'ghost',
             actionKey: 'cal:today',
             onPress: () => jumpToToday(true),
           }),
-          ui.spacer(EDGE_INSET),
         ])
 
-    return ui.column(
-      {
-        gap: 6,
-        padding: OUTER_PAD,
-        width: popupWidth,
-        background: 'card',
-        borderColor: 'border',
-        borderWidth: 1,
-        cornerRadius: 10,
-        shadow: true,
-      },
-      [
-        ui.row({ cross: 'center', height: 28, width: innerWidth }, [
-          ui.row({ width: CELL_W, main: 'center', cross: 'center' }, [
-            ui.button({
-              label: 'previous month',
-              icon: 'chevron-left',
-              variant: 'ghost',
-              actionKey: 'cal:prev-month',
-              onPress: () => stepMonth(-1),
-            }),
-          ]),
-          ui.spacer({ fraction: 1 }),
+    return ui.column({ gap: 6, padding: OUTER_PAD }, [
+      ui.row({ cross: 'center', main: 'space-between', height: 28, width: innerWidth }, [
+        ui.row({ width: CELL_W, main: 'center', cross: 'center' }, [
           ui.button({
-            label: `${MONTH_NAMES[month.value - 1]} ${year.value}`,
+            label: 'previous month',
+            icon: 'chevron-left',
             variant: 'ghost',
-            actionKey: 'cal:open-picker',
-            onPress: openPicker,
-            children: [
-              ui.text({
-                content: `${MONTH_NAMES[month.value - 1]} ${year.value}`,
-                size: 14,
-                weight: 600,
-                align: 'center',
-              }),
-            ],
+            actionKey: 'cal:prev-month',
+            onPress: () => stepMonth(-1),
           }),
-          ui.spacer({ fraction: 1 }),
-          ui.row({ width: CELL_W, main: 'center', cross: 'center' }, [
-            ui.button({
-              label: 'next month',
-              icon: 'chevron-right',
-              variant: 'ghost',
-              actionKey: 'cal:next-month',
-              onPress: () => stepMonth(1),
-            }),
-          ]),
         ]),
-        ui.grid({ columns, gap: GRID_GAP }, cells),
-        footer,
-      ],
-    )
+        ui.button({
+          label: `${MONTH_NAMES[month.value - 1]} ${year.value}`,
+          variant: 'ghost',
+          actionKey: 'cal:open-picker',
+          onPress: openPicker,
+          children: [
+            ui.text({
+              content: `${MONTH_NAMES[month.value - 1]} ${year.value}`,
+              size: 14,
+              weight: 600,
+              align: 'center',
+            }),
+          ],
+        }),
+        ui.row({ width: CELL_W, main: 'center', cross: 'center' }, [
+          ui.button({
+            label: 'next month',
+            icon: 'chevron-right',
+            variant: 'ghost',
+            actionKey: 'cal:next-month',
+            onPress: () => stepMonth(1),
+          }),
+        ]),
+      ]),
+      ui.grid({ columns, gap: GRID_GAP }, cells),
+      footer,
+    ])
   })
 
   await reloadSettings()
